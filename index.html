@@ -810,7 +810,6 @@ main:not([data-scene=bay]) .scene:after{content:"";position:absolute;inset:auto 
 @media(max-height:510px){#rotorSkip{bottom:auto;top:4%}#rotorLine{bottom:6%}}
 
 /* Keep the centre of the lot free for silhouettes, debris and the driver. */
-#timeline{grid-template-columns:repeat(4,1fr)}
 #scrapMap{top:calc(4% + 48px);color:#77f8ce;border-color:#3da988;background:#082c31e8}
 @media(max-height:510px){#scrapMap{left:1%;top:calc(1% + 35px);min-height:30px}}
 #rookMap{top:calc(4% + 96px);color:#ffdf99;border-color:#d88927;background:#381e10eb}
@@ -967,6 +966,18 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
   #lot.walking #streetDock button{min-width:58px}
 }
 
+/* Reserve the flight shortcuts for the current objective during the patrol. */
+#airKeys:has(#storyNext:not([hidden])) :is(#flyby,#hunt){display:none}
+#storyNext,#storyFlight.primary{background:linear-gradient(#ffdf80,#f3ac34);color:#14131c;border:1px solid #ffeca3}
+#storyNext{min-height:38px;font-size:clamp(10px,1.1vw,14px);padding:0 9px}
+#storyNext kbd,#storyFlight.primary kbd{color:inherit}
+#workshop:has(#timeline:not([hidden])) #workOptions button{justify-content:center}
+#stops #campKey{color:#ffdc79}
+@media(max-width:580px){
+  #storyNext{max-width:29vw;line-height:1.15;white-space:normal;padding:0 4px}
+}
+body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
+
 </style>
 </head>
 <body>
@@ -1032,6 +1043,7 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
     <span>Neel’s heli</span><kbd>H</kbd>
   </button>
   <button id="hunt" title="Drone hunt (N)" aria-label="Drone hunt"><span>Drone</span> Hunt <kbd>N</kbd></button>
+  <button id="storyNext" hidden><span></span> <kbd>P</kbd></button>
   </div>
   <div id="toast" role="status"></div>
   <div id="arrival" hidden>
@@ -1211,11 +1223,11 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
   </form>
 </dialog>
 <dialog id="workshop" aria-labelledby="workTitle">
-  <div class="workBar"><b>DIESEL<span> N</span> / SERVICE</b><button id="clockOut">Exit <kbd>Esc</kbd></button></div>
+  <div class="workBar"><b>DIESEL<span> N</span> / <span id="workSection">SERVICE</span></b><button id="clockOut">Exit <kbd>Esc</kbd></button></div>
   <div id="workDesk">
     <small id="workTag"></small>
     <h1 id="workTitle"></h1>
-    <ol id="timeline" hidden><li>Patrol</li><li>Rescue</li><li>Returns</li><li>Parts</li><li>Dyno</li><li>Airspace</li><li>On air</li><li>Finale</li></ol>
+    <ol id="timeline" hidden><li>Patrol</li><li>Bench</li><li>Defend</li><li>Dyno</li><li>Flight</li><li>Finale</li></ol>
     <div id="logPanel" hidden>
       <div><strong id="logRpm"></strong><span id="logValues"></span></div>
       <div id="trace">
@@ -1281,6 +1293,17 @@ const Structure=(()=>{
       roofs.push(part({kind:'canopy',x:props[anchors[0]].x+2*(anchors.length-1),y:-.05,z:4.96,
         w:4*anchors.length,d:1.04,h:.99,panes:anchors,span:0}))
     }
+    // The low showroom spans the gap between the glass and the service
+    // partition. The middle sheets can hang from either surviving end.
+    const partition=bases.filter(p=>p.building===1&&p.face==='south')
+    if(partition.length)for(const i of panes){
+      const {x,w}=props[i]
+      const anchors=partition.filter(p=>Math.abs(p.x-x)<(w+p.w)/2).map(p=>p.id)
+      for(let row=0;row<3;row++){
+        roofs.push(part({kind:'roof',building:1,showroom:true,x,y:-2.5-5*row,z:5.8,w,d:5,h:.4,
+          panes:row<2?[i]:null,supports:row?anchors:[],span:row===1?1:0}))
+      }
+    }
     // Static broad phase for the expanding district. Include every cell
     // within reach of a player vehicle, including the long tanker.
     const cells=new Map()
@@ -1315,7 +1338,8 @@ const Structure=(()=>{
   function release(w,plan,a){
     for(const p of plan.roofs){
       if(w.site.loss.has(p.id))continue
-      const free=p.panes?p.panes.every(i=>w.broken.has(i)):p.supports.every(i=>w.site.loss.has(i))
+      const free=(!p.panes||p.panes.every(i=>w.broken.has(i)))&&
+        (!p.supports||p.supports.every(i=>w.site.loss.has(i)))
       if(free)detach(w,p,a,.11+p.span*.12)
     }
   }
@@ -2099,9 +2123,125 @@ const District=(()=>{
   const length=nodes.reduce((v,a,i)=>v+distance(a,nodes[(i+1)%nodes.length]),0)
   const gates=Array.from({length:24},(_,i)=>({...nodes[i*20],yaw:heading(i*tau/24)}))
   function trailY(x){return 46*Math.sin((x-290)*.022)+16*Math.sin((x-290)*.051)}
-  const trail=Array.from({length:86},(_,i)=>({x:267+i*4,y:trailY(267+i*4)}))
+  const trail=Array.from({length:81},(_,i)=>({x:267+i*4,y:trailY(267+i*4)}))
+  // The last bend feeds directly into the Mud Run start line.
+  trail.push({x:591,y:20.9},{x:595,y:21},{x:599,y:20},{x:602,y:17},{x:603.5,y:13},{x:604,y:9},{x:604,y:5})
   const peak=trail.at(-1)
   function ramp(n){const t=clip(n,0,1);return t*t*(3-2*t)}
+  // The last ridge bend opens onto the camping plateau. Both approaches
+  // share their wheel contacts, driving line and obstacles with the renderer.
+  const summit={
+    camp:{x:622,y:3},
+    spawn:{x:591,y:6,yaw:-.08,name:'Summit Camp'},
+    parking:[3,6,0,30].map((index,i)=>({index,x:611,y:8-7*i,yaw:Math.PI})),
+    route:[[604,5],[604,-97],[594,-113],[576,-120],[518,-120],[501,-109],[500,-94],
+      [515,-84],[565,-67],[578,-50],[578,-14],[588,1]].map(([x,y])=>({x,y})),
+    bogs:[
+      {x:604,y:-23,yaw:-Math.PI/2,w:20,d:13},
+      {x:538,y:-76,yaw:Math.atan2(17,50),w:38,d:17},
+      {x:578,y:-34,yaw:Math.PI/2,w:22,d:14}
+    ],
+    jumps:[{x:604,y:-52,yaw:-Math.PI/2,w:22,d:12,height:3.4},
+      {x:548,y:-120,yaw:Math.PI,w:22,d:12,height:3}],
+    jumpHeight(j,along){
+      return j.height*clip((j.w/2-Math.abs(along))/(j.w/2-1),0,1)**1.45
+    },
+    rampAt(x,y){
+      for(const j of summit.jumps){
+        const c=Math.cos(j.yaw),s=Math.sin(j.yaw),u=(x-j.x)*c+(y-j.y)*s
+        if(Math.abs(u)<=j.w/2&&Math.abs((y-j.y)*c-(x-j.x)*s)<=j.d/2)
+          return {j,u,h:summit.jumpHeight(j,u)}
+      }
+    },
+    onTrack(x,y,margin=7){
+      return x>=490-margin&&x<=636+margin&&y>=-120-margin&&y<=24+margin&&summitDistance(x,y)<margin
+    }
+  }
+  // Individual footprints keep the paths around the fire and tables open.
+  summit.fixtures=[
+    [-4,.9,2.7,2.7,1.25],[-1.1,-7,1.1,3.1,1.75],[6.7,.22,3.4,5.55,3.2],
+    ...[6.4,10.2].map(z=>[0,z,3.43,2.2,.96]),
+    ...[-11,-5,6,11].map(z=>[7.38,z,4.2,3.5,2.1]),
+    ...[-7,7,-13,13].map(z=>[-5.6,z,.34,.34,5.8])
+  ].map(([x,z,w,d,h])=>({x:x+summit.camp.x,y:z+summit.camp.y,w,d,h}))
+  function summitDistance(x,y){
+    let best=Math.hypot(Math.max(580-x,x-636,0),Math.max(-18-y,y-24,0))
+    for(let i=0;i<summit.route.length;i++){
+      const a=summit.route[i],b=summit.route[(i+1)%summit.route.length]
+      const dx=b.x-a.x,dy=b.y-a.y,t=clip(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy),0,1)
+      best=Math.min(best,Math.hypot(x-a.x-t*dx,y-a.y-t*dy))
+    }
+    return best
+  }
+  function bogDepth(x,y){
+    for(const p of summit.bogs){
+      const dx=x-p.x,dy=y-p.y,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+      const q=Math.hypot((dx*c+dy*s)*2/p.w,(dy*c-dx*s)*2/p.d)
+      if(q<1)return ramp((1-q)*2.25)
+    }
+    return 0
+  }
+  // At either lip, keep the actual approach velocity and use world height
+  // through flight. The far jump has an uphill and a downhill landing.
+  function summitRamp(w,a,dt){
+    if(a.hover||a.hop||a.airborne||a.roof){a.summitJump=null;return}
+    const ramp=summit.rampAt(a.x,a.y)
+    let jump=a.summitJump
+    if(jump?.flying){
+      jump.vz-=17*dt
+      jump.z+=jump.vz*dt
+      jump.distance=distance(jump,a)
+      a.height=jump.z-a.ground
+      if(a.height>(ramp?.h||0)){
+        a.pitch+=(Math.atan2(jump.vz,Math.max(12,a.speed))*.63-a.pitch)*dt*6
+        a.slope=a.bank=0
+        return
+      }
+      if(jump.distance>4){
+        w.points+=250
+        w.town.notice='Mud Run  /  '+Math.round(jump.distance)+' m air  +250'
+      }
+      a.summitJump=jump=null
+      a.height=0;a.bounce=.75;w.shake=.28
+    }
+    if(!ramp){
+      if(jump){
+        if(a.height>.12)Object.assign(jump,{x:a.x,y:a.y,distance:0,z:a.height+a.ground,vz:0,flying:true})
+        else{a.summitJump=null;a.height=0}
+      }
+      return
+    }
+    const {j,u,h}=ramp
+    const across=Math.cos(j.yaw)*a.vx+Math.sin(j.yaw)*a.vy
+    const climb=(summit.jumpHeight(j,u+.25)-summit.jumpHeight(j,u-.25))*2
+    a.pitch=Math.atan(climb*Math.cos(a.yaw-j.yaw))
+    a.height=h
+    if(jump&&Math.abs(jump.u)>1&&Math.abs(u)<=1&&Math.abs(across)>7){
+      const grade=dt>0?clip((a.ground-jump.ground)/dt,-5,5):0
+      Object.assign(jump,{x:a.x,y:a.y,distance:0,z:h+a.ground,vz:grade+clip(Math.abs(across)*.46,4,8),flying:true})
+    }else a.summitJump={u,ground:a.ground,flying:false}
+  }
+  const course=[0,1,4,7,9]
+  function mudRun(w,a){
+    const m=w.town
+    if(!summit.onTrack(a.x,a.y,26)){m.mudNext=null;return}
+    if(m.mudNext==null){
+      if(a.y< -16&&a.y> -43&&a.x>568){
+        m.mudStart=m.time
+        m.mudDir=a.x>591?1:-1
+        m.mudNext=m.mudDir===1?1:9
+      }
+      return
+    }
+    if(distance(a,summit.route[m.mudNext])>16)return
+    if(!m.mudNext){
+      w.points+=1500
+      m.mudLast=m.time-m.mudStart
+      m.mudBest=Math.min(m.mudBest||Infinity,m.mudLast)
+      m.notice='Mud Run  /  Lap '+(++m.mudLap)+'   '+m.mudLast.toFixed(1)+' s   +1,500'
+      m.mudNext=null
+    }else m.mudNext=course[(course.indexOf(m.mudNext)+m.mudDir+course.length)%course.length]
+  }
   const dance={x:420,y:-1,h:35}
   const turnout={name:'Slow dance',x:dance.x,y:dance.y+13,yaw:-Math.PI/2}
   const clearing={x:dance.x,y:dance.y-2.3,w:5,d:12,h:3}
@@ -2119,6 +2259,11 @@ const District=(()=>{
     const shoreMix=Math.max(1-ramp((d-21)/38),road*ramp((y-trailY(x))/44))
     const grade=ramp(Math.max(Math.abs(x-strip.center)-43,y-250,-358-y,0)/65)
     const height=hills(x,y)*grade*(1-shoreMix)+(lake.h+3.78)*shoreMix
+    if(x>460&&x<680&&y> -165&&y<65){
+      const path=1-ramp((summitDistance(x,y)-10)/26)
+      const plateau=90-16*ramp((588-x)/92)
+      return height+path*(plateau-height)
+    }
     // A level pullout, blended into the hill beyond the truck and dancers.
     if(Math.abs(x-dance.x)>=20||Math.abs(y-dance.y)>=20)return height
     const blend=ramp((Math.hypot(x-dance.x,y-dance.y)-11)/9)
@@ -2178,7 +2323,7 @@ const District=(()=>{
     {index:3,x:11.84,y:-8.34,yaw:2.68,display:true}
   ]
   const bikes=[
-    {index:29,x:-13,y:4.8,yaw:.4},{index:30,x:-16.6,y:5.55,yaw:.4},{index:31,x:-20.4,y:6.3,yaw:.4},
+    {index:29,x:-24,y:6.2,yaw:1.57},{index:30,x:-26.5,y:6.2,yaw:1.57},{index:31,x:-29,y:6.2,yaw:1.57},
     {index:30,x:281,y:trailY(281)+7,yaw:.78},{index:31,x:285,y:trailY(285)+7,yaw:.72},
     {index:29,x:147,y:13,yaw:0}
   ]
@@ -2388,8 +2533,9 @@ const District=(()=>{
     const sites=[recoverySite(301,41,1.04,0),recoverySite(503,-51,Math.PI,5)]
     const stops=life.populate(cars)
     return {cars,sites,stops,traffic:[...cars,...sites.flatMap(s=>[s.rig,s.rv])],
-      parking:parking.concat(deliveryRun.parking.filter(p=>p.index!==active),showcase,bikes)
-        .map(p=>({yaw:0,...p,vx:0,vy:0,spin:0,height:0,roll:0,damage:0,dents:[0,0,0,0]})),
+      mudLap:0,mudNext:null,
+      parking:parking.concat(deliveryRun.parking.filter(p=>p.index!==active),showcase,bikes,summit.parking)
+        .map(p=>({yaw:0,...p,ground:ground(p.x,p.y),vx:0,vy:0,spin:0,height:0,roll:0,damage:0,dents:[0,0,0,0]})),
       turntable:0,timer:0,lap:0,next:0,best:0,job:0,deliveries:0,hill:false,walk:null,wear:{}}
   }
   function surface(a){
@@ -2400,16 +2546,23 @@ const District=(()=>{
     const access=x< -215&&roads.slice(-4).some(([cx,cy,w,h])=>Math.abs(x-cx)<w/2&&Math.abs(y-cy)<h/2)
     a.dirt=band>13.5&&!a.strip&&!access
     a.trail=a.dirt&&(x>265&&Math.abs(y-trailY(x))<8||Math.abs(x-348)<7&&y>39&&y<101)
+    a.summit=summit.onTrack(x,y,9)
+    a.mud=a.summit&&!a.height?bogDepth(x,y):0
+    if(a.summit)a.trail=true
     a.outer=r>100||x>45||x< -65||y>63||y< -82||2*x+7*y>398
     a.ground=ground(x,y)
     const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
     a.slope=Math.atan((ground(x+c*1.5,y+s*1.5)-ground(x-c*1.5,y-s*1.5))/3)
     a.bank=Math.atan((ground(x-s,y+c)-ground(x+s,y-c))*.5)
-    a.zone=a.strip?'Drag strip':access?'Pit road':shore(x,y)<20?'Marina':r>318?'High country':a.track?'Ring circuit':a.dirt?'Foothills':a.outer?'Motor Row':'Diesel N'
+    a.zone=a.summit?(y> -18?'Summit Camp':'Mud Run'):a.strip?'Drag strip':access?'Pit road':shore(x,y)<20?'Marina':r>318?'High country':a.track?'Ring circuit':a.dirt?'Foothills':a.outer?'Motor Row':'Diesel N'
   }
   function step(w,a,dt){
     const m=w.town
     surface(a)
+    if(!m.walk&&!m.craft&&!m.tow){
+      if(a.summit||a.summitJump)summitRamp(w,a,dt)
+      if(a.summit||m.mudNext!=null)mudRun(w,a)
+    }
     const listener=m.walk||a
     m.distanceToDance=m.craft||a.height>3?Infinity:distance(listener,dance)
     m.canWatch=m.distanceToDance<24&&(m.walk||a.speed<=1)&&!a.airborne&&!a.rollout
@@ -2456,7 +2609,7 @@ const District=(()=>{
     }else if(!m.walk&&distance(a,depot)<7){
       m.job=48;m.notice='Parts run! Follow the green marker to the arcade.'
     }
-    if(!m.hill&&distance(a,peak)<14){
+    if(!m.hill&&distance(a,peak)<12){
       m.hill=true;w.points+=1200;m.notice='Summit reached  +1,200'
     }
     const actor=m.walk||a
@@ -2464,7 +2617,7 @@ const District=(()=>{
     m.near=m.walk&&!m.walk.usedGlove&&distance(actor,chief)<3.95?'chief':distance(actor,dock)<21?'boat':distance(actor,port)<10?'quad':null
     m.swap=null
     let closest=m.walk?Math.min(4.8,distance(a,m.walk)):8
-    if(a.speed<3&&!a.airborne&&!a.hover&&!a.hop&&!a.rollout){
+    if(a.speed<3&&!a.airborne&&!a.hover&&!a.hop&&!a.rollout&&!a.summitJump){
       for(const p of m.parking){
         if(p.display&&(!m.walk||actor.y>0||actor.y< -14.96||Math.abs(actor.x)>16))continue
         const d=distance(actor,p)
@@ -2472,7 +2625,7 @@ const District=(()=>{
       }
     }
   }
-  return {dance,turnout,clearing,rocks,office,chief,waves,water,lake,shore,port,dock,spur,buoys,crates,rings,board,sail,N,side,heights,spacing,ground,trailY,limit,open,blocks,roads,gates,nodes,length,trail,peak,
+  return {dance,turnout,clearing,rocks,office,chief,waves,water,lake,shore,port,dock,spur,buoys,crates,rings,board,sail,N,side,heights,spacing,ground,trailY,limit,open,blocks,roads,gates,nodes,length,trail,peak,summit,
     places,parking,showcase,bikes,depot,delivery,create,step,surface,distance,onRing,heading,radius}
 })()
 if(typeof module!=='undefined')module.exports=District
@@ -2631,8 +2784,24 @@ const Banter=(()=>{
       'I used to charge people for that. This job’s a hell of a pay cut.']
   }
   const eventNames=Object.keys(events)
-  function nearby(walk,friend){
-    if(!walk||walk.y>-.3)return null
+  // Positions relative to the campfire clearing are also used to place the actors.
+  const hosts=[
+    {name:'Patty',role:'Grill',x:-2.06,y:-7,yaw:1.57,i:7,lines:[
+      'Take a truck through the Mud Run arch. Get it back here before I have to flip these.',
+      'Cheese? Onions? Little bit of whatever just came off your rear tires?',
+      'I told Neel to bring a cooler. He showed up with a damn intercooler.'
+    ]},
+    {name:'Mix',role:'DJ',x:6.7,y:.17,yaw:-1.57,i:8,lines:[
+      'You can borrow any of those trucks. You bring it back clean, we’ll know you cut the course.',
+      'I take requests. The guy with the straight pipe takes his own.',
+      'The Order sent a noise complaint. I sampled it. That’s the hi-hat.'
+    ]}
+  ]
+  function nearby(walk,friend,camp){
+    if(camp&&walk?.summit&&!(walk.lift>2.25))
+      return hosts.find(p=>Math.hypot(walk.x-camp.x-p.x,walk.y-camp.y-p.y)<3.45)
+
+    if(!walk||walk.lift>2.25||walk.y>-.3)return null
     if(friend&&Math.abs(walk.x-helper.x)<1.21&&Math.abs(walk.y-helper.y)<3.6)return helper
     return crew.find(p=>Math.abs(p.x-walk.x)<1.94&&Math.hypot(p.x-walk.x,p.y-walk.y)<3.34)
   }
@@ -2643,7 +2812,7 @@ const Banter=(()=>{
     const i=count%(n+1)
     return i===0?reply:person.lines[(eventNames.indexOf(story)+i-1)%n]
   }
-  return {crew,speaker,door,helper,nearby,line,huddle}
+  return {hosts,crew,speaker,door,helper,nearby,line,huddle}
 })()
 if(typeof module!=='undefined')module.exports=Banter
 
@@ -2832,18 +3001,40 @@ const Wreck=(()=>{
   fit('chiefDesk',-19.35,-12.37,4.4,1.94,1.4)
   fit('cabinets',-11.6,-14.28,7.63,1,3.35)
   fit('wheels',6.04,-14.37,5.19,.9,3.35)
-  for(const x of [-17.75,-8.45,9.58]){
+  const service=[]
+  for(const [x,bay,index,tune] of [[-17.75,1,0,2],[-8.45,3,0,1],[9.58,2,2]]){
     fit('lift',x,x===-8.45?-24:-25.8,4.74,6.4,4.9,12)
+    const lift=props.at(-1)
+    lift.bay=bay
+    lift.empty=[-2,2].map(dx=>({x:x+dx,y:lift.y,w:.45,d:.55}))
+    service.push({service:props.length-1,index,tune})
     fit('bench',x,x===-8.45?-18.9:-31.1,5.34,1.1,2.28)
   }
   const stand=props.length
   fit('rollers',-8-1/3,-41.85,4.85,7.35,2.35,10)
-  function atDyno(w){
-    const foot=w.town.walk,p=props[stand]
-    if(!foot||w.broken.has(stand))return false
+  props[stand].empty=[{x:props[stand].x-1.91,y:props[stand].y+2.2,w:1.67,d:1.05}]
+  service.push({service:stand,index:0})
+  function nearRig(w,i,range){
+    const foot=w.town.walk,p=props[i]
+    if(!foot||foot.god||foot.ragdoll||foot.lift>2.25||w.broken.has(i)||w.claimed.has(i))return false
     const dx=Math.max(0,Math.abs(foot.x-p.x)-p.w/2)
     const dy=Math.max(0,Math.abs(foot.y-p.y)-p.d/2)
-    return Math.hypot(dx,dy)<2.65
+    return Math.hypot(dx,dy)<range
+  }
+  function atDyno(w){
+    return nearRig(w,stand,2.65)
+  }
+  // The crew lower the lift or unstrap the test truck and stage it in the
+  // painted centre aisle. Leave room for the ride the player arrived in.
+  function releaseTruck(w,slot){
+    if(!service.includes(slot)||!nearRig(w,slot.service,2.65))return
+    for(const [x,y] of [[1/3,-32],[1/3,-39.5],[-4.25,-42],[3.6,-42]]){
+      const blocks=p=>Math.abs(p.x-x)<3.45&&p.y<y+6.8&&p.y> -54
+      if(w.bodies.some(blocks)||w.town.parking.some(blocks))continue
+      w.claimed.add(slot.service)
+      w.site.exitRequested=true
+      return {x,y,yaw:-Math.PI/2}
+    }
   }
   fit('rack',9.58,-36.5,6.35,1.6,3.7,8)
   fit('rack',-17.75,-36.5,6.35,1.6,3.7,8)
@@ -2853,13 +3044,26 @@ const Wreck=(()=>{
   // Pedestrian doors retract on approach. A truck still has to break the
   // partition. The west office keeps its separate front entrance as well.
   for(const p of plan.bases){
-    if(p.building===0&&p.face==='north'&&(Math.abs(p.x-props[stand].x)<.1||Math.abs(p.x-4.67)<.1)){
+    if(p.building===0&&p.face==='north'&&p.x>=props[stand].x-.1&&p.x<5){
       p.window=p.sectional=true
+      p.exit=true
     }
     if(p===officeDoor||p.building===1&&p.face==='south'&&Math.abs(p.x)<1||
       p.building===3&&p.face==='east'&&p.y>-7||p.building===4&&p.face==='west'&&p.y>-6)p.door=true
     if(p.building===1&&p.face==='south'||p.building===3&&p.face==='east'||p.building===4&&p.face==='west')p.window=true
   }
+  // Rolling doors open for people and normal traffic from either side.
+  // A fast crash through a closed shop still breaks the structural panels.
+  function moveDoors(w,dt){
+    const {site,town:m}=w,a=w.bodies[0]
+    const near=(p,depth)=>p&&p.x> -11&&p.x<8&&Math.abs(p.y+47.74)<depth
+    if(!near(a,25)||a.height>3)site.exitRequested=false
+    const active=site.exitRequested||near(m.walk,9)&&(m.walk.lift||0)<3||
+      near(a,10)&&a.height<3&&(site.raised>0||Math.hypot(a.vx,a.vy)<7)||
+      site.raised>0&&(m.parking.some(p=>near(p,4))||w.bodies.some(p=>p.height<3&&near(p,4)))
+    site.raised=clamp((site.raised||0)+dt*(active?2.3:-1.4),0,1)
+  }
+  const openDoor=(w,p)=>p.exit&&w.site.raised>.77
   function chassis(car,x,y,yaw,tune){
     return Object.assign(car,{x,y,yaw,tune,height:0,airborne:false,pitch:0,lean:0,bounce:0,vx:0,vy:0,spin:0,hit:0,roll:0,
       dents:[0,0,0,0],fascia:null,damage:0,kick:0,shock:0,chain:0})
@@ -2878,7 +3082,7 @@ const Wreck=(()=>{
       chassis({},-56,-39,-1.3,stage)]
     const broken=new Set()
     player.onPad=pit
-    return {town:town.create(player.spec?garageIndex(player.spec):undefined),bodies,broken,gaps:new Set(),tricks:new Set(),site:structure.create(plan),debris:[],events:[],points:0,fall:0,signDrop:0,shake:0,
+    return {town:town.create(player.spec?garageIndex(player.spec):undefined),bodies,broken,claimed:new Set(),gaps:new Set(),tricks:new Set(),site:structure.create(plan),debris:[],events:[],points:0,fall:0,signDrop:0,shake:0,
       drift:pit?{arc:0,lamp:-1,laps:0,link:0,grace:0,bonus:0}:null,
       stunt:jump?approach():null}
   }
@@ -2919,7 +3123,7 @@ const Wreck=(()=>{
     const special=trick==='climb'||trick==='glide'
     if(!special&&trick!=='roll'&&trick!=='flip')return false
     const a=w.bodies[0]
-    if(a.airborne||a.rollout||a.hop||w.stunt?.phase==='ramp')return false
+    if(a.airborne||a.rollout||a.hop||a.summitJump||w.stunt?.phase==='ramp')return false
     if(special?(trick==='climb'?a.spec?.id!=='fan':a.spec?.id!=='veneno'):!a.spec?.electric)return false
     if(trick==='climb'&&(Math.abs(a.x)>10||a.y<4||a.y>44||Math.cos(a.yaw+Math.PI/2)<.99))return false
     const dx=Math.cos(a.yaw),dy=Math.sin(a.yaw)
@@ -2989,7 +3193,12 @@ const Wreck=(()=>{
   // East service ramp. The lip throws you high enough to clear the parapet,
   // but leaves the steering and all four wheels under player control on top.
   const east={x:36,lip:17,y:-26,width:6,height:7.82}
-  const shopTiles=plan.roofs.filter(p=>p.building===0)
+  const eastWall=buildings[0][0]+buildings[0][2]/2
+  const shopTiles=plan.roofs.filter(p=>p.kind==='roof'&&p.building<buildings.length)
+  function roofHeight(w,x,y){
+    const tile=shopTiles.find(p=>Math.abs(x-p.x)<=p.w/2+1e-6&&Math.abs(y-p.y)<=p.d/2+1e-6&&!w.site.loss.has(p.id))
+    return tile?tile.z+tile.h/2:0
+  }
   function roofStep(w,a,dt){
     if(!a.roof){
       if(a.x<east.x-1.4||a.x>east.x||Math.abs(a.y-east.y)>2.7||a.vx>=-.3||
@@ -3007,15 +3216,21 @@ const Wreck=(()=>{
         a.vx=clamp(a.vx,-15,-7);a.vy*=.54
       }
     }
-    const over=shopTiles.some(p=>!w.site.loss.has(p.id)&&Math.abs(a.x-p.x)<=p.w/2&&Math.abs(a.y-p.y)<=p.d/2)
-    if(a.roof==='top'&&over){a.height=8.01;return true}
+    const top=roofHeight(w,a.x,a.y)
+    if(a.roof==='top'&&top&&Math.abs(a.height-top)<.1)return true
+    if(a.roof==='top'&&top>a.height){
+      // The high service roof has a two-metre step above the showroom.
+      a.y=-17.99
+      a.vy=Math.max(0,a.vy)
+      return true
+    }
     if(a.roof==='top'){a.roof='drop';a.vh=0}
     a.pitch*=Math.exp(-dt*6)
     a.vh-=dt*15
     const before=a.height
     a.height+=a.vh*dt
-    if(over&&before>=8&&a.height<=8){
-      a.height=8.01;a.roof='top';a.vh=0;a.bounce=.6;w.shake=.32
+    if(top&&before>=top&&a.height<=top){
+      a.height=top+.01;a.roof='top';a.vh=0;a.bounce=.6;w.shake=.32
       if(!w.roofLanded){w.roofLanded=true;w.points+=450;w.town.notice='On the roof  +450'}
     }else if(a.height<=0){
       a.height=a.vh=0;a.roof=null;a.bounce=1;w.shake=.46
@@ -3388,8 +3603,12 @@ const Wreck=(()=>{
       const enter=Math.max(0,tx-u,ty-v)
       if(enter<t&&enter<=Math.min(tx+u,ty+v))t=enter
     }
-    for(const p of plan.bases)if(!w.site.loss.has(p.id))test(p)
-    props.forEach((p,i)=>{if(p.h>1.25&&!w.broken.has(i))test(p)})
+    for(const p of plan.bases)if(!w.site.loss.has(p.id)&&!openDoor(w,p))test(p)
+    props.forEach((p,i)=>{
+      if(p.h<=1.25||w.broken.has(i))return
+      if(w.claimed.has(i))p.empty.forEach(test)
+      else test(p)
+    })
     // Short, oriented proxies for the displayed vehicles, excluding the
     // player's own parked ride so stepping out cannot block a shot.
     function car(p){
@@ -3449,6 +3668,7 @@ const Wreck=(()=>{
     for(const [i,p] of slots.entries()){
       if(!p.vx&&!p.vy&&!p.spin)continue
       p.x+=p.vx*dt;p.y+=p.vy*dt;p.yaw+=p.spin*dt
+      if(p.ground||Math.hypot(p.x,p.y)>310)p.ground=town.ground(p.x,p.y)
       const co=Math.cos(p.yaw),si=Math.sin(p.yaw)
       const along=p.vx*co+p.vy*si,side=p.vy*co-p.vx*si
       p.roll+=along*dt
@@ -3461,7 +3681,7 @@ const Wreck=(()=>{
       }
       const circles=discs(p)
       for(const wall of plan.nearby(p)){
-        if(w.site.loss.has(wall.id))continue
+        if(w.site.loss.has(wall.id)||openDoor(w,wall))continue
         const h=rectangle(circles,wall)
         if(h){strike(w,p,h);break}
       }
@@ -3470,6 +3690,7 @@ const Wreck=(()=>{
   }
   function step(w,dt){
     repairClock(w,dt)
+    moveDoors(w,dt)
     w.bodies[0].tip=0
     w.events.length=0;animate(w,dt)
     structure.step(w,dt,scatter,damage)
@@ -3493,11 +3714,11 @@ const Wreck=(()=>{
       for(let k=0;k<props.length;k++){
         const p=props[k]
         if(w.broken.has(k)||a.height>p.h||Math.abs(p.x-a.x)>6||Math.abs(p.y-a.y)>6)continue
-        const h=rectangle(circles,p)
+        const h=w.claimed.has(k)?p.empty.map(b=>rectangle(circles,b)).find(Boolean):rectangle(circles,p)
         if(h){strike(w,a,h,p,k);circles=discs(a)}
       }
       for(const wall of plan.nearby(a)){
-        if(a.height>wall.h||Math.abs(wall.x-a.x)>7||Math.abs(wall.y-a.y)>7||w.site.loss.has(wall.id))continue
+        if(a.height>wall.h||Math.abs(wall.x-a.x)>7||Math.abs(wall.y-a.y)>7||w.site.loss.has(wall.id)||openDoor(w,wall))continue
         const h=rectangle(circles,wall)
         if(!h)continue
         const force=-(a.vx*h.nx+a.vy*h.ny)
@@ -3544,6 +3765,11 @@ const Wreck=(()=>{
             const h=rectangle(circles,b)
             if(h){strike(w,a,h);circles=discs(a)}
           }
+          if(a.x>610&&Math.abs(a.y)<24)for(const b of town.summit.fixtures){
+            if(a.height>b.h)continue
+            const h=rectangle(circles,b)
+            if(h){strike(w,a,h);circles=discs(a)}
+          }
           for(const b of town.blocks){
             if(b.name||a.height>b.h||Math.abs(b.x-a.x)>b.w/2+4||Math.abs(b.y-a.y)>b.d/2+4)continue
             const h=rectangle(circles,b)
@@ -3561,6 +3787,11 @@ const Wreck=(()=>{
           }
         }
         town.step(w,a,dt)
+        if(w.town.walk?.deck>2.25)w.town.swap=w.town.near=null
+        else if(w.town.walk&&a.speed<3){
+          const slot=service.find(p=>nearRig(w,p.service,p.service===stand?2.65:1.95))
+          if(slot)w.town.swap=slot
+        }
       }
       if(a.fascia)dragBumper(w,a,dt)
       a.speed=Math.hypot(a.vx,a.vy)
@@ -3581,10 +3812,14 @@ const Wreck=(()=>{
   }
   function clearFooting(w,x,y,air=false,step=0){
     if(Math.hypot(x,y)>town.limit||town.shore(x,y)<1)return false
+    // Fixtures, staff and wall bases occupy the shop underneath the roof.
+    if(step&&w.town.walk?.lift>=5.8&&Math.abs(x)<=24&&y>=-49&&y<=1)return true
     const touches=b=>Math.abs(x-b.x)<b.w/2+.32&&Math.abs(y-b.y)<b.d/2+.32
+    if(x>610&&Math.abs(y)<24&&town.summit.fixtures.some(touches))return false
     if(w.drift&&poles.some(touches)||touches(town.clearing)||town.distance({x,y},town.chief)<1.37||town.blocks.some(b=>!b.name&&touches(b))||
-        plan.nearby({x,y}).some(b=>!b.door&&!w.site.loss.has(b.id)&&touches(b))||
-        props.some((b,i)=>!w.broken.has(i)&&b.h>step&&!(b.kind==='glass'&&b.x===chatter.door.x)&&touches(b))||
+        plan.nearby({x,y}).some(b=>!b.door&&!openDoor(w,b)&&!w.site.loss.has(b.id)&&touches(b))||
+        props.some((b,i)=>!w.broken.has(i)&&b.h>step&&!(b.kind==='glass'&&b.x===chatter.door.x)&&
+          (w.claimed.has(i)?b.empty.some(touches):touches(b)))||
         chatter.crew.some(p=>town.distance({x,y},p)<.62)||town.rocks.some(touches))return false
     if(!air&&footVehicle(w,x,y))return false
     for(const edge of perimeter)if(panelHit(w,edge,x,y,.32))return false
@@ -3608,7 +3843,7 @@ const Wreck=(()=>{
   function footTraffic(w,p,dt){
     p.grace=Math.max(0,(p.grace||0)-dt)
     const hit=footVehicle(w,p.x,p.y)
-    if(!hit||p.god||p.lift>=.9&&p.lift+.1>=ledge(w,p.x,p.y))return
+    if(!hit||p.god||p.lift>3.5||p.lift>=.9&&p.lift+.1>=ledge(w,p.x,p.y))return
     const {car,c,s,u,v,l}=hit
     const vx=car.vx||0,vy=car.vy||0,speed=Math.hypot(vx,vy)
     if(p.lift>=1.97&&!car.rv&&!car.wrecker)return
@@ -3714,7 +3949,21 @@ const Wreck=(()=>{
   // Camera-relative movement, with separate axis tests to slide along walls.
   // Support height is distinct from the jump arc. Cab roofs and beds
   // can be crossed in both directions, and stepping off starts a fall.
-  function ledge(w,x,y){
+  function footDeck(w,x,y){
+    const feet=w.town.walk.lift||0
+    if(x>480&&y<0)return town.summit.rampAt(x,y)?.h||0
+    let deck=0
+    if(Math.abs(x-ramp.x)<=ramp.width/2&&y<=ramp.start&&y>=ramp.lip){
+      deck=ramp.height*((ramp.start-y)/(ramp.start-ramp.lip))**2
+    }else if(Math.abs(y-east.y)<=east.width/2&&x<=east.x&&x>=eastWall){
+      const u=(east.x-x)/(east.x-east.lip)
+      deck=u<=1?east.height*u*(.48+.52*u):east.height+(buildings[0][4]-east.height)*(east.lip-x)/(east.lip-eastWall)
+    }else if(feet>=5.8)return roofHeight(w,x,y)
+    // Walk under the high ends from the side, or ascend from either toe.
+    return deck>feet+2?0:deck
+  }
+  function ledge(w,x,y,deck=footDeck(w,x,y)){
+    if(deck>2.25)return deck
     const hit=footVehicle(w,x,y)
     if(hit){
       const {car,u}=hit,spec=car.spec
@@ -3723,7 +3972,7 @@ const Wreck=(()=>{
       const low=car.display&&!car.deck||spec?.rear<1.48
       return low?1.32:Math.abs(u)<1.05?2.13:1.33
     }
-    let h=0
+    let h=deck
     for(const [i,b] of props.entries()){
       if(b.h>2.25||b.kind==='pillar'||w.broken.has(i))continue
       if(Math.abs(x-b.x)<b.w/2+.32&&Math.abs(y-b.y)<b.d/2+.32)h=Math.max(h,b.h)
@@ -3733,7 +3982,9 @@ const Wreck=(()=>{
   function jumpFoot(p){
     if(p?.ragdoll){p.ragdoll.jump=true;return}
     if(!p||p.jumpV||p.mantle||p.god)return
-    p.jumpV=p.speed>5?7.95:7.2
+    // Preserve some uphill momentum so the sprinting jump clears the
+    // steep last panel instead of immediately landing on it again.
+    p.jumpV=(p.speed>5?7.95:7.2)+(p.rise||0)
     p.landed=0
   }
   function walk(w,input,angle,dt){
@@ -3750,11 +4001,12 @@ const Wreck=(()=>{
     const speed=(4.1+p.run*4.95)/Math.max(1,Math.hypot(f,r))
     const dx=(f*Math.cos(angle)-r*Math.sin(angle))*speed*dt
     const dy=(f*Math.sin(angle)+r*Math.cos(angle))*speed*dt
+    const step=Math.max(.08,Math.hypot(dx,dy))
     const {x,y}=p
     function move(x,y){
       if(!clearFooting(w,x,y,true,2.25))return false
       const h=ledge(w,x,y)
-      if(h<=p.lift+.08)return true
+      if(h<=p.lift+step)return true
       if(p.lift>.55&&h-p.lift<.8&&p.jumpV<=3.5&&p.jumpV>=-1.5){
         p.mantle={x,y,from:p.lift,to:h,t:0}
         p.jumpV=0
@@ -3773,12 +4025,15 @@ const Wreck=(()=>{
         p.mantle=null;p.landed=.16
       }
     }else{
-      const h=ledge(w,p.x,p.y)
-      const floor=h<=p.lift+.081?h:0
-      if(p.jumpV||p.lift>floor){
+      const deck=footDeck(w,p.x,p.y),h=ledge(w,p.x,p.y,deck)
+      const floor=h<=p.lift+step?h:0
+      // Track the slope on descent. Leaving an edge starts a real fall.
+      if(p.jumpV||p.lift>floor+step){
         p.jumpV-=dt*16;p.lift+=dt*p.jumpV
         if(p.lift<=floor){if(p.jumpV< -3)p.landed=.19;p.lift=floor;p.jumpV=0}
       }else p.lift=floor
+      p.rise=!p.jumpV&&p.deck&&floor===deck&&dt>0?clamp((deck-p.deck)/dt,0,3.5):0
+      p.deck=p.jumpV?Math.min(p.deck||0,p.lift):floor===deck?deck:0
     }
     p.speed=Math.hypot(p.x-x,p.y-y)/dt
     if(p.speed){
@@ -3788,7 +4043,7 @@ const Wreck=(()=>{
     }
     town.surface(p)
   }
-  return {stand,atDyno,east,repairClock,create,step,trace,blast,sail,streets,officeDoor,getOut,jumpFoot,walk,jetJump,pad,poles,ramp,pillars,props,buildings,outline,perimeter,cap,scatter,animate,plan,lampLimit}
+  return {stand,atDyno,releaseTruck,openDoor,roofHeight,east,repairClock,create,step,trace,blast,sail,streets,officeDoor,getOut,jumpFoot,walk,jetJump,pad,poles,ramp,pillars,props,buildings,outline,perimeter,cap,scatter,animate,plan,lampLimit}
 })()
 if(typeof module!=='undefined')module.exports=Wreck
 
@@ -3837,7 +4092,7 @@ const Motor = (() => {
   ].map(v=>({power:1,turn:1,grip:1,mass:1,front:v.bike?.72:1.79,rear:v.bike?.72:1.79,...v}))
   // Metres, seconds, radians. Grip damps local lateral velocity independently of yaw.
   function park(index=0){
-    return {spec:fleet[index],battery:1,effect:0,cool:0,intensity:0,phase:0,hop:0,ground:0,slope:0,bank:0,hover:0,lift:0,tracks:[0,0],x:0,y:0,vx:0,vy:0,yaw:0,spin:0,gear:1,rpm:800,speed:0,slip:0,
+    return {spec:fleet[index],battery:1,effect:0,cool:0,intensity:0,phase:0,hop:0,ground:0,slope:0,bank:0,hover:0,lift:0,mud:0,summitJump:null,tracks:[0,0],x:0,y:0,vx:0,vy:0,yaw:0,spin:0,gear:1,rpm:800,speed:0,slip:0,
       points:0,chain:0,grace:0,hit:0,reverse:false,burn:0,spinRoll:0,launch:0,
       steer:0,slide:0,angle:0,spool:0,shift:0,lean:0,pitch:0,bounce:0,rollout:0}
   }
@@ -3852,7 +4107,7 @@ const Motor = (() => {
     const rough=car.dirt&&!car.trail&&!car.hover
     const superTruck=tune===tunes[2]||tune.name===tunes[2].name
     car.steer+=(steer-car.steer)*(1-Math.exp(-dt*(steer*car.steer<0?18:11)))
-    if(car.airborne){
+    if(car.airborne||car.summitJump?.flying){
       car.x+=car.vx*dt;car.y+=car.vy*dt
       car.lean+=((car.spec.electric?0:-.16*steer)-car.lean)*dt*5
       car.rpm+=((gas?tune.limit*.91:1300)-car.rpm)*dt*3
@@ -3883,7 +4138,7 @@ const Motor = (() => {
     }
     if(spec.tracked&&!car.rollout){
       car.lift=Math.max(0,Math.min(1,car.lift+(hand?1:-1)*dt*1.08))
-      const target=(Number(!!gas)-Number(!!brake))*(brake?5:8.4)*(1-.35*wear)
+      const target=(Number(!!gas)-Number(!!brake))*(brake?5:8.4)*(1-.35*wear)*(1-.19*car.mud)
       forward+=(target-forward)*(1-Math.exp(-dt*(gas||brake?1.9:3.5)))
       side*=Math.exp(-dt*12)
       car.spin+=(car.steer*(2.18-Math.min(1,Math.abs(forward)*.105))-car.spin)*(1-Math.exp(-dt*8))
@@ -3907,7 +4162,7 @@ const Motor = (() => {
     const aero=active&&['huayra','valkyrie','fan'].includes(id)
     const breakaway=drift?Math.abs(car.steer):aero?0:active&&id==='works'&&Math.abs(car.steer)>.2?.82:hand?1:gas&&superTruck&&Math.abs(car.steer)>.7&&forward>9?.48:0
     car.slide+=(breakaway-car.slide)*(1-Math.exp(-dt*(hand?13:counter?10:4)))
-    const grip=(aero?2.15:rough?offroad?.85:.59:1)*((5.1-wear)*(1-car.slide)+.85*car.slide+(counter?1.7:0))*spec.grip
+    const grip=(aero?2.15:rough?offroad?.85:.59:1)*((5.1-wear)*(1-car.slide)+.85*car.slide+(counter?1.7:0))*spec.grip*(1-car.mud*(offroad?.32:.58))
     car.spool+=((gas?1:0)-car.spool)*(1-Math.exp(-dt*(superTruck?6:4)))
     car.shift=Math.max(0,car.shift-dt)
     // Front brakes hold at low speed while the rear axle spins freely.
@@ -3937,6 +4192,12 @@ const Motor = (() => {
       if(parked)forward=0
       else forward-=Math.sin(car.slope)*dt*8
       forward*=Math.exp(-dt*(rough?(spec.bike&&offroad?.065:offroad?.18:.61):.084))
+      if(car.mud){
+        // Resistance increases with speed. Keeping low-speed torque lets
+        // a stock truck crawl out of a hole in either direction.
+        forward*=Math.exp(-dt*car.mud*(offroad?.77:1.63))
+        if(gas)car.spinRoll+=dt*car.mud*car.rpm/190
+      }
     }
     forward=Math.max(-9,forward)
     // Landing strip drag gives the player a beat to turn before the back fence.
@@ -4002,7 +4263,7 @@ const Motor = (() => {
       Math.min(tune.limit,engine()+(gas?400:0)+(hand&&gas?1300:0)+car.launch*1800)
     car.rpm+=(target-car.rpm)*(1-Math.exp(-dt*11))
   }
-  return {read,tunes,fleet,park,drive,fire:moves.fire}
+  return {read,tunes,fleet,park,drive,fire:(a,launch)=>!a.summitJump&&moves.fire(a,launch)}
 })()
 if(typeof module!=='undefined') module.exports=Motor
 
@@ -4458,7 +4719,7 @@ class DieselSound {
 
 </script>
 <script>const RADIO_TRACK='./green-means-gone.mp3'</script>
-<script>const COUPE_TRACK='./dont-tell-chief.mp3'</script>
+<script>const COUPE_TRACK='./dont-tell-neil.mp3'</script>
 <script>const SHOP_TRACK='./after-hours.mp3'</script>
 <script>const RIG_TRACK='./night-shift.mp3'</script>
 <script>const LEASE_TRACK='./lease-road.mp3'</script>
@@ -4477,6 +4738,14 @@ function createRadio(engine,button,state,say){
     rs:{name:COUPE_TRACK?'Don’t Tell Neil':'Night run',src:COUPE_TRACK},
     shop:{name:'After Hours at Diesel R',src:SHOP_TRACK}
   }
+  // The camp PA and the pickup play the same recording. Share its playback
+  // clock and decoder, but keep the PA switch separate from the dash presets.
+  const camp={name:tracks.rig.name,track:tracks.rig}
+  let party=true
+  function campLevel(foot){
+    const d=District.distance(foot,District.summit.camp)
+    return Math.min(1,Math.max(0,(48-d)/36))
+  }
   let armour=true,squad=true,driving,ambient=true,roadside=true,second=false,current=null,playing=null
   const truck=()=>['pickup','classic','lifted','tanker','topsy','camper','monster'].includes(state.car.spec.id)
   function currentSong(){
@@ -4486,6 +4755,7 @@ function createRadio(engine,button,state,say){
     if(!m||state.hunt||m.craft||m.tow||state.air?.shot>=0)return null
     if(!m.race&&(m.dance||m.distanceToDance<32))return tracks.lease
     if(m.walk){
+      if(!m.walk.god&&campLevel(m.walk)>0)return camp
       // Include the recessed entrance where Map 0 drops the player.
       if(Math.abs(m.walk.x)<=16&&m.walk.y<=0&&m.walk.y>=-15)return tracks.shop
       return Wreck.buildings.some(([x,y,w,d])=>
@@ -4498,6 +4768,7 @@ function createRadio(engine,button,state,say){
     return state.car.spec.id==='rs'?tracks.rs:truck()&&!second?tracks.rig:tracks.stock
   }
   function enabled(song){
+    if(song===camp)return party
     if(song===tracks.armour)return armour
     return song===tracks.patrol?squad:song===tracks.lease?roadside:song===tracks.shop?ambient:(driving??(song===tracks.rs))
   }
@@ -4505,7 +4776,7 @@ function createRadio(engine,button,state,say){
     current=song
     button.hidden=!song
     if(!song)return
-    const label=(song===tracks.lease?'Headlight dance':song===tracks.shop?'Shop music':'Car radio')+' · '+song.name+([tracks.stock,tracks.rs].includes(song)?' (explicit)':'')
+    const label=(song===camp?'Summit Camp':song===tracks.lease?'Headlight dance':song===tracks.shop?'Shop music':'Car radio')+' · '+song.name+([tracks.stock,tracks.rs].includes(song)?' (explicit)':'')
     button.title=label+' · Q'
     button.setAttribute('aria-label',label)
     button.setAttribute('aria-pressed',String(enabled(song)))
@@ -4530,12 +4801,13 @@ function createRadio(engine,button,state,say){
     clearTimeout(song.timer)
     song.audio.play().catch(()=>{
       if(song!==playing||!song.audio.paused)return
-      if(song===tracks.armour)armour=false
+      if(current===camp)party=false
+      else if(song===tracks.armour)armour=false
       else if(song===tracks.patrol)squad=false
       else if(song===tracks.lease)roadside=false
       else if(song===tracks.shop)ambient=false
       else driving=false
-      playing=null;select(song)
+      playing=null;select(current)
       say('Music paused. Tap the note to retry.')
     })
   }
@@ -4543,7 +4815,7 @@ function createRadio(engine,button,state,say){
     const song=currentSong()
     if(current!==song)select(song)
     const silent=!engine.enabled||document.hidden
-    const next=song&&!silent&&enabled(song)?song:null
+    const next=song&&!silent&&enabled(song)?song.track||song:null
     if(next!==playing){
       if(playing)stop(playing,silent)
       playing=next
@@ -4555,11 +4827,12 @@ function createRadio(engine,button,state,say){
     const busy=engine.line||state.pull||(state.mode==='bay'&&state.load>.35)||town?.dialog||
       (state.mode==='room'&&state.fight.mode!=='start')
     const proximity=town?.dance?1:Math.min(1,Math.max(0,(32-(town?.distanceToDance??32))/20))
-    const gain=song===tracks.lease ? .54*proximity :
+    const gain=song===camp ? (busy||cue ? .12 : .42)*campLevel(town.walk) :
+      song===tracks.lease ? .54*proximity :
       song===tracks.shop ? (busy ? .045 : .115) : (cue ? .16 : .46)
-    if(song.level!==gain){
-      song.level=gain
-      song.volume.gain.setTargetAtTime(gain,engine.ctx.currentTime,cue ? .022 : song===tracks.lease ? .24 : .15)
+    if(playing.level!==gain){
+      playing.level=gain
+      playing.volume.gain.setTargetAtTime(gain,engine.ctx.currentTime,cue ? .022 : song===tracks.lease ? .24 : .15)
     }
   }
   function toggle(){
@@ -4569,7 +4842,8 @@ function createRadio(engine,button,state,say){
       second=true;update();say(tracks.stock.name,1.7);return
     }
     const on=!enabled(song)
-    if(song===tracks.armour)armour=on
+    if(song===camp)party=on
+    else if(song===tracks.armour)armour=on
     else if(song===tracks.patrol)squad=on
     else if(song===tracks.shop)ambient=on
     else if(song===tracks.lease)roadside=on
@@ -4985,6 +5259,20 @@ function drawStreetPlan(g,s,scale,full){
   g.setLineDash([8,6])
   line(D.trail,'#ffca68',3)
   g.setLineDash([])
+  // The trail ends below camp. Show the mud and jumps on both the atlas
+  // and the driving radar, using the same centreline as the lap gates.
+  const S=D.summit
+  line(S.route,'#f4bf72',16,true)
+  line(S.route,'#986140',12,true)
+  for(const b of S.bogs){
+    g.beginPath();g.ellipse(b.x,b.y,b.w/2,b.d/2,b.yaw,0,Math.PI*2)
+    g.fillStyle='#513323';g.fill()
+  }
+  for(const j of S.jumps){
+    g.save();g.translate(j.x,j.y);g.rotate(j.yaw)
+    for(const x of [-4,4])line([{x:x-2,y:-5},{x:x+2,y:0},{x:x-2,y:5}],'#ffed99',3)
+    g.restore()
+  }
   for(const gate of D.gates){
     g.save();g.translate(gate.x,gate.y);g.rotate(gate.yaw)
     g.fillStyle='#8ab9d1';g.fillRect(-1,-13,2,26)
@@ -5047,6 +5335,18 @@ function drawStreetPlan(g,s,scale,full){
   }
   if(EcoPatrol.enabled(s))drawPatrolMap(g,m.patrol,scale)
   dot(D.dance,'#ffbf73',Math.max(3,5/scale))
+  g.save()
+  g.translate(S.camp.x,S.camp.y)
+  const tent=Math.max(1,5/scale)
+  g.scale(tent,tent)
+  g.beginPath();g.moveTo(-2,1.5);g.lineTo(0,-2);g.lineTo(2,1.5);g.closePath()
+  g.fillStyle='#ffca68';g.fill()
+  line([{x:-.7,y:1.5},{x:0,y:.3},{x:.7,y:1.5}],'#101d29',.8)
+  g.restore()
+  if(m.mudNext!=null){
+    const gate=S.route[m.mudNext]
+    dot(gate,'#6fffe0',8);dot(gate,'#102032',4)
+  }
   const dest=m.job?D.delivery:D.depot
   if(m.job){g.setLineDash([5,5]);line([s.car,dest],'#64ffb5',2/scale);g.setLineDash([])}
   for(const [p,color] of [[dest,'#64ffb5'],[D.peak,'#ffb42a'],[D.gates[m.next],'#7be7ff']]){
@@ -5077,10 +5377,10 @@ function drawStreetPlan(g,s,scale,full){
       g.textAlign='center';g.textBaseline='middle';g.font='26px "Pit Display", monospace'
       for(const [i,p] of destinations.entries()){
         // Separate the two markers sharing the east side of the circuit.
-        const q=[{x:-43,y:38},{x:58,y:-14},{x:207,y:37},{x:324,y:-67},{x:119,y:72},{x:352,y:109},{x:32,y:77},{x:-54,y:-29},{x:-318,y:198},{x:6,y:-51},{x:452,y:-54}][i]
+        const q=[{x:-43,y:38},{x:58,y:-14},{x:207,y:37},{x:324,y:-67},{x:119,y:72},{x:352,y:109},{x:32,y:77},{x:-54,y:-29},{x:-318,y:198},{x:6,y:-51},{x:452,y:-54},{x:576,y:69}][i]
         line([p,q],'#edf7ff',2)
         dot(q,'#0b1422',21);dot(q,'#f9faff',18)
-        g.fillStyle='#10121d';g.fillText(p===D.turnout?'D':(i+1)%10,q.x,q.y)
+        g.fillStyle='#10121d';g.fillText(p===S.spawn?'C':p===D.turnout?'D':(i+1)%10,q.x,q.y)
       }
     }
   }
@@ -5105,7 +5405,9 @@ function drawAtlas(g,full){
     g.textAlign='center';g.font='30px "Pit Display", monospace'
     g.fillStyle='#adafca';g.fillText('N',w-70,55)
     if(!wide){
-      g.fillStyle='#f5b955';g.fillText('PINE RIDGE',902,341)
+      g.fillStyle='#f5b955';g.fillText('PINE RIDGE',767,341)
+      g.fillStyle='#ffca68';g.fillText('MUD RUN',987,320)
+      g.fillText('SUMMIT',1018,586,114);g.fillText('CAMP',1018,615)
       g.fillStyle='#b6efff';g.fillText('RING   /   1.69 KM',393,110)
       g.fillStyle='#74eef7';g.fillText('LAKE',864,687)
       g.fillStyle='#f7adb6';g.fillText('DIESEL N',398,392)
@@ -5114,7 +5416,7 @@ function drawAtlas(g,full){
     g.fillStyle='#32c8ff';g.fillText('● SWAP',452,h-32)
     g.fillStyle='#64ffb5';g.fillText(m.job?'● DROP OFF':'● PARTS',765,h-32)
   }else{
-    const target=m.call?.goal||(m.craft?(m.craft.flying?District.rings:District.buoys)[m.craft.next]:m.job?District.delivery:a.track?District.gates[m.next]:a.dirt?District.peak:null)
+    const target=m.call?.goal||(m.craft?(m.craft.flying?District.rings:District.buoys)[m.craft.next]:m.job?District.delivery:m.mudNext!=null?District.summit.route[m.mudNext]:a.track?District.gates[m.next]:a.dirt?District.peak:null)
     if(target&&District.distance(a,target)*k>104){
       g.translate(w/2,h/2);g.rotate(Math.atan2(target.y-a.y,target.x-a.x))
       g.beginPath();g.moveTo(94,-11);g.lineTo(107,0);g.lineTo(94,11)
@@ -5499,9 +5801,9 @@ const Art=(()=>{
     }
     ctx.fillStyle='#242735'
     for(const [x,y,w,d] of Wreck.buildings)ctx.fillRect(x-w/2,y-d/2,w,d)
-    ctx.fillStyle='#692530';ctx.fillRect(-16,-14,32,14)
+    ctx.fillStyle='#692530';ctx.fillRect(-16,-15,32,15)
     for(const p of Wreck.plan.bases){
-      if(w.site.loss.has(p.id)||w.town.walk&&p.door)continue
+      if(w.site.loss.has(p.id)||w.town.walk&&p.door||Wreck.openDoor(w,p))continue
       ctx.fillStyle=w.site.wear[p.id]?'#ff9845':'#bdc5d2'
       const width=Math.max(p.w,1.2),depth=Math.max(p.d,1.2)
       ctx.fillRect(p.x-width/2,p.y-depth/2,width,depth)
@@ -5532,6 +5834,13 @@ const Art=(()=>{
       }
       ctx.strokeStyle='#ffcf38';ctx.lineWidth=1
       ctx.strokeRect((jet?.x??r.x)-4,(jet?.y??r.target)-6,8,12)
+      const e=Wreck.east
+      ctx.fillStyle='#171c27';ctx.strokeStyle='#57faff';ctx.lineWidth=.55
+      ctx.fillRect(e.lip,e.y-e.width/2,e.x-e.lip,e.width)
+      ctx.strokeRect(e.lip,e.y-e.width/2,e.x-e.lip,e.width)
+      for(let x=e.x-2;x>e.lip;x-=4){
+        ctx.beginPath();ctx.moveTo(x,e.y-2);ctx.lineTo(x-1.4,e.y);ctx.lineTo(x,e.y+2);ctx.stroke()
+      }
     }
     for(let i=0;i<Wreck.props.length;i++){
       const p=Wreck.props[i]
@@ -5539,7 +5848,7 @@ const Art=(()=>{
       if(p.fitting){
         ctx.fillStyle=p.kind==='rollers'?'#2b7ac8':'#596173'
         ctx.fillRect(p.x-p.w*.5,p.y-p.d*.5,p.w,p.d)
-        if(p.kind==='lift'||p.kind==='rollers'){
+        if(!w.claimed.has(i)&&(p.kind==='lift'||p.kind==='rollers')){
           ctx.fillStyle=p.kind==='rollers'?'#fffbed':'#b32232'
           ctx.fillRect(p.x-1.1,p.y-2.7,2.2,5.4)
           ctx.fillStyle='#161b28'
@@ -5561,6 +5870,13 @@ const Art=(()=>{
       ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.yaw)
       fleetIcon(ctx,{spec:Motor.fleet[p.index]})
       ctx.restore()
+    }
+    if(w.town.walk?.deck>=5.8||s.car.roof==='top'){
+      ctx.fillStyle='#293346';ctx.strokeStyle='#414b5d';ctx.lineWidth=.12
+      for(const p of Wreck.plan.roofs)if(p.kind==='roof'&&p.building<Wreck.buildings.length&&!w.site.loss.has(p.id)){
+        ctx.fillRect(p.x-p.w/2,p.y-p.d/2,p.w,p.d)
+        ctx.strokeRect(p.x-p.w/2,p.y-p.d/2,p.w,p.d)
+      }
     }
     if(full){
       for(const o of w.debris){
@@ -5704,10 +6020,11 @@ const Art=(()=>{
       }
       ctx.fillStyle='#fff0bc';ctx.beginPath();ctx.arc(along(r.head),0,.25,0,7);ctx.fill()
     }else if(foot){
-      if(foot.lift){
+      const above=(foot.lift||0)-(foot.deck||0)
+      if(above){
         ctx.fillStyle='#10101bbd';ctx.beginPath();ctx.arc(foot.x,foot.y,1,0,7);ctx.fill()
       }
-      ctx.translate(foot.x,foot.y-(foot.lift||0)*1.7);ctx.rotate(foot.yaw)
+      ctx.translate(foot.x,foot.y-above*1.7);ctx.rotate(foot.yaw)
       ctx.fillStyle='#ffbe39';ctx.beginPath();ctx.arc(0,0,full?1:3.3,0,2*Math.PI);ctx.fill()
       ctx.fillRect(0,-.4,full?2:6,.8)
     }
@@ -7171,7 +7488,8 @@ function createShopShell(T,lot,block,decal,vapor){
     const side=p.face==='east'||p.face==='west'
     function add(color,x,y,z,w,h,d,lit=false,angle=0,crack=0){
       const m=new T.Matrix4().makeScale(w,h,d)
-      if(angle)m.premultiply(side?new T.Matrix4().makeRotationX(angle):new T.Matrix4().makeRotationZ(angle))
+      if(angle)m.premultiply(p.showroom?new T.Matrix4().makeRotationY(angle):
+        side?new T.Matrix4().makeRotationX(angle):new T.Matrix4().makeRotationZ(angle))
       m.setPosition(x,y,z)
       items.push({color:new T.Color(color),m,lit,crack})
       if(lit)lights++
@@ -7185,10 +7503,33 @@ function createShopShell(T,lot,block,decal,vapor){
       if(side)add(color,s*(w/2+.024),y,x,.06,height,width,lit)
       else add(color,x,y,s*(d/2+.024),width,height,.06,lit)
     }
-    if(p.kind==='roof'){
+    if(p.showroom){
+      // Each roof sheet carries its own soffit, standing seam and two
+      // suspended LED strips, including when the sheet comes down.
+      add(0x383c48,0,0,0,w,h,d)
+      add(0x20232c,-w/2+.037,.212,0,.07,.026,d)
+      add(0x101118,0,-.32,0,w,.24,d)
+      for(const x of [-1,1]){
+        const i=p.x+x,j=(-p.y-2.5)/5
+        const angle=.67*i+7.29*j,len=2.42+1.5*Math.cos(i*1.65+j*3)
+        add(0x171923,x,-.55,0,.13,.24,d)
+        add(0x252732,x,-.78,0,len,.115,.115,false,angle)
+        add(0xfffdf2,x,-.85,0,len,.049,.066,true,angle)
+      }
+      if(p.y===-d/2){
+        add(0x171923,0,-.08,d/2+.2,w,.56,.52)
+        add(0xff2736,0,.111,d/2+.466,w,.047,.02,true)
+      }
+    }else if(p.kind==='roof'){
       add(0x3f414b,0,0,0,w-.012,h,d-.012)
       add(0x171923,0,-.26,0,w,.16,.23)
       add(0xfff4de,0,-.35,0,w*.62,.034,.11,true)
+      // Close the two-metre step from the low roof to the high bay.
+      if(p.building===0&&p.y+d/2===-18){
+        add(0x30343e,0,-.99,d/2-.07,w,1.62,.14)
+        add(0x191b24,-w/2+.059,-.99,d/2,w*.027,1.62,.038)
+        add(0xff2736,0,-.33,d/2,w,.055,.04,true)
+      }
     }else if(p.kind==='canopy'){
       add(0x252732,0,0,0,w-.02,h,d)
       trim(0xffefd6,0,-.44,w*.83,.056,true)
@@ -7332,8 +7673,8 @@ function createShopShell(T,lot,block,decal,vapor){
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
     }
   }
-  function draw(p,wear,b,fade){
-    pose.position.set(b?b.x:p.x,b?b.z:p.z,b?b.y:p.y)
+  function draw(p,wear,b,fade,raised=0){
+    pose.position.set(b?b.x:p.x,b?b.z:p.z+raised,b?b.y:p.y)
     pose.rotation.set(b?b.roll:0,b?b.yaw:0,b?b.pitch:0)
     pose.scale.setScalar(b?Math.min(1,b.life*2):1)
     pose.updateMatrix()
@@ -7350,9 +7691,10 @@ function createShopShell(T,lot,block,decal,vapor){
     const length=dx*dx+dy*dy
     function blocksView(p,at=p){
       if(overhead||a.roof||a.height>at.z+p.h/2)return false
-      // Hide the roof over the chase camera too. At speed it's high enough
-      // to look through the next bay before the truck crosses the threshold.
       const roof=p.kind==='roof'
+      // A camera below the rafters can see underneath the intact roof.
+      // Leave the cutaway available to a high camera tracking a low target.
+      if(roof&&at===p&&cam.position.y<p.z-p.h/2-1)return false
       const u=Math.max(0,Math.min(1,((at.x-a.x)*dx+(at.y-a.y)*dy)/Math.max(.01,length)))
       const pad=roof?5:1.5
       if(Math.abs(at.x-a.x-dx*u)>p.w*.5+pad||Math.abs(at.y-a.y-dy*u)>p.d*.5+pad)return false
@@ -7370,7 +7712,7 @@ function createShopShell(T,lot,block,decal,vapor){
         if(p.kind==='roof'&&Math.abs(p.x-8)<8.2&&Math.abs(p.y+27)<9.1)mark.visible=false
         continue
       }
-      draw(p,site.wear[p.id])
+      draw(p,site.wear[p.id],null,false,p.exit?3.6*(site.raised||0):0)
     }
     for(const b of site.chunks)draw(b.part,0,b,blocksView(b.part,b))
     // The buffers fit a fully demolished district. Upload only the
@@ -7450,22 +7792,19 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
   }
   slab(hall,0,-7.5,32,15)
   slab(service,-3.25,-31.5,37.4,33,true)
+  const lane=group(service,1/3,0,0)
+  for(const d of [-1,1]){
+    box(lane,gold,2.02*d,.026,-36,.07,.012,22)
+    for(const z of [-30,-37,-42,-45])
+      box(lane,white,d*.57,.031,z,1.39,.012,.19).rotation.y=-d*.56
+  }
+  batch(lane)
   for(const x of [-20,19]){
     mesh(hall,plane,dark,x,.02,-9.1,x<0?8:6,13.8).rotation.x=-Math.PI/2
     for(let j=-2;j<=2;j++)box(fixtures,ink,x+j*1.04,.025,-9.1,.018,.008,13.7)
   }
-  // The fascia and the back partition actually span the low showroom roof.
-  box(ceiling,ebony,0,5.38,-7.5,32,.19,15)
-  for(let i=-15;i<=15;i+=2){
-    box(ceiling,ink,i,5.15,-7.5,.13,.24,15)
-    for(let j=0;j<3;j++){
-      const z=-2.3-4.92*j,h=4.83-.06*(j%2),x=i+.14
-      const r=1.21+.91*Math.cos(i*1.65+j*3),a=.67*i+j*7.29
-      const u=Math.cos(a)*r,v=Math.sin(a)*r
-      beam(ceiling,dark,V(x-u,h+.043,z-v),V(x+u,h+.043,z+v),.115)
-      beam(ceiling,white,V(x-u,h-.018,z-v),V(x+u,h-.018,z+v),.066)
-    }
-  }
+  // The showroom deck and its suspended light strips belong to the
+  // structural roof sheets. These edge lights belong to the office wings.
   for(const x of [-15.87,15.87]){
     box(ceiling,white,x,4.73,-7.5,.066,.081,15)
     for(const z of [-14.78,-2.51])box(ceiling,white,x,2.42,z,.066,4.7,.066)
@@ -7556,6 +7895,10 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
       box(f,steel,0,4.23,.38,size*.85,.07,.25)
     }
     if(p.sectional){
+      if(Math.abs(p.x)<1){
+        panel(f,0,4.53,.44,3.68,.71,'↑  EXIT  ↑','#87ffcf')
+        panel(f,0,4.53,-.44,3.68,.71,'SERVICE','#87ffcf',Math.PI)
+      }
       for(const d of [-1,1]){
         const x=d*(size*.5-.09)
         box(f,steel,x,3.83,2.57,.088,.113,5.14)
@@ -7701,15 +8044,11 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
     }
   }
   function lift(p,o){
-    const bay=o.x< -12?1:o.x>0?2:3
+    const bay=o.bay
     const arms=group(p),vehicle=group(arms)
     vehicle.rotation.y=Math.PI/2
     if(bay===2){
-      fleet.double(2,vehicle)
-      for(const d of [-1,1]){
-        box(vehicle,paint,0,1.027,d*.999,5.12,.223,.061)
-        box(vehicle,porcelain,0,.807,d*.999,5.12,.204,.061)
-      }
+      fleet.double(2,vehicle).stripes.visible=true
     }else{
       const rig=pickup(vehicle)
       rig.setup(bay===1?2:1);rig.hood.rotation.z=bay===1?-1.18:0
@@ -7745,7 +8084,7 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
     box(tool,silver,.077,0,0,.347,.04,.036)
     cyl(tool,chrome,.221,0,0,.055,.063)
     batch(arms)
-    lifts.push({p,arms,bay,figure})
+    lifts.push({p,arms,bay,figure,vehicle,id:Wreck.props.indexOf(o)})
   }
   function bench(p,rack){
     box(p,ink,0,1.17,0,5.23,2.34,.54)
@@ -7797,7 +8136,8 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
     }
     box(p,ink,0,4.09,3.42,4.9,.83,.092)
     panel(p,0,4.09,3.48,4.4,.719,'DYNO   /   01')
-    tube(p,ink,[V(-1.55,.23,2.2),V(-1.5,.052,1.47),V(-1.31,.052,.81),V(-.63,.56,.52)],.043)
+    stand.cable=group(p)
+    tube(stand.cable,ink,[V(-1.55,.23,2.2),V(-1.5,.052,1.47),V(-1.31,.052,.81),V(-.63,.56,.52)],.043)
     glow(desk,0,.184,.434,0xff1b26,2.03,.25)
     pool(p,0,-3.42,5.1,7,0xcbeaff,.39,.037)
     const fill=new T.PointLight(0xe8f2ff,35,9)
@@ -7825,21 +8165,22 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
   function inRange(p,a){
     return Math.abs(p.x-a.x)<36&&Math.abs(p.y-a.y)<(p.y< -16?29:40)
   }
+  const exterior=new T.Quaternion()
   function update(s,t,cam,aspect){
     const w=s.world,foot=w.town.walk,a=s.atStand?Wreck.props[Wreck.stand]:foot||s.car
-    const inside=foot&&a.y<1.6&&a.y> -48&&a.x> -23.5&&a.x<22
     hall.visible=Math.abs(a.x)<51&&a.y> -49&&a.y<48
     service.visible=Math.abs(a.x)<49&&a.y<6&&a.y> -72
     if(!service.visible&&!hall.visible)return
     table.rotation.y=w.town.turntable
     for(const {p,part} of panels)p.visible=!w.site.loss.has(part.id)
-    // The roof panels are omitted in close walk mode by the chase-camera
-    // cutaway. Keep the interior ceiling intact and remove it on a breach.
-    ceiling.visible=!w.site.damaged.has(1)&&(!a.height||a.height<4.6)&&cam.position.y<5.3
+    ceiling.visible=!w.site.damaged.has(3)&&!w.site.damaged.has(4)
     truss.visible=!w.site.damaged.has(0)
     for(const f of fans){f.rotation.y=t*.88;f.visible=truss.visible}
-    for(const {p,bay,arms,figure} of lifts){
+    stand.cable.visible=stand.truck.base.visible=!w.claimed.has(Wreck.stand)
+    for(const {p,bay,arms,figure,vehicle,id} of lifts){
       if(!p.visible)continue
+      vehicle.visible=figure.root.visible=!w.claimed.has(id)
+      if(!vehicle.visible){arms.position.y=-.28;continue}
       const phase=t*1.74+bay
       arms.position.y=bay===1?.027:bay===2?.94+.55*Math.sin(t*.32):1.29
       figure.head.rotation.x=.19*Math.sin(phase)
@@ -7854,13 +8195,19 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
       cam.fov=s.inspect?41:Math.max(46,Math.min(88,49/aspect))
       cam.position.set(x+Math.cos(yaw)*r,s.inspect?4.3:2.17,cz-Math.sin(yaw)*r)
       cam.lookAt(x,s.inspect?1.87:1.31,cz)
-    }else if(inside&&!w.town.patrol.fight&&!s.hunt&&s.air.shot<0){
-      // Shift the visitor off centre, keeping the feature deck in view.
+    }else if(foot&&!foot.deck&&!(foot.lift>=5.8)&&!w.town.patrol.fight&&!s.hunt&&s.air.shot<0){
+      // Ease out of the shoulder view over the aprons at both entrances,
+      // so walking through a door doesn't abruptly pull the camera back.
+      const gap=Math.max(0,a.x-22,-23.5-a.x,a.y-1.6,-48-a.y)
+      if(gap>=6)return
+      const u=gap/6,out=u*u*(3-2*u)
       const yaw=s.car.yaw+s.orbit,c=Math.cos(yaw),v=Math.sin(yaw)
       const side=aspect<.8?-.51:-.86,back=aspect<.8?3.39:2.68
-      cam.fov=aspect<.8?83:58
-      cam.position.set(a.x-c*back-v*side,1.995+(a.lift||0)*.58,a.y-v*back+c*side)
+      exterior.copy(cam.quaternion)
+      cam.fov=out*cam.fov+(1-out)*(aspect<.8?83:58)
+      cam.position.lerp(V(a.x-c*back-v*side,1.995+(a.lift||0)*.58,a.y-v*back+c*side),1-out)
       cam.lookAt(a.x+c*5-v*side,1.35+(a.lift||0)*.4,a.y+v*5+c*side)
+      cam.quaternion.slerp(exterior,out)
     }
   }
   return {stand,fit,update,inRange,clockFrame:wall(-5.5).upper}
@@ -8475,6 +8822,353 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
 
 </script>
 <script>
+// Summit Social. The route, launch beds, mud pits and trucks use the same
+// positions as the drive model. Nothing in this pass is a collision proxy.
+function createSummitView({D,T,scene,spruce,bark,crew,V,group,mesh,box,cyl,beam,mat,basic,batch,texture,
+  ink,steel,bright,gold,ice,red,glow,pool,label}){
+  const S=D.summit,root=group(scene),tau=Math.PI*2
+  const cedar=mat(0xa86436),charcoal=mat(0x332726),stone=mat(0x685851)
+  const flame=basic(0xff5316),warm=basic(0xffd58c),teal=mat(0x11757e),rust=mat(0xcc4a20)
+  const pin=new T.SphereGeometry(1,8,6),rock=new T.DodecahedronGeometry()
+  const at=(p,x,z)=>group(p,x,D.ground(x,z),z)
+  function camp(){
+    const p=at(root,S.camp.x,S.camp.y),set=group(p)
+    // A windbreak above the tents and a second stand behind the jump.
+    const pines=new T.InstancedMesh(spruce,bark,93),tree=new T.Object3D()
+    for(let i=0;i<pines.count;i++){
+      const x=i<63?634+i%3*4+2*Math.cos(i*12):617+Math.cos(i*4)*5
+      const y=i<63?i-29:104-i*2
+      const size=9+3.7*Math.sin(i*1.63)+1.9*Math.cos(9*i)
+      tree.position.set(x,D.ground(x,y),y)
+      tree.rotation.y=i*1.53
+      tree.scale.set(size,size,size);tree.updateMatrix()
+      pines.setMatrixAt(i,tree.matrix)
+    }
+    root.add(pines)
+    // A warm, sagging double strand, over the fire and the picnic tables.
+    function wire(a,b){
+      const n=Math.ceil(a.distanceTo(b)/1.25)
+      let prev=a
+      for(let i=1;i<=n;i++){
+        const u=i/n,v=a.clone().lerp(b,u)
+        v.y-=3.8*u*(1-u)
+        beam(set,ink,prev,v,.045);prev=v
+        cyl(set,ink,v.x,v.y-.09,v.z,.041,.18,.041,5)
+        mesh(set,pin,bright,v.x,v.y-.24,v.z,.101,.137,.101)
+        if(i%3===1)glow(p,v.x,v.y-.24,v.z,0xffbc6c,1.34,.52)
+      }
+    }
+    for(const side of [-1,1]){
+      for(const x of [-5.6,5.6]){
+        const z=side*13
+        cyl(set,cedar,x,2.84,z,.134,5.81,.189)
+        cyl(set,bright,x,5.74,z,.19,.13)
+      }
+      wire(V(-5.6,5.6,side*13),V(5.6,5.6,side*13))
+      wire(V(-5.6,5.6,side*13),V(5.6,5.6,-side*13))
+      wire(V(-5.6,5.6,side*13),V(-5.6,6.55,side*7))
+      box(set,cedar,-5.6,3.66,side*7,.35,7.45,.34)
+      beam(set,cedar,V(-5.6,4.13,side*7),V(-5.6,5.83,side*5.2),.21)
+    }
+    box(set,ink,-5.6,6.65,0,.34,2.32,14.64)
+    label(p,'SUMMIT SOCIAL',-5.799,6.65,0,14.27,2.11,-Math.PI/2,'#ffcf68')
+    box(set,red,-5.81,7.82,0,.073,.09,14.7)
+    for(const side of [-1,1]){
+      for(let j=0;j<4;j++)box(set,bright,-5.82,6.67,(7.62+j*.49)*side,.08,1.22,.23).rotation.x=.37
+    }
+    // Fire ring, split logs, dancing amber tongues and windblown sparks.
+    const fire=group(p,-4,0,.9)
+    pool(fire,0,0,14,14,0xff5908,1,.045)
+    const hot=glow(fire,0,1,0,0xff6210,5,.43)
+    const light=new T.PointLight(0xff8026,78,13)
+    fire.add(light);light.position.y=1.6
+    const flames=[]
+    for(let i=0;i<17;i++){
+      const a=i*tau/17,c=Math.cos(a),s=Math.sin(a)
+      mesh(fire,rock,stone,1.33*c,.22,1.33*s,.38,.24+.11*(i%2),.35).rotation.y=a
+      if(i%2===0){
+        const log=cyl(fire,cedar,c*.27,.56,s*.27,.138,1.56,.178,8)
+        log.rotation.set(-s*.91,0,c*.91)
+      }
+      const f=group(fire,c*(i%4)*.22,.16,s*(i%4)*.22)
+      cyl(f,i%3?flame:gold,0,.68,0,.008,1.36,.33,6)
+      flames.push(f)
+    }
+    batch(fire)
+    const sparks=new T.InstancedMesh(pin,warm,45),pose=new T.Object3D()
+    sparks.frustumCulled=false;fire.add(sparks)
+    // Slatted picnic tables, enamel mugs, a cooler, and a lit charcoal grill.
+    for(const z of [6.4,10.2]){
+      for(const s of [-1,1]){
+        for(const i of [-1,1])beam(set,cedar,V(s*1.09,0,z+i*.74),V(s*1.09,.89,z-i*.38),.12)
+        box(set,cedar,0,.44,z+s*.83,3.42,.12,.37)
+        box(set,cedar,s*1.09,.29,z,.13,.19,1.91)
+        cyl(set,s<0?red:ice,.46*s,.993,z+.13*s,.076,.24)
+      }
+      box(set,cedar,0,.846,z,3.43,.125,1.02)
+      box(set,rust,0,.911,z,.66,.016,1.035)
+      cyl(set,warm,1.06,.92,z,.225,.03)
+      pool(p,0,z,5.8,3.5,0,.66,.03)
+    }
+    box(set,teal,-2.76,.31,8.6,1.04,.58,.65)
+    box(set,bright,-2.76,.65,8.6,1.1,.104,.68)
+    for(const s of [-1,1]){
+      for(const i of [-1,1])box(set,steel,-1.1+.34*s,.43,-7+.67*i,.068,.85,.068)
+      box(set,cedar,-1.1,.97,-7+s*1.24,.93,.077,.64)
+    }
+    box(set,ink,-1.1,.89,-7,1.06,.41,1.85)
+    box(set,flame,-1.1,1.105,-7,.94,.029,1.73)
+    box(set,ink,-.64,1.55,-7,.19,1.05,1.91).rotation.z=-.28
+    for(let j=-8;j<=8;j++)box(set,steel,-1.1,1.136,-7+j*.098,.98,.036,.04)
+    for(let j=-2;j<=2;j++)cyl(set,cedar,-1.17+.14*(j%2),1.22,-7+j*.32,.151,.083)
+    glow(p,-1.1,1.23,-7,0xff672b,2.2,.53)
+    const smoke=Array.from({length:5},()=>glow(p,-1,1.58,-7,0xd6d3c7,1.3,.12))
+    // Canvas tents facing the truck line. Dark open doors with lit fly edges.
+    for(const [i,z] of [-11,-5,6,11].entries()){
+      const tent=group(p,7.38,0,z)
+      tent.rotation.y=z*.035
+      for(const s of [-1,1]){
+        const side=box(tent,i%2?rust:teal,0,.998,s*.921,4.33,.119,2.91)
+        side.rotation.x=s*.837
+        beam(tent,bright,V(-2.17,.03,1.86*s),V(-2.17,2.08,0),.053)
+        beam(tent,ink,V(-1.41,2.06,0),V(-2.53,.07,s*2.13),.03)
+      }
+      const door=new T.BufferGeometry()
+      door.setAttribute('position',new T.Float32BufferAttribute([0,0,-1.84,0,1.99,0,0,0,1.84],3))
+      door.setAttribute('uv',new T.Float32BufferAttribute([0,0,.5,1,1,0],2))
+      door.computeVertexNormals()
+      mesh(tent,door,ink,-2.08,0,0)
+      box(tent,cedar,0,.05,0,4.14,.09,3.6)
+      cyl(tent,warm,-2.38,.33,.74,.12,.34)
+      glow(tent,-2.38,.33,.74,0xffcc6b,1.66,.75)
+      pool(tent,-2.38,.74,3.7,3.7,0xff861a,.58,.05)
+      batch(tent)
+    }
+    // Twin PA stacks and a bouncing equalizer behind the dancers.
+    const stage=group(p,6.7,0,.22)
+    box(stage,ink,0,.19,0,3.4,.39,5.55)
+    box(stage,ink,-.94,.92,0,.64,1.07,3.1)
+    label(stage,'DIESEL N',-1.285,1.15,0,2.64,.51,-Math.PI/2,'#ff563a')
+    for(const s of [-1,1]){
+      box(stage,ink,0,1.74,s*2.21,1.19,2.8,1.27)
+      for(const y of [1,2.32]){
+        cyl(stage,steel,-.64,y,s*2.21,.49,.086).rotation.z=1.57
+        cyl(stage,ink,-.71,y,s*2.21,.37,.104).rotation.z=1.57
+      }
+      box(stage,ice,-.64,1.78,s*2.826,.048,2.72,.06)
+      pool(stage,-1.45,s*2.21,6,4,0x2dbdff,.42,.058)
+    }
+    const bars=Array.from({length:14},(_,i)=>box(stage,i%3?ice:red,-1.29,.7,(i-6.5)*.18,.041,.38,.116))
+    batch(set)
+    const guests=[...Banter.hosts.map(h=>[h.x,h.y,h.yaw]), [-2.6,3.2,-2.7],[-1.42,.32,-1.05],
+      [1.66,1.67,1.79],[1.47,-1.68,.71],[.2,-3.2,-.78],[-3.95,-1.42,.31]].map(([x,z,yaw],i)=>{
+      const guest=crew.worker(p,i%6,false,i===1)
+      guest.root.position.set(x,.96+(i===1?.4:0),z)
+      guest.root.rotation.y=yaw
+      pool(p,x,z,1.7,1.7,0,.67,.042)
+      return guest
+    })
+    return (t,dist,night)=>{
+      p.visible=dist<162
+      if(!p.visible)return
+      const pulse=.64+.25*Math.sin(10*t)+.11*Math.cos(23*t)
+      hot.material.opacity=.31+.24*pulse
+      light.intensity=(night?104:69)*(.74+.49*pulse)
+      flames.forEach((f,i)=>{
+        f.scale.y=.68+.49*Math.sin(7*t+i*5)+.37*pulse+(i%4===0?.76:0)
+        f.rotation.z=.28*Math.sin(i*7+t*4)-.16
+        f.rotation.x=.21*Math.cos(t*5+i)
+      })
+      for(let i=0;i<sparks.count;i++){
+        const age=(t*.51+i*.731)%1
+        pose.position.set(.56*Math.cos(i)+age*age*1.7,.42+age*4.2,.67*Math.sin(i*1.2+age*2))
+        pose.scale.set(.034,.083,.034).multiplyScalar(1-age)
+        pose.updateMatrix();sparks.setMatrixAt(i,pose.matrix)
+      }
+      sparks.instanceMatrix.needsUpdate=true
+      smoke.forEach((o,i)=>{
+        const u=(t*.53+i*.2)%1
+        o.position.set(-1.06+u*u*.87,1.23+2.03*u,-7+.18*Math.sin(t*2+i))
+        o.scale.setScalar(.59+u*1.68);o.material.opacity=.21*(1-u)
+      })
+      bars.forEach((b,i)=>b.scale.y=.11+.23*Math.abs(Math.sin(t*7+i*1.3)))
+      guests.forEach((g,i)=>{
+        g.root.visible=dist<71
+        const beat=Math.sin(6.05*t+i*5)
+        g.chest.rotation.z=i===0?0:.15*beat
+        g.head.rotation.x=.15*Math.sin(6.05*t+i)
+        g.hands.forEach((a,j)=>{
+          a.rotation.x=i===0?-.93+.14*beat:i===1?-1.25+.39*beat:i%3===j?-2.44-.43*beat:-.78+.61*beat
+          a.rotation.z=(j?1:-1)*(i===0?.1:.38+.19*beat)
+        })
+      })
+    }
+  }
+  // Build the loop as strips sampled at terrain height. Wheel ruts follow
+  // the bends, with alternating fluorescent posts at both shoulders.
+  function trails(){
+    const soil=mat(0x91643c),rut=mat(0x583622),muck=mat(0x542c1d,.028)
+    const dirt=texture(256,256,g=>{
+      g.fillStyle='#ecd9c3';g.fillRect(0,0,256,256)
+      for(let i=0;i<10000;i++){
+        g.fillStyle=i%4?'#1a0c001e':'#fff5ef41'
+        g.fillRect(i*17.528%256,i*i*2.38%256,1+i%4,1+i%2)
+      }
+    })
+    dirt.wrapS=dirt.wrapT=T.RepeatWrapping
+    soil.map=rut.map=dirt
+    const posts=group(root)
+    function roadSheet(path,offset,width,h,finish){
+      const a=[],ix=[],uv=[]
+      for(const [i,b] of path.entries()){
+        for(const side of [-1,1]){
+          const z=offset+side*width*.5
+          const x=b.x-Math.sin(b.yaw)*z,y=b.y+Math.cos(b.yaw)*z
+          a.push(x,D.ground(x,y)+h+(b.h||0),y)
+          uv.push(x/5,y/5)
+        }
+        if(i){const j=i*2;ix.push(j-2,j-1,j,j,j-1,j+1)}
+      }
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(a,3))
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      g.setIndex(ix);g.computeVertexNormals()
+      mesh(root,g,finish,0,0,0)
+    }
+    const entry=D.trail.slice(-8).map((p,i,points)=>{
+      const a=points[i-1]||p,b=points[i+1]||p
+      return {...p,yaw:Math.atan2(b.y-a.y,b.x-a.x)}
+    })
+    roadSheet(entry,0,12,.019,soil)
+    const path=[]
+    S.route.forEach((a,i)=>{
+      const b=S.route[(i+1)%S.route.length],prev=S.route[(i+S.route.length-1)%S.route.length]
+      const n=Math.ceil(D.distance(a,b)/1.4)
+      for(let j=0;j<n;j++){
+        const x=a.x+(b.x-a.x)*j/n,y=a.y+(b.y-a.y)*j/n
+        const yaw=Math.atan2(b.y-(j?a:prev).y,b.x-(j?a:prev).x)
+        path.push({x,y,yaw})
+        if(j%10===0&&y< -8)for(const side of [-1,1]){
+          const u=x-side*7.24*Math.sin(yaw),v=y+side*7.24*Math.cos(yaw),h=D.ground(u,v)
+          box(posts,ink,u,h+.68,v,.17,1.5,.17)
+          box(posts,side>0?gold:ice,u,h+1.29,v,.187,.28,.187)
+        }
+      }
+    })
+    path.push(path[0])
+    roadSheet(path,0,12,.026,soil)
+    for(const side of [-1,1])roadSheet(path,side*1.34,1.08,.043,rut)
+    for(const bog of S.bogs){
+      // Each row narrows to an ellipse, matching the depth falloff.
+      const c=Math.cos(bog.yaw),s=Math.sin(bog.yaw)
+      const coords=(x,z)=>({x:bog.x+x*c-z*s,y:bog.y+x*s+z*c,yaw:bog.yaw})
+      const pos=[],ix=[]
+      for(let j=-20;j<=20;j++)for(let k=-8;k<=8;k++){
+        const {x,y}=coords(j*bog.w/40,k*bog.d/16*Math.sqrt(1-(j/20)**2))
+        const n=pos.length/3
+        pos.push(x,D.ground(x,y)+.098+.018*Math.sin(x*3+y*7),y)
+        if(j>-20&&k>-8)ix.push(n-18,n-17,n,n-18,n,n-1)
+      }
+      const geo=new T.BufferGeometry()
+      geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+      geo.setIndex(ix);geo.computeVertexNormals()
+      mesh(root,geo,muck,0,0,0)
+      for(let i=0;i<50;i++){
+        const a=tau*i/50,{x,y}=coords(Math.cos(a)*bog.w*.48,Math.sin(a)*bog.d*.47)
+        mesh(posts,rock,rut,x,D.ground(x,y),y,.27+.18*Math.sin(i),.26+.13*Math.cos(i*2),.41)
+      }
+    }
+    for(const j of S.jumps){
+      const c=Math.cos(j.yaw),s=Math.sin(j.yaw),r=[]
+      for(let x=-j.w/2;x<=j.w/2;x+=.5){
+        r.push({x:j.x+c*x,y:j.y+s*x,yaw:j.yaw,h:S.jumpHeight(j,x)})
+      }
+      roadSheet(r,0,j.d,.078,cedar)
+      for(const side of [-1,1]){
+        roadSheet(r,side*(j.d/2-.17),.31,.093,gold)
+        const ridge=r.map(b=>({...b,x:b.x-side*s*j.d/2,y:b.y+side*c*j.d/2}))
+        for(const b of ridge){
+          const h=D.ground(b.x,b.y),v=b.h+.07
+          box(posts,ink,b.x,h+v/2,b.y,.52,v,.16).rotation.y=-j.yaw
+        }
+        const mid=ridge[(ridge.length-1)/2]
+        const h=D.ground(mid.x,mid.y)+j.height
+        cyl(posts,steel,mid.x,h+1.6,mid.y,.068,3.2)
+        box(posts,red,mid.x-side*s*.8,h+2.63,mid.y,.08,.97,1.59).rotation.y=-j.yaw
+        for(let dist=3;dist<=8;dist+=2.5)for(const z of [-1,1]){
+          const point=(x,u)=>{
+            const a=j.x+c*x-s*u,b=j.y+s*x+c*u
+            return V(a,D.ground(a,b)+S.jumpHeight(j,x)+.24,b)
+          }
+          beam(posts,bright,point(side*dist,0),point(side*(dist+1.3),z*2.66),.26)
+        }
+      }
+    }
+    const arch=at(root,604,-10)
+    for(const side of [-1,1]){
+      box(arch,ink,side*7.25,3.27,0,.36,6.6,.48)
+      box(arch,gold,side*7.25,3.07,.256,.14,6.1,.04)
+    }
+    box(arch,ink,0,6.41,0,15.4,2.3,.44)
+    label(arch,'MUD RUN',0,6.44,.24,11,1.98,0,'#ffe689')
+    for(const side of [-1,1])for(let i=0;i<6;i++)for(let j=0;j<3;j++)
+      box(arch,(i+j)%2?bright:ink,side*(6+j*.49),5.47+i*.38,.26,.49,.38,.043)
+    const sign=at(root,589,12)
+    cyl(sign,cedar,0,2,0,.16,4)
+    label(sign,'SUMMIT BBQ',-.2,3.57,0,6.84,1.31,-1.57)
+    label(sign,'< MUD RUN',-.2,2.13,0,6.84,1.31,-1.57,'#88ffff')
+    batch(posts);batch(arch)
+  }
+  function spray(){
+    const cap=104,clods=[],o=new T.InstancedMesh(rock,mat(0x70432b),cap),pose=new T.Object3D()
+    o.frustumCulled=false;root.add(o)
+    let last=0,rate=0
+    return (t,a,driving)=>{
+      const dt=Math.min(.08,Math.max(0,t-last))
+      last=t
+      if(driving&&a.mud&&a.speed>1){
+        const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+        rate+=dt*Math.min(165,a.speed*14)*a.mud
+        while(rate>=1){
+          rate--
+          if(clods.length===cap)clods.shift()
+          const side=Math.random()<.5?-1:1,back=a.reverse?1.2:-1.2
+          const u=back*(2+Math.random()*5),v=side*(.6+3*Math.random())
+          clods.push({x:a.x+c*back-s*side,y:a.y+s*back+c*side,z:a.ground+.35,
+            dx:c*u-s*v,dy:s*u+c*v,dz:1+Math.random()*7,size:.05+Math.random()*.184})
+        }
+      }
+      o.count=0
+      for(let i=clods.length-1;i>=0;i--){
+        const b=clods[i]
+        b.x+=dt*b.dx;b.y+=dt*b.dy;b.dz-=dt*16;b.z+=dt*b.dz
+        if(b.z<D.ground(b.x,b.y)){clods.splice(i,1);continue}
+        pose.position.set(b.x,b.z,b.y);pose.scale.set(b.size,.67*b.size,1.24*b.size)
+        pose.rotation.set(b.z+t*5,b.y,t*3)
+        pose.updateMatrix();o.setMatrixAt(o.count++,pose.matrix)
+      }
+      o.visible=!!o.count
+      if(o.count)o.instanceMatrix.needsUpdate=true
+    }
+  }
+  // Detach the whole branch off the mountain. Hiding it alone would
+  // still update hundreds of world matrices on every frame in town.
+  let show,throwMud
+  return (m,cam,t,car,night)=>{
+    const {x,z}=cam.position
+    if(x<290||z< -355||z>246){
+      if(root.parent)scene.remove(root)
+      return
+    }
+    if(!root.parent)scene.add(root)
+    if(!show){trails();show=camp();throwMud=spray()}
+    show(t,Math.hypot(x-S.camp.x,z-S.camp.y),night)
+    throwMud(t,car,!m.walk&&!m.craft)
+  }
+}
+
+</script>
+<script>
 // Open roads, a clockwise course and a continuous alpine height field.
 function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,texture,ink,steel,bright,yellow,red,glass,glow,pool}){
   const D=District,scene=group(lot),city=group(scene),ring=group(scene)
@@ -8656,6 +9350,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
   const bark=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   function plant(x,z){
     const y=D.ground(x,z)
+    if(x>465&&D.summit.onTrack(x,z,10))return
     if(Math.abs(x-DragRace.center)<45&&z> -363&&z<255||x< -210&&x> -330&&Math.abs(z+40)<12)return
     if(D.distance({x,y:z},D.dance)<15)return
     if(Math.hypot(x-298,z-36)<13||Math.hypot(x-509,z+51)<13)return
@@ -8706,7 +9401,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     }
     scene.add(grove)
   }
-  for(let i=0;i<D.trail.length;i+=5){
+  for(let i=0;i<D.trail.length-7;i+=5){
     const {x,y}=D.trail[i],s=i%2?1:-1,z=y+s*8.3
     const h=D.ground(x,z)
     box(city,ink,x,h+.96,z,.27,2.25,.27)
@@ -8721,11 +9416,8 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     box(p,ink,-2.72,1.865,0,.018,.47,.143)
     box(p,ink,-2.72,1.481,0,.018,.142,.143)
   }
-  const peak=D.peak
-  const summit=group(scene,peak.x,D.ground(peak.x,peak.y),peak.y)
-  cyl(summit,steel,0,5,0,.125,10)
-  label(summit,'SUMMIT',0,8.9,3.7,7.4,2,-Math.PI/2)
-  pool(summit,0,0,24,24,0xffb21a,.85,.27)
+  const summit=createSummitView({D,T,scene,spruce,bark,crew,V,group,mesh,box,cyl,beam,mat,basic,batch,texture,
+    ink,steel,bright,gold,ice,red,glow,pool,label})
   for(let i=0;i<D.nodes.length;i+=4){
     const {x,y}=D.nodes[i],q=i*Math.PI/240
     for(const d of [-1,1]){
@@ -8873,6 +9565,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
   return (m,cam,t,site,car,night)=>{
     // The custom terrain shader needs its own light mask on forest roads.
     const actor=m.walk||m.craft||car
+    summit(m,cam,t,car,night)
     stone.uniforms.night.value=night
     stone.uniforms.headlights.value=!m.walk&&!m.craft&&!car.height
     stone.uniforms.driver.value.set(actor.x,actor.y,Math.cos(actor.yaw),Math.sin(actor.yaw))
@@ -9374,7 +10067,7 @@ function buildBike(body,spec,{T,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,g
 </script>
 <script>
 // Local -X is forward. Build each model the first time the player selects it.
-function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,pool,glow,texture,plane,crew,
+function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,pool,glow,texture,plane,crew,pickup,
   ink,steel,silver,chrome,glass,dark,bright,red,yellow,rubber}){
   const root=group(scene),cache=new Map()
   const orange=mat(0xf85312,.12),snow=mat(0xf4f5f0,.24),blue=mat(0x008bde,.24)
@@ -10073,7 +10766,18 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     pool(shadow,0,0,size*.8,2.83,0,.98,.046)
     if(spec.electric)pool(shadow,0,0,4.82,3.4,0x06aaff,.61,.056)
     if(spec.bike)shadow.scale.z=.43
-    return {base,body,update,shadow}
+    let stripes
+    if(id==='classic'){
+      stripes=group(body)
+      stripes.name='service stripes'
+      stripes.visible=false
+      for(const d of [-1,1]){
+        box(stripes,crimson,0,1.027,d*.999,5.12,.223,.061)
+        box(stripes,snow,0,.807,d*.999,5.12,.204,.061)
+      }
+      batch(stripes)
+    }
+    return {base,body,update,shadow,stripes}
   }
   // A display-only open bonnet and polished plumbing. The drivable C10
   // remains closed, even after this parked instance has been selected.
@@ -10106,14 +10810,15 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
       const carPose=slot.delivery&&town.arrival?.cars[i-District.parking.length]
       const viewer=town.walk||a
       if(town.arrival&&!carPose||!carPose&&Math.hypot(slot.x-viewer.x,slot.y-viewer.y)>(slot.display?52:slot.delivery?85:150))continue
-      if(!item||item.index!==slot.index){
+      if(!item||item.index!==slot.index||slot.index===0&&!!item.diesel!==(slot.tune!=null)){
         if(item)scene.remove(item.base)
         const car=Motor.park(slot.index)
         const base=group(scene,slot.x,0,slot.y)
         // Reuse a clone of the rig, sharing immutable geometry and materials.
+        let diesel
         if(car.spec.id==='pickup'){
-          const rig=truck(group(base),'lifted')
-          rig(car)
+          if(slot.tune!=null)diesel=pickup(base)
+          else truck(group(base),'lifted')(car)
         }else{
           if(!cache.has(car.spec.id))cache.set(car.spec.id,build(car.spec))
           const original=cache.get(car.spec.id)
@@ -10131,9 +10836,11 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
           if(node.userData.radius)wheels.push(node)
           if(node.userData.occupant)node.visible=false
         })
-        spares[i]=item={base,index:slot.index,wheels}
+        spares[i]=item={base,index:slot.index,wheels,diesel,stripes:base.getObjectByName('service stripes')}
       }
       const pos=carPose||slot
+      if(item.stripes)item.stripes.visible=!!slot.striped
+      if(item.diesel){item.diesel.setup(slot.tune);item.diesel.crush(slot)}
       if(slot.deck&&!item.hood)item.hood=showMotor(item.base)
       if(item.hood)item.hood.visible=!!slot.deck
       item.base.position.set(pos.x,slot.deck?.022:pos.ground||0,pos.y)
@@ -10160,10 +10867,11 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     const id=a.spec.id
     if(!cache.has(id))cache.set(id,build(a.spec))
     for(const [key,rig] of cache)rig.base.visible=key===id
-    const {body,update,shadow}=cache.get(id)
+    const {body,update,shadow,stripes}=cache.get(id)
+    if(stripes)stripes.visible=!!a.striped
     const altitude=preview?(a.spec.electric?.521+.043*Math.sin(3*t):0):a.height
     const roll=a.barrel||0,flip=a.flip||0
-    root.position.set(a.x,altitude+a.ground,a.y)
+    root.position.set(a.x,altitude+a.ground-(preview?0:.16*(a.mud||0)),a.y)
     root.rotation.set(0,preview?0:Math.PI-a.yaw,-a.pitch-a.slope,'YXZ')
     // Rotate about the centre of the cockpit, keeping the path of the hub level.
     body.rotation.set(a.bank+a.lean+roll,0,-flip)
@@ -11928,6 +12636,10 @@ function createNightView({T,lot,scene,V,group,mesh,box,ball,cyl,beam,batch,glow,
     for(const piece of [...panel.children]){piece.applyMatrix4(panel.matrix);deck.add(piece)}
     deck.remove(panel)
   }
+  // Walkable steel apron between the jump lip and the workshop roof.
+  const [cx,,width,,height]=Wreck.buildings[0],gap=e.lip-(cx+width/2)
+  const bridge=box(deck,steel,e.lip-gap/2,(height+e.height)/2-.09,e.y,Math.hypot(gap,height-e.height),.18,e.width)
+  bridge.rotation.z=-Math.atan2(height-e.height,gap)
   batch(deck)
   const town=group(lot),night=group(lot)
   const frost=basic(0xabe0ff),amber=basic(0xffac5a)
@@ -12274,7 +12986,7 @@ function createShowroom(canvas) {
     sign(p,0,3.01,-4.3,6.95,1.33,'DIE','SEL N')
     batch(shell)
   }
-  const pad=group(bay),drums=[],steam=[]
+  const pad=group(bay),straps=group(pad),drums=[],steam=[]
   const blueDeck=mat(0x104daf)
   for(const axle of [-1.65,1.65]){
     box(pad,blueDeck,axle,.012,0,1.85,.024,4)
@@ -12293,7 +13005,7 @@ function createShowroom(canvas) {
         drum.name='test roller '+drums.length
         batch(drum);drums.push(drum)
       }
-      beam(pad,yellow,V(axle*1.44,.77,i*.77),V(axle*1.99,.05,i*1.48),.052)
+      beam(straps,yellow,V(axle*1.44,.77,i*.77),V(axle*1.99,.05,i*1.48),.052)
       box(pad,steel,axle*1.99,.045,i*1.48,.27,.085,.24)
     }
   }
@@ -12311,7 +13023,7 @@ function createShowroom(canvas) {
     return mesh(parent,new T.TubeGeometry(curve,segments,r,10,false),material,0,0,0)
   }
   const crew=createCrew({group,box,ball,cyl,beam,V,mat,basic,batch,ink,steel,dark,bright,red,silver,yellow})
-  const fleet=createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,pool,glow,texture,plane,crew,
+  const fleet=createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,pool,glow,texture,plane,crew,pickup,
     ink,steel,silver,chrome,glass,dark,bright,red,yellow,rubber})
   const updateCrew=crew.workbench(bay)
   function pickup(parent){
@@ -12599,7 +13311,7 @@ function createShowroom(canvas) {
   truck.base.add(dynoLight);dynoLight.position.y=.59
   for(let x of [-2.5,2.5])for(let z of [-1,1]){
     const a=V(x,.84,z),b=V(x*1.43,.045,z*1.5)
-    beam(pad,mat(0xd8812c),a,b,.04)
+    beam(straps,mat(0xd8812c),a,b,.04)
     box(pad,steel,b.x,.044,b.z,.26,.08,.13)
   }
   function fighter(side){
@@ -13180,10 +13892,21 @@ function createShowroom(canvas) {
   const sparkAt=V()
   let sparkTime=-1,lastTime=0,lotAngle=-Math.PI/2,lastRun
   const matchFog=new T.FogExp2(0x131527,.074),streetFog=new T.FogExp2(0xcd9c94,.00163)
+  function clearHighBay(a,height){
+    // When looking away from the two-metre roof step, shorten the chase
+    // arm until the sightline to the lower deck clears the high parapet.
+    const gap=a.y+18,behind=a.y-cam.position.z
+    if(height<5.8||height>=8||gap<0||behind<=gap)return
+    const reach=Math.max(.1,gap)*(cam.position.y-height)/(8.2-height)
+    if(reach<behind){
+      cam.position.x=a.x+(cam.position.x-a.x)*reach/behind
+      cam.position.z=a.y-reach
+    }
+  }
   function render(s,t){
     // The navigation shortcut looks at the installed stand too. When the shop
     // has collapsed, keep the old inspection view available until it repairs.
-    if(s.mode==='bay'&&!s.crew&&!s.atStand&&s.world&&!s.world.broken.has(Wreck.stand)&&!s.world.town.patrol.fight)
+    if(s.mode==='bay'&&!s.crew&&!s.atStand&&s.world&&!s.world.broken.has(Wreck.stand)&&!s.world.claimed.has(Wreck.stand)&&!s.world.town.patrol.fight)
       s={...s,atStand:true,air:Flight.sample(0)}
     const w=canvas.clientWidth,h=canvas.clientHeight,aspect=w/h
     const dpr=Math.min(window.devicePixelRatio||1.4,1.6,Math.sqrt(1520000/(w*h)))
@@ -13201,6 +13924,7 @@ function createShowroom(canvas) {
       ;(lot.visible?stand.truck:truck).body.add(motor)
     }
     pad.visible=!garage
+    straps.visible=!lot.visible||!s.world.claimed.has(Wreck.stand)
     const chosen=garage?s.garage.car:lot.visible?s.car:null
     const activeBody=fleet(chosen,t,garage,lot.visible?s.world.town:null)
     convoy(lot.visible?s:null,activeBody,t)
@@ -13276,7 +14000,7 @@ function createShowroom(canvas) {
       test.wheels.forEach(wheel=>wheel.rotation.z=s.roll)
       for(const drum of drums)drum.rotation.z=-s.roll*(.51+.036*s.tune)/.19
       steam.forEach((p,j)=>{
-        p.visible=!!s.lab.failure&&!garage&&!s.crew
+        p.visible=!!s.lab.failure&&!garage&&!s.crew&&straps.visible
         if(!p.visible)return
         const u=(t*.68+j/12)%1
         p.position.set(-1.96+Math.sin(j*9)*(.26+u*.48),1.62+u*2.35,.37*Math.sin(j))
@@ -13299,7 +14023,7 @@ function createShowroom(canvas) {
       for(let j=0;j<wreck.bodies.length;j++){
         if(!j&&!car.visible)continue
         const vehicle=j?displayTrucks[j-1]:truck,body=wreck.bodies[j]
-        vehicle.base.position.set(body.x,body.height+(body.ground||0),body.y)
+        vehicle.base.position.set(body.x,body.height+(body.ground||0)-.22*(body.mud||0),body.y)
         vehicle.base.rotation.set(0,Math.PI-body.yaw,body.airborne||body.height?-body.pitch:0,'YXZ')
         vehicle.setup(body.tune);vehicle.crush(body)
         vehicle.shadows.visible=body.height<.04
@@ -13328,7 +14052,21 @@ function createShowroom(canvas) {
       const shake=Math.sin(t*89)*wreck.shake*.15
       const chaseHeight=(wreck.town.call?.hooked?9:4.33)+(big?1.4:0)+Math.min(speed*(a.outer?.093:.34),a.outer?3.14:6)-2.58*s.pitView
       cam.position.set(a.x-dx*radius,chaseHeight+shake,a.y-dz*radius)
-      cam.lookAt(a.x+dx*1.3,1.05+s.pitView*.18+(1-s.pitView)*Math.max(0,1-speed/6)-Math.max(0,1-aspect)*1.8,a.y+dz*1.3)
+      let targetHeight=1.05+s.pitView*.18+(1-s.pitView)*Math.max(0,1-speed/6)-Math.max(0,1-aspect)*1.8
+      if(!a.height&&!a.outer&&!wreck.town.walk){
+        // Ease below the headers before either end of the chase arm enters
+        // the shop. Keep the low view until the camera clears the exit too.
+        const {x,z}=cam.position
+        const gap=Math.max(0,Math.min(a.x,x)-22,-23.5-Math.max(a.x,x),
+          Math.min(a.y,z),-48-Math.max(a.y,z))
+        if(gap<10){
+          const u=1-gap/10,bend=u*u*(3-2*u)
+          const back=Math.min(radius,(big?8.7:7.1)+Math.max(0,1-aspect)*2.1)
+          cam.position.lerp(V(a.x-dx*back,Math.min(chaseHeight,big?3.42:3.12)+shake,a.y-dz*back),bend)
+          targetHeight+=((big?1.82:1.44)-targetHeight)*bend
+        }
+      }
+      cam.lookAt(a.x+dx*1.3,targetHeight,a.y+dz*1.3)
       if(a.outer||a.hop){
         const x=a.x-dx*radius,z=a.y-dz*radius
         cam.position.y=Math.max(a.ground+chaseHeight+a.height,District.ground(x,z)+3.8)
@@ -13337,11 +14075,12 @@ function createShowroom(canvas) {
       }
       if(a.roof){
         cam.position.set(a.x-dx*9,a.height+5,a.y-dz*9)
+        clearHighBay(a,a.height)
         cam.lookAt(a.x+dx*2,a.height+.72,a.y+dz*2)
       }else if(a.hover){
         if(!a.outer)cam.position.y+=a.height*.94
         cam.lookAt(a.x+dx*1.3,1.05+a.height+a.ground,a.y+dz*1.3)
-      }else if(a.height>0&&!a.hop){
+      }else if(a.height>0&&!a.hop&&!a.summitJump){
         const u=Math.min(1,a.height/7),sweep=Math.sin(Math.PI*Math.min(1,wreck.stunt.time/3.07))
         const side=(jet?.trick==='roll'?5:9)*sweep
         if(jet){
@@ -13353,8 +14092,7 @@ function createShowroom(canvas) {
           cam.lookAt(a.x,a.height+1.5-sweep*2,a.y-(aspect<1?.26:2))
         }
         skyShadow.visible=a.airborne
-        const roof=Wreck.buildings.find(([x,y,w,d])=>Math.abs(x-a.x)<w/2&&Math.abs(y-a.y)<d/2)
-        skyShadow.position.set(a.x,(roof?.[4]||0)+.07,a.y)
+        skyShadow.position.set(a.x,Wreck.roofHeight(wreck,a.x,a.y)+.07,a.y)
       }
       // Keep the pad stable through a full circle, without spinning the camera.
       if(a.onPad&&!a.height&&!a.burn&&!s.orbit&&!wreck.town.walk){
@@ -13402,7 +14140,9 @@ function createShowroom(canvas) {
         const run=foot.run||0,jump=!!foot.jumpV,climb=foot.mantle
         const sink=.124*Math.sin(Math.PI*(foot.landed||0)/.19)
         const lift=jump||climb?0:amp*(.026+run*.047)*Math.cos(2*foot.stride)
-        const support=jump||climb?0:foot.lift||0
+        // Keep the camera and contact shadow on raised walking surfaces,
+        // even while the player's boots leave the deck during a jump.
+        const deck=foot.deck||0,support=deck||(jump||climb?0:foot.lift||0)
         walker.root.position.set(foot.x,foot.ground+.964+(height-.964)*weight+(foot.lift||0)+lift-sink,foot.y)
         walker.root.rotation.y=Math.PI/2-yaw
         footShadow.position.set(foot.x,foot.ground+support+.11,foot.y)
@@ -13429,7 +14169,8 @@ function createShowroom(canvas) {
         const angle=a.yaw+s.orbit
         const x=foot.x-5.2*Math.cos(angle),z=foot.y-5.2*Math.sin(angle)
         const zoom=rag?weight*Math.min(1,rag.age*6):0
-        cam.position.set(x,Math.max(foot.ground+support*.56+3.17+2.05*zoom,District.ground(x,z)+1.8)+shake*.62,z)
+        cam.position.set(x,Math.max(foot.ground+(deck||support*.56)+3.17+2.05*zoom,District.ground(x,z)+1.8)+shake*.62,z)
+        if(deck)clearHighBay(foot,deck)
         const f=wreck.town.patrol.fight
         const aiming=f?.mode==='street'&&Scrap.tools[f.weapon].radius
         // Leave room above the target for a falling roof on wide displays.
@@ -13448,8 +14189,9 @@ function createShowroom(canvas) {
       if(door.root.visible)door.render(s,cam,w,h)
       if(s.atStand)walker.root.visible=footShadow.visible=false
       dealership.update(s,t,cam,aspect)
-      shop(wreck.site,s.atStand?Wreck.props[Wreck.stand]:foot||a,cam,s.air.shot>=0)
-      lintel.visible=drop<1&&(s.air.shot>=0||Math.abs((foot||a).x)>13||Math.min((foot||a).y,cam.position.z)>1||Math.max((foot||a).y,cam.position.z)<-1)
+      const overhead=s.air.shot>=0||!!wreck.town.craft||foot?.deck>=5.8||foot?.lift>=5.8
+      shop(wreck.site,s.atStand?Wreck.props[Wreck.stand]:foot||a,cam,overhead)
+      lintel.visible=drop<1&&(overhead||a.roof||Math.abs((foot||a).x)>13||Math.min((foot||a).y,cam.position.z)>1||Math.max((foot||a).y,cam.position.z)<-1)
       for(let i=0;i<mist.length;i++){
         const p=s.smoke[i],o=mist[i];o.visible=!!p
         if(!p)continue
@@ -13647,6 +14389,8 @@ function createWorkshop(state,engine,reveal,launch,service){
   function page(tag,title,info){
     meter=null
     $('timeline').hidden=true
+    $('workSection').textContent='SERVICE'
+    $('clockOut').firstChild.nodeValue='Exit '
     dialog.scrollTop=0
     $('logPanel').hidden=true
     $('workTag').textContent=tag
@@ -13666,12 +14410,12 @@ function createWorkshop(state,engine,reveal,launch,service){
     return b
   }
   function home(){
-    page('Lethbridge  /  Night shift','Pick a shop job',stamps.size===2?
+    page('Lethbridge  /  Night shift','Pick a shop job',state.purple?
       'Your purple intake is fitted. Check under the hood in the dyno bay.':
       'Finish both jobs to unlock Illusion Purple piping and an intake box for the dyno truck.')
     option('1   Parts counter'+(stamps.has('parts')?' ✓':''),()=>parts(0,0),'primary')
     option('2   Dyno logger'+(stamps.has('dyno')?' ✓':''),()=>logger(0,[]))
-    if(stamps.size===2)option('View intake',reveal)
+    if(state.purple)option('View intake',reveal)
     option('Story / 2030',campaign,'storyOption')
     if(state.tenMil&&state.mode==='lot')option(state.borrowed||state.futureTune?'Return Ten Mil’s head':'Borrow Ten Mil’s head',()=>launch('head'))
     if(state.cores||state.pass)option(state.pass?'Unlimited tune-ups':'Trade core ('+state.cores+')',trade)
@@ -13692,17 +14436,16 @@ function createWorkshop(state,engine,reveal,launch,service){
   }
   function complete(id,title,info){
     stamps.add(id)
-    state.purple=stamps.size===2
+    state.purple=!!state.rayLog||stamps.size===2
     page('Job complete  /  '+(id==='parts'?'Parts':'Dyno'),title,info+(state.purple?
       ' Illusion Purple is fitted to your dyno truck.':' One more job unlocks the purple intake.'))
-    if(state.tracing){option('Next chapter',campaign,'primary');return}
     if(state.purple)option('View intake',reveal,'primary')
     else if(id==='parts')option('Try dyno logger',()=>logger(0,[]),'primary')
     else option('Try parts counter',()=>parts(0,0),'primary')
     option('Job board',home)
   }
   function parts(i,score){
-    const run=state.tracing?[tickets[0],tickets[2]]:tickets
+    const run=tickets
     const [question,answers,reason]=run[i]
     page('Parts counter  /  Ticket '+(i+1)+' of '+run.length,question,
       'Pick the right line for the invoice. First try earns a point.')
@@ -13727,12 +14470,14 @@ function createWorkshop(state,engine,reveal,launch,service){
       })
     }
   }
-  function logger(round,log){
+  function logger(round,log,guided=false){
     const tune=Motor.tunes[state.tune],range=tune.limit-800
     const power=round===1,target=(power?tune.power:tune.twist).rpm
     const label=power?'power':'torque',unit=power?'hp':'lb-ft'
     const band=Math.round(range*(state.tenMil?.082:.058))
-    page('Dyno logger  /  '+tune.name+'  /  '+(round+1)+' of 2','Catch peak '+label,
+    if(guided)page('Ray’s truck  /  '+tune.name,'Recording the pull',
+      'Watch the power climb as the engine speeds up. The dyno measures power. For fuel use, repeat the same route with the same load and compare the litres burned.')
+    else page('Dyno logger  /  '+tune.name+'  /  '+(round+1)+' of 2','Catch peak '+label,
       (state.tenMil?'Ten Mil widened the timing window. ':'')+'Catch the needle in the green band. This simulated pull shows data you could share via TDN on an RTD4.')
     $('logPanel').hidden=false
     $('logTarget').textContent=target+' ± '+band+' rpm'
@@ -13742,6 +14487,13 @@ function createWorkshop(state,engine,reveal,launch,service){
     const value=p=>power?p.hp:p.torque
     const peak=value(power?tune.power:tune.twist)
     $('logCurve').setAttribute('points',tune.series.map(p=>[600*(p.rpm-800)/range,101-92*value(p)/peak].join(',')).join(' '))
+    meter={tune,range,time:0,rpm:800,guided}
+    tick(0)
+    if(guided){
+      $('logTarget').textContent='Peak  /  '+Math.round(peak)+' hp'
+      option('Skip test animation',finishPull)
+      return
+    }
     const capture=option('Log sample',()=>{
       const rpm=meter.rpm,delta=Math.round(rpm)-target
       if(Math.abs(delta)>band){
@@ -13758,12 +14510,17 @@ function createWorkshop(state,engine,reveal,launch,service){
       capture.textContent=power?'Read log':'Catch power'
       capture.onclick=()=>power?complete('dyno','Two samples logged',log.join(' • ')+'. A time series helps the shop see what the engine was doing.'):logger(1,log)
     },'primary')
-    meter={tune,range,time:0,rpm:800}
-    tick(0)
+  }
+  function finishPull(){
+    state.rayLog=true
+    state.purple=true
+    engine.beep(514,1040,.22)
+    campaign()
   }
   function tick(dt){
     if(!meter)return
     meter.time+=dt
+    if(meter.guided&&meter.time>=3.85){finishPull();return}
     const phase=(meter.time%4.1)/3.85
     meter.rpm=800+meter.range*Math.min(1,phase)
     const p=Motor.read(meter.tune,meter.rpm)
@@ -13771,92 +14528,58 @@ function createWorkshop(state,engine,reveal,launch,service){
     $('logRpm').textContent=Math.round(p.rpm)+' RPM'
     $('logValues').textContent=Math.round(p.torque)+' lb-ft   /   '+Math.round(p.hp)+' hp'
   }
-  // All eight beats are session-local. Free play earns the same evidence.
+  // The campaign shares its milestones with free roam. Ticket quizzes and
+  // precision logging are independent shop jobs, never gates on a story beat.
+  function timeline(done,chapter){
+    $('timeline').hidden=false
+    $('workSection').textContent='STORY 2030'
+    $('clockOut').firstChild.nodeValue='Free roam '
+    Array.from($('timeline').children).forEach((item,i)=>{
+      item.className=done[i]?'checked':chapter===i?'current':''
+      if(i===chapter)item.setAttribute('aria-current','step')
+      else item.removeAttribute('aria-current')
+    })
+    $('jobMarks').textContent=chapter<0?'Doomsday clock paused  /  06:16':'Story  /  '+(chapter+1)+' of '+done.length
+  }
   function campaign(){
-    if(!state.briefed&&state.core&&dialog.open){launch('briefing');return}
-    const done=[state.core,state.tenMil,state.returns,stamps.has('parts'),stamps.has('dyno'),state.airClear,state.broadcast,state.saved]
+    const done=[state.briefed&&state.core,state.tenMil,state.returns,state.rayLog,state.airClear,state.saved]
     const chapter=done.findIndex(v=>!v)
     const chapters=[
-      ['Dieselnet / 2030','Fighting for the Future of Trucks',
-        'Robots from 2030 are here to shut down Diesel N. Rook needs a live patrol head to find out why. Ram a pink and blue bot on Motor Row or wait for a ticket.',
-        'Drive Rook’s truck',()=>launch(state.briefed?'street':'briefing')],
-      ['Neel’s bench / Unit 10','One good socket',
-        'Unit 10’s head is still blinking. Neel has a drain pan, a laptop and half a pot of coffee. Find out why the Order came back for this shop.',
+      ['Motor Row','Get a robot head',
+        'The Order came back from 2030 to shut down Diesel N. Take out a patrol bot, get out of the truck and walk up to its glowing head. Neel can read its orders.',
+        state.briefed?'Return to Motor Row':'Meet Rook',()=>launch(state.briefed?'street':'briefing')],
+      ['Diesel N / Showroom','Bring the head to Neel',
+        'It’s still blinking. Take it to the crew at the front counter to find out why the robots came back.',
         'Take the head to the crew',()=>launch('handover')],
-      ['Neel / Front lot','Two bots at the returns desk.',
-        '“They want Ten Mil back. I told them they need the original packaging.” Start with a bat or a club. Tap your tool or press F for Rook’s guns. Hold Attack or J to fire.',
-        'Grab a bat',()=>launch('lesson')],
-      ['Recovered orders / 01','“Stop the second customer.”',
-        'The first customer bought a tune. The second took notes for his crew. The Order has switched the labels on tonight’s shipments. Check the year and tune on the next two tickets. Parts has the other four.',
-        'Work the counter',()=>parts(0,0)],
-      ['Service bay / 02','Give them a log they can read.',
-        'The Order tries to overwrite the shop computer with a 9,000 hp tune for a stock pickup. Ten Mil compares it to the saved log. “That’s the postal code.” Map the real peaks together before the next test pull.',
-        'Log the pull',()=>logger(0,[])],
-      ['Helipad / 03','Neel is on every camera.',
-        'The Order sends paparazzi drones to trace the lesson back to the shop. Take the open door. Ten Mil can jam their lenses after three hits. Keep them under three photos and knock out the relay.',
+      ['Diesel N / Front lot','Protect Ten Mil',
+        'Ten Mil joined the crew and caught his first fake invoice. Now two patrol bots want him back. Neel says they’ll need the original packaging. Hold Attack or J to hit them. Tap your weapon or press F to switch.',
+        'Defend Ten Mil',()=>launch('lesson')],
+      ['Service bay / Taber, AB','Test Ray’s truck',
+        'Ray sets his dented yellow thermos on the bench. His daughter just started her apprenticeship. Can you show her how to check a tune? Ten Mil will record the power curve while you run the truck.',
+        'Run the dyno test',()=>{
+          logger(1,[],true)
+          timeline(done,chapter)
+        }],
+      ['Helipad / Neel’s helicopter','Clear the drones',
+        'Ray’s test is saved. The Order sent twelve camera drones to track down everyone who gets a copy. Shoot them from Neel’s helicopter before they snap three photos.',
         'Fly with Neel',()=>launch('sky')],
-      ['Diesel N after hours / 04','The camera is yours.',
-        'Ray’s daughter just started her apprenticeship in Taber. They want to check fuel use after a tune. Record a lesson she can teach the next driver.',
-        'Cut the shop video',teach],
-      ['Last stand / Front lot','Keep Diesel N on the air.',
-        'Your lesson is uploading. Eleven bots are coming to shut the shop down before it reaches Taber. Hit them as they land or call Neel’s truck. Rook can freeze their clocks when the boss arrives.',
-        'Hold the lot',()=>launch('final')],
-      ['2030 / Timeline stabilized','“It’s for you.”',
-        'Ray taught his daughter. Now she’s teaching the next shift. In 2030, better tuning and shared fuel logs keep diesel and gas trucks working. Rook’s report reads “Diesel N stabilized the timeline. The Avengers beat Doom.” Ten Mil has one question. “Can I bill four years of overtime?”',
+      ['Diesel N / Last stand','Keep the shop online',
+        'Ray sends the lesson to his daughter. “Same route. Same load. Now compare the fuel.” Eleven bots are here to cut the connection. Hold Attack or J to defend the shop, or tap Truck or press E to run them down.',
+        'Defend the shop',()=>{state.broadcast=true;launch('final')}],
+      ['2030 / Timeline stabilized','You’re still open',
+        'Ray taught his daughter. Now she’s teaching the next shift. Diesel N stabilized the timeline. The Order couldn’t erase what everyone learned. Ten Mil has one question. “Can I bill four years of overtime?”',
         'Back to the shop',()=>dialog.close()]
     ]
     const [tag,title,body,label,go]=chapters[chapter<0?done.length:chapter]
     page(tag,title,body)
-    $('timeline').hidden=false
-    Array.from($('timeline').children).forEach((item,i)=>item.className=done[i]?'checked':chapter===i?'current':'')
-    $('jobMarks').textContent=chapter<0?'Doomsday clock paused  /  06:16':'Timeline  /  '+done.filter(Boolean).length+' of '+done.length+' secured'
-    option(label,()=>{state.tracing=chapter>=0;go()},'primary')
+    timeline(done,chapter)
+    option(label,go,'primary')
     if(chapter<0)option('Replay the call from 2030',()=>launch('replay'))
-    if(chapter===2)option('Borrow Neel’s 9-iron',()=>launch('golf'))
-    if(chapter<0){
-      option('Play all three waves',()=>launch('arcade'))
-      option('Run a timed patrol',()=>{dialog.close();startPatrolRun()})
-    }
   }
   function rescue(){
-    dialog.showModal()
-    page('Unit 10 / First shift','“Neel, why does our website sell gift cards for bail?”',
-      'The Order tried to change the checkout. The crew’s backup is live, but a fake Diesel N invoice got to a customer. Ten Mil freezes the order. What should the service desk do?')
-    option('Pay the “planetary release fee”',()=>{
-      note.textContent='Ten Mil voids it. “Boss, they spelled Lethbridge with a seven.” The driver still needs a call.'
-      engine.beep(210,95,.23)
-    })
-    option('Check the saved order and call the customer on file',()=>{
-      state.tenMil=true;state.story='recruit'
-      page('New crew member / Ten Mil','“Customer saved. Can I have a hat?”',
-        'The fake invoice goes in the shredder. Ten Mil restores the correct orders and flags the swapped labels. His first tune assist widens the timing window on both dyno samples. At Map 0, open Shop jobs and borrow his head. Tap Drive with the Diesel pickup to try his 2030 tune. Or park and open Map → God mode to pilot a drone.')
-      engine.beep(514,1040,.22)
-      option('Answer the door',campaign,'primary')
-    })
-  }
-  function teach(){
-    page('Last broadcast / Fuel efficiency','What does the video show?',
-      'The Order is betting on a wild mileage claim. Give the next driver a test they can repeat.')
-    actions.classList.add('choices')
-    option('Promise double the mileage',()=>{
-      note.textContent='A promise with no measurements gives the patrol an easy win. Try again.'
-      engine.beep(241,102,.2)
-    })
-    option('Compare fuel per 100 km on repeat trips with the same load and route',()=>{
-      page('Edit suite / Last frame','Who gets the last word?',
-        'The driver has two sets of fuel records. The wind changed on one run. Choose the ending.')
-      option('Show only the best trip',()=>{
-        note.textContent='That tailwind could sell a tune to a grain bin. Keep the other trips in the comparison.'
-        engine.beep(241,102,.2)
-      })
-      option('Show the range and teach another driver how to log it',()=>{
-        state.broadcast=true;engine.applaud();campaign()
-      },'primary')
-    })
-    option('Show the horsepower chart alone',()=>{
-      note.textContent='The dyno shows output. You still need fuel used and distance travelled to compare consumption.'
-      engine.beep(241,102,.2)
-    })
+    state.tenMil=true;state.story='recruit'
+    engine.beep(514,1040,.22)
+    story()
   }
   function badlands(){
     page('Badlands / Dispatch','Take a rescue call',
@@ -13894,7 +14617,7 @@ function createWorkshop(state,engine,reveal,launch,service){
     const b=actions.children[Number(k)-1]||(k===' '||k==='enter'?document.activeElement:null)
     if(b?.tagName==='BUTTON')b.click()
   }
-  dialog.addEventListener('close',()=>state.tracing=false)
+  dialog.addEventListener('close',()=>{if(!dialog.open)meter=null})
   $('clockOut').onclick=()=>dialog.close()
   return {open,story,rescue,armour,badlands,tick,key}
 }
@@ -14003,16 +14726,16 @@ function pickRook(story){
   if(s.atlas)closeMap()
   finishDelivery()
   if(!story){jobs.armour(false);return}
-  if(s.core){travel(9);say('Take the core to the bench  /  Plug in with J',5);return}
+  if(s.core){travel(9);s.guiding=true;say('Hand over the head  /  E or Plug in',5);return}
   driveRook(true)
   s.world.town.patrol.armed=false
-  say('Drive or fire  /  F Salvo • U Armour • Return the core to Map 0',6)
+  say('Rook  /  I need that robot’s head in one piece.',6)
 }
 function driveRook(story,index=0){
   wake();finishDelivery()
   if(s.world.town.race)leaveStrip()
   s.vehicle=index;s.armoured=true
-  tune(2);travel(1);s.awaitCore=story
+  tune(2);travel(1);s.awaitCore=s.guiding=story
   say('Salvo or ram the bot  /  Exit and recover the glowing head',3.7)
 }
 function stageArrival(f,dt){
@@ -14130,7 +14853,7 @@ function startScrap(mode){
   m.walk={x:0,y:30,yaw:-Math.PI/2,ground:0,stride:0,speed:0,onFoot:true}
   s.orbit=-Math.PI/2
   lotControls();say('')
-  $('hint').textContent=f.bench?'Unit 10  •  Enter skips to the invoice':f.handoff?'Enter skips to driving   •   WASD drive':'Move WASD  •  Hold J or click to attack  •  F or 1–8 tools  •  E Neel’s truck  •  Esc exit'
+  $('hint').textContent=f.bench?'Unit 10  •  Enter skips to the defence':f.handoff?'Enter skips to driving   •   WASD drive':'Move WASD  •  Hold J or click to attack  •  F or 1–8 tools  •  E Neel’s truck  •  Esc exit'
   scrapHud(f)
 }
 function leaveScrap(won){
@@ -14237,7 +14960,7 @@ function streetScrap(m,input,dt){
     return
   }
   // Keep the walk from the starting truck to the front door clear.
-  if(!a||a.stowed||s.air.shot>=0||m.near||m.swap||Math.abs(a.x)<30&&a.y<14&&a.y>-19||
+  if(!a||a.stowed||s.guiding&&(s.core||p.bots.some(b=>b.core))||s.air.shot>=0||m.near||m.swap||Math.abs(a.x)<30&&a.y<14&&a.y>-19||
       !p.fight&&Math.abs(a.x)<6&&a.y>=14&&a.y<40||
       !p.bots.some(b=>Scrap.range(b,a)<(p.fight?17:12))){
     p.fight=null;return
@@ -14707,7 +15430,7 @@ const jobs=createWorkshop(s,engine,()=>{
     return
   }
   if(mission==='street')pickRook(true)
-  else if(mission==='sky'){startHunt();beginPass()}
+  else if(mission==='sky'){startHunt(false,false,'pump',true);beginPass()}
   else startScrap(mission)
 },index=>{
   $('workshop').close()
@@ -14719,15 +15442,60 @@ const jobs=createWorkshop(s,engine,()=>{
   say('Service complete  /  '+Motor.tunes[index].name)
   engine.hit(.32,881,.22)
 })
+function nearestHead(){
+  const m=s.world.town,actor=m.walk||s.car
+  let head,range=Infinity
+  for(const b of m.patrol.bots){
+    if(!b.core)continue
+    const d=District.distance(actor,b.core)
+    if(d<range){head=b.core;range=d}
+  }
+  return head
+}
+function guidePickup(head){
+  const m=s.world.town
+  if(m.craft||m.walk?.god){say('Return to the truck first.');return}
+  if(!m.walk)onFoot()
+  if(!m.walk)return
+  s.orbit=Math.atan2(head.y-m.walk.y,head.x-m.walk.x)-s.car.yaw
+  say('Walk forward to pick up the glowing head.',3)
+}
+function storyPrompt(fight){
+  const m=s.world?.town,b=$('storyNext')
+  b.hidden=!s.guiding||s.tenMil||s.mode!=='lot'||!!(fight||s.hunt||s.atlas||s.garage||s.air.shot>=0||
+    m.craft||m.walk?.god||m.tow||m.race||m.dance||m.patrol.ticket||s.world.drift?.show)
+  if(b.hidden)return
+  const label=s.core?(atCounter()?'Hand over head':'Go to Neel'):
+    nearestHead()?(m.walk?'Face head':'Get out'):
+    m.walk?'Get in truck':'Fire salvo'
+  if(b.firstChild.textContent!==label)b.firstChild.textContent=label
+}
 function openStory(){
   wake();clearHeld();drag=null;say('')
   finishDelivery()
   if(s.hunt)leaveHunt()
   if(s.atlas)closeMap()
   if(s.world.town.race)leaveStrip()
-  if(!s.briefed&&s.mode==='lot')startScrap('briefing')
-  else if(s.briefed&&s.core&&!s.tenMil&&!atCounter()){
-    visitShop(Banter.door);say('Head recovered  /  Hand it to Boost with E or tap Plug in',5)
+  if(!s.briefed){startScrap('briefing');return}
+  if(!s.core){
+    // Reopening Story must never rebuild the street while the head is on it.
+    const head=nearestHead()
+    if(head){
+      s.guiding=true
+      guidePickup(head)
+    }else if(s.guiding&&s.car.armoured){
+      if(s.world.town.walk)returnToCar()
+      else fireSalvo()
+    }else pickRook(true)
+    return
+  }
+  if(!s.tenMil){
+    s.guiding=true
+    if(atCounter())startScrap('bench')
+    else{
+      visitShop(Banter.door)
+      if(atCounter())say('Hand the head to the crew  /  E or Plug in',4)
+    }
   }else jobs.story()
 }
 function startStory(){
@@ -14735,14 +15503,14 @@ function startStory(){
   openStory()
 }
 $('startStory').onclick=startStory
-$('storyMap').onclick=$('storyFlight').onclick=openStory
+$('storyNext').onclick=$('storyMap').onclick=$('storyFlight').onclick=openStory
 function atCounter(){
   const p=s.world?.town.walk
-  return s.mode==='lot'&&p&&Math.abs(p.x+4.5)<=5.6&&Math.abs(p.y+4.1)<=4
+  return s.mode==='lot'&&p&&!(p.lift>2.25)&&Math.abs(p.x+4.5)<=5.6&&Math.abs(p.y+4.1)<=4
 }
 function recoverCore(){
   s.core=true
-  if(s.awaitCore){s.awaitCore=false;say('Core recovered  /  Map 0 → Plug in at the shop',6)}
+  if(s.awaitCore){s.awaitCore=false;say('Head recovered  /  Go to Neel with P or Map 0',5)}
 }
 $('counter').onclick=$('shopJobs').onclick=()=>{
   if(s.mode==='lot'&&s.briefed&&s.core&&!s.tenMil&&atCounter()){startScrap('bench');return}
@@ -14782,7 +15550,7 @@ function lotControls(){
 function reset(){
   engine.stopLine()
   $('scrapHud').hidden=true
-  s.awaitCore=false
+  s.awaitCore=s.guiding=false
   if(s.world)s.world.town.dance=false
   $('citation').hidden=$('slowDance').hidden=true
   $('towHud').hidden=$('banter').hidden=$('stripHud').hidden=true
@@ -15061,7 +15829,7 @@ function watchDance(on){
   radio.update()
 }
 $('leaveDance').onclick=()=>watchDance(false)
-const destinations=District.places.concat(District.office,DragRace.grid,Banter.door,District.turnout)
+const destinations=District.places.concat(District.office,DragRace.grid,Banter.door,District.turnout,District.summit.spawn)
 function travel(i){
   const pos=destinations[i]
   if(pos===District.office||pos===Banter.door){visitShop(pos);return}
@@ -15070,7 +15838,9 @@ function travel(i){
   c.x=pos.x;c.y=pos.y;c.yaw=pos.yaw;s.orbit=0
   District.step(s.world,c,0)
   s.spawn=i
+  if(i===1&&s.briefed&&!s.tenMil&&c.armoured)s.guiding=true
   if(pos===District.turnout)watchDance(true)
+  else if(pos===District.summit.spawn)s.world.town.hill=true
   else if(pos===DragRace.grid)stageStrip()
   else if(i===1&&!EcoPatrol.exempt(c)){
     wake();s.world.town.patrol.armed=true
@@ -15083,7 +15853,8 @@ $('map').onkeydown=e=>{if(e.key==='Enter')openMap()}
 $('resume').onclick=closeMap
 destinations.forEach((pos,i)=>{
   const b=document.createElement('button')
-  b.textContent=(pos===District.turnout?'D':(i+1)%10)+'   '+pos.name;b.onclick=()=>travel(i)
+  if(pos===District.summit.spawn)b.id='campKey'
+  b.textContent=(pos===District.summit.spawn?'C':pos===District.turnout?'D':(i+1)%10)+'   '+pos.name;b.onclick=()=>travel(i)
   $('stops').append(b)
 })
 function board(id,repair=false){
@@ -15129,7 +15900,7 @@ function onFoot(tool){
 }
 $('footAction').onclick=()=>onFoot()
 $('quickMap').onclick=openMap
-$('quickDrive').onclick=returnToCar
+$('quickDrive').onclick=()=>s.world.town.swap?.service!=null?swapCar():returnToCar()
 $('quickJump').onclick=()=>Wreck.jumpFoot(s.world.town.walk)
 for(const [button,index] of [['quickRocket',3],['quickGrenade',5]]){
   $(button).onclick=()=>{
@@ -15144,13 +15915,16 @@ function streetDock(f){
   const hide=s.mode!=='lot'||!m||m.craft||m.tow||m.race||m.arrival||m.patrol.ticket||m.dance||
     s.air.shot>=0||s.world.drift?.show||s.car.push||f&&(f.huddle||f.handoff||f.bench||f.call)
   const dock=$('streetDock')
-  const key=[!!hide,walk,!!f,!!combat,f?.weapon,f?.airLink].join('/')
+  const service=m?.swap?.service
+  const key=[!!hide,walk,!!f,!!combat,f?.weapon,f?.airLink,service].join('/')
   if(dock.dataset.state===key)return
   dock.dataset.state=key
   dock.hidden=!!hide
   $('lot').classList.toggle('walking',walk)
   if(hide)return
   $('quickDrive').hidden=!walk||!!combat
+  $('quickDrive').firstChild.nodeValue=service==null?'Drive ':service===Wreck.stand?'Unstrap ':'Drive truck '
+  $('quickDrive').querySelector('kbd').textContent=service===Wreck.stand?'X':'E'
   $('quickMap').hidden=!!combat
   $('footAction').hidden=!!f
   $('quickJump').hidden=!walk||!!f
@@ -15161,7 +15935,7 @@ function streetDock(f){
 function interact(){
   if(s.air.shot>=0||s.car.push)return
   if(s.world.drift?.show){s.world.drift.show=null;return}
-  const w=s.world,person=Banter.nearby(w.town.walk,s.tenMil)
+  const w=s.world,person=Banter.nearby(w.town.walk,s.tenMil,District.summit.camp)
   if(Wreck.atDyno(w)){wake();changeMode('bay',true);return}
   if(atCounter()&&s.core&&!s.tenMil&&person){
     if(s.briefed)startScrap('bench')
@@ -15170,8 +15944,10 @@ function interact(){
   }
   if(person){
     const story=s.story||(w.site.count||s.car.damage?'wreck':s.saved?'saved':s.tenMil?'recruit':null)
-    if(!s.chat||story!==s.chat.story)s.chat={story,counts:Array(7).fill(0)}
-    const line=Banter.line(person,story,s.chat.counts[person.i]++)
+    if(!s.chat||story!==s.chat.story)s.chat={story,counts:Array(7+Banter.hosts.length).fill(0)}
+    const count=s.chat.counts[person.i]++
+    const line=person===Banter.hosts[0]&&w.town.mudBest&&count%3===0?
+      'Best lap in '+w.town.mudBest.toFixed(1)+' seconds. Burger’s still pink. Go again.':Banter.line(person,story,count)
     w.town.dialog={person,line,until:clock+7}
     say('');engine.beep(385,590,.067)
     return
@@ -15219,16 +15995,23 @@ function towStep(dt){
 function swapCar(){
   const m=s.world.town,p=m.swap,a=s.car
   if(!p||a.speed>=3)return
-  const index=p.index,old={vx:0,vy:0,spin:0,roll:0,x:a.x,y:a.y,yaw:a.yaw,ground:a.ground,index:s.vehicle,damage:a.damage,dents:a.dents,fascia:a.fascia}
+  const service=p.service!=null
+  const pos=service?Wreck.releaseTruck(s.world,p):p
+  if(!pos){say('Clear the centre exit lane first.');return}
+  const index=p.index,old={vx:0,vy:0,spin:0,roll:0,height:0,x:a.x,y:a.y,yaw:a.yaw,ground:a.ground,index:s.vehicle,tune:a.tune,striped:a.striped,damage:a.damage,dents:a.dents,fascia:a.fascia}
   s.armoured=a.armoured=false;a.salvo=null;a.reload=0
   s.vehicle=index
   const c=Motor.park(index)
   Object.assign(a,c,{points:a.points,damage:p.damage||0,dents:p.dents||[0,0,0,0],fascia:p.fascia||null,height:0,roll:0,wheelie:0,barrel:0,flip:0})
-  a.x=p.x;a.y=p.y;a.yaw=p.yaw??0
-  Object.assign(p,old,{deck:false,display:false})
+  a.x=pos.x;a.y=pos.y;a.yaw=pos.yaw??0
+  a.striped=service?index===2:!!p.striped
+  if(index===0&&p.tune!=null&&p.tune!==s.tune)tune(p.tune)
+  a.tune=s.tune
+  if(service)m.parking.push(old)
+  else Object.assign(p,old,{deck:false,display:false})
   District.surface(a)
-  m.walk=m.swap=null;clearHeld();s.orbit=.7
-  lotControls();say(a.spec.name,1.1);plugInHead()
+  m.walk=m.swap=null;clearHeld();s.orbit=service?0:.7
+  lotControls();say(a.spec.name+(service?'  /  Drive straight out':''),service?2.5:1.1);plugInHead()
 }
 function follow(on){
   if(on&&s.world?.drift)s.world.drift.show=null
@@ -15252,13 +16035,14 @@ function endPass(){
 }
 $('rotorSkip').onclick=endPass
 $('rotorWatch').onclick=beginPass
-function startHunt(ace=false,rush=false,weapon=s.hunt?.weapon||s.shotgun||'pump'){
+function startHunt(ace=false,rush=false,weapon=s.hunt?.weapon||s.shotgun||'pump',guided=!!s.hunt?.guided){
   if(s.mode!=='lot'||s.world.town.patrol.ticket)return
   wake();clearHeld();say('');drag=null
   engine.quietCrowd()
   if(!s.hunt)s.lotHint=$('hint').textContent
   s.shotgun=weapon
   s.hunt=Hunt.create(ace,weapon,rush)
+  s.hunt.guided=guided
   $('ace').setAttribute('aria-pressed',String(ace))
   $('ace').firstChild.nodeValue=ace?'Standard ':'Ace hunt '
   $('fuse').setAttribute('aria-pressed',String(rush))
@@ -15334,7 +16118,7 @@ function huntHud(){
     $('rotorLine').textContent=g.intro.time<1?'Neel  /  Units on the left.':g.intro.time<3.52?(s.tenMil?'Ten Mil  /  Those are my cousins.':'Dispatch  /  Those are under warranty.'):'Neel  /  Were.'
     return
   }
-  $('huntModes').hidden=$('gunRack').hidden=$('rotorWatch').hidden=g.phase!=='ready'
+  $('huntModes').hidden=$('gunRack').hidden=$('rotorWatch').hidden=g.guided||g.phase!=='ready'
   $('loadGun').hidden=g.phase!=='play'
   const shells=$('loadGun').firstElementChild
   const label=g.reload?'Reloading':g.ammo+'/'+g.capacity+'  Reload'
@@ -15351,6 +16135,10 @@ function huntHud(){
   const best=g.rush?'fuseBest':g.ace?'aceBest':'huntBest'
   s[best]=Math.max(s[best]||0,g.score)
   $('verdict').hidden=false
+  $('storyFlight').hidden=g.guided&&g.phase!=='won'
+  $('storyFlight').firstChild.nodeValue=g.guided?'Continue to finale ':'Story / 2030 '
+  $('storyFlight').classList.toggle('primary',g.guided)
+  $('retryHunt').hidden=g.guided&&g.phase==='won'
   $('scoop').hidden=g.phase!=='lost'
   const tally=g.down+' down in '+g.shots+(g.shots===1?' shot':' shots')
   const result=g.score+' points • Best '+s[best]
@@ -15415,6 +16203,7 @@ window.addEventListener('keydown',e=>{
   if(f&&!s.atlas){scrapKeys(e,key,f);return}
   if((key==='x'||key==='u')&&!e.repeat&&s.mode==='lot'&&!s.hunt&&!s.garage&&!s.world.town.dance&&!s.world.town.tow&&!s.world.town.patrol.ticket){
     if(key==='u')pickRook(false)
+    else if(!s.atlas&&s.world.town.walk&&s.world.town.swap?.service===Wreck.stand)swapCar()
     else startScrap('arcade')
     return
   }
@@ -15458,13 +16247,14 @@ window.addEventListener('keydown',e=>{
     if(e.repeat)return
     if(key==='escape'||key==='t')closeMap()
     if(key==='l')$('calls').click()
+    if(key==='c')travel(destinations.indexOf(District.summit.spawn))
     if(key==='d')travel(destinations.indexOf(District.turnout))
     if(/^[0-9]$/.test(key))travel((Number(key)+9)%10)
     return
   }
   if(s.hunt){
     if(s.hunt.intro&&['enter',' ','r','e'].includes(key)){e.preventDefault();if(!e.repeat)endPass();return}
-    if(!e.repeat&&!s.hunt.intro&&s.hunt.phase==='ready'){
+    if(!e.repeat&&!s.hunt.intro&&!s.hunt.guided&&s.hunt.phase==='ready'){
       const choice={z:'ace',c:'fuse',1:'pumpGun',2:'twinGun'}[key]
       if(choice){$(choice).click();return}
     }
@@ -15635,7 +16425,7 @@ function patrolStep(dt){
   }else if(event.kind==='pickup'){
     s.core=true
     engine.beep(667,1420,.24)
-    say(event.head?'Robot head recovered  /  Tap Drive. Bring it to the showroom.':'Core +1  /  Map 0 • Shop jobs • Trade',4)
+    say(event.head?s.guiding?'Head recovered  /  Tap Go to Neel':'Robot head recovered  /  Tap Drive. Bring it to the showroom.':'Core +1  /  Map 0 • Shop jobs • Trade',4)
     s.awaitCore=false
   }else if(clock>=(p.clatter||0)){
     engine.hit(.17*event.power,780,.16)
@@ -15921,6 +16711,7 @@ function hud(){
   radio.update()
   if($('workshop').open){$('scrapHud').hidden=true;return}
   const f=currentFight()
+  storyPrompt(f)
   scrapHud(f)
   streetDock(f)
   shiftHud(f)
@@ -15996,6 +16787,11 @@ function hud(){
     }else if(stopped&&!swap&&!m.job&&!m.timer){
       $('target').querySelector('small').textContent='Walk  /  E'
     }
+    if(!foot&&!craft&&!swap&&car.summit&&!m.job){
+      $('target').querySelector('small').textContent=m.mudNext!=null?'Mud Run  /  Lap '+(m.mudLap+1):'Summit Camp'
+      $('total').textContent=m.mudNext!=null?(m.time-m.mudStart).toFixed(1)+' s':m.mudBest?'Best '+m.mudBest.toFixed(1)+' s':'BBQ + Mud'
+      $('progress').style.transform='scaleX(0)'
+    }
     if(craft){
       $('bonusLabel').textContent='SCORE'
       $('wreck').textContent=s.total
@@ -16010,9 +16806,18 @@ function hud(){
       near==='chief'?'Snap the glove to rebuild the district and start a fresh run.':
       near?'Tap '+(m.near==='quad'?'Fly X4':'Boat')+' or press E to board.':
       swap?'Switch to '+Motor.fleet[swap.index].name+'  /  Tap SWITCH or E':
-      foot&&foot.y< -15&&foot.y> -48&&foot.x> -23&&foot.x<15&&!s.world.broken.has(Wreck.stand)?
+      !foot&&car.summitJump?.flying?'Mud Run  •  '+Math.round(car.summitJump.distance)+' m in the air':
+      !foot&&car.mud>.1?'Deep mud  •  Keep the throttle down':
+      !foot&&m.mudNext!=null?'Mud Run  •  '+Math.round(District.distance(car,District.summit.route[m.mudNext]))+' m to '+(m.mudNext?'next gate':'camp')+'  •  Laps '+m.mudLap:
+      actor.summit&&actor.y> -18?(foot?'Summit Social  •  Talk to the cook or DJ. Walk to a truck to swap.':'Summit Social  •  BBQ by the trucks. Take the Mud Run for jumps.'):
+      actor.summit?'Mud Run  •  Follow the course back to camp.':
+      foot?.deck>2.25?'Jump with Space  •  Run with Shift or tap Run':
+      foot&&foot.y< -15&&foot.y> -48&&foot.x> -23&&foot.x<15&&s.world.claimed.has(Wreck.stand)?
+        'Rear exit straight ahead  •  Reset to restock service bays':
+      foot&&foot.y< -15&&foot.y> -48&&foot.x> -23&&foot.x<15&&!s.world.broken.has(Wreck.stand)&&!s.world.claimed.has(Wreck.stand)?
         'Dyno 01  •  Rear glass door   /   '+Math.round(District.distance(foot,Wreck.props[Wreck.stand]))+' m':
       foot?District.distance(foot,District.chief)<13?'Neel’s office  /  Walk up to the glove.':'Walk to a blue pad to switch rides. Tap Drive or E to return.':
+      s.world.site.exitRequested&&car.y> -48?'Follow the arrows out the rear bay.':
       m.stops.some(c=>c.phase!=='pursuit'&&c.phase!=='escape'&&District.distance(car,c.lead)<70)?'Gold ring • Hit the patrol truck or the robot to free the driver.':
       car.hover?'Hover  /  '+car.height.toFixed(1)+' m   •   Release to land':
       car.airborne&&stunt.trick==='climb'?'Fan grip  /  Wall ride':
@@ -16049,7 +16854,7 @@ function hud(){
       $('target').querySelector('small').textContent='Burnout pit'
       $('total').textContent='SKIP  /  E'
     }
-    const person=Banter.nearby(foot,s.tenMil)
+    const person=Banter.nearby(foot,s.tenMil,District.summit.camp)
     if(!person||person!==m.dialog?.person||clock>m.dialog.until)m.dialog=null
     if(m.canWatch&&!Recovery.offered(s.world)){
       $('target').querySelector('small').textContent='Slow dance'
@@ -16073,13 +16878,17 @@ function hud(){
       $('target').classList.add('swap','usable')
       $('target').querySelector('small').textContent='Test stand  /  E'
       $('total').textContent='DYNO'
-      $('driftTip').textContent='Tap Dyno or press E to tune the truck on the rollers.'
+      $('driftTip').textContent='Dyno (E) to test  •  Unstrap (X) to drive the pickup.'
+    }else if(swap?.service!=null){
+      $('target').querySelector('small').textContent='Service 0'+Wreck.props[swap.service].bay+'  /  E'
+      $('total').textContent='DRIVE'
+      $('driftTip').textContent='Tap Drive or press E to take the '+Motor.fleet[swap.index].name+' out the rear bay.'
     }else if(m.race)stripHud(m.race)
     else if(person||Recovery.offered(s.world)){
       $('target').classList.add('swap','usable')
       $('target').querySelector('small').textContent=(person?person.name||person.role:'Badlands')+' / E'
       $('total').textContent=person?m.dialog?'MORE':'TALK':'TOW'
-      $('driftTip').textContent=person?'Talk with '+(person.name||person.role)+'  •  Walk through the centre doors for service.':'Tap Tow or press E for a repair back at the shop.'
+      $('driftTip').textContent=Banter.hosts.includes(person)?'Tap Talk or press E for '+person.name+'  •  '+person.role:person?'Talk with '+(person.name||person.role)+'  •  Walk through the centre doors for service.':'Tap Tow or press E for a repair back at the shop.'
     }
     else if(atGrid()){
       $('target').classList.add('swap','usable')
@@ -16093,10 +16902,17 @@ function hud(){
       $('driftTip').textContent=car.push?'Push crew  /  Mobile charger':'Interceptor  /  Try the ridge at Map 4. Mind the bumpers.'
     }
     if(m.patrol.target&&EcoPatrol.enabled(s))$('driftTip').textContent=car.armoured?'Salvo or ram  /  Exit to collect the head':'Eco patrol  /  Ram for +150 or stop for a ticket.'
+    if(!$('storyNext').hidden&&!s.core){
+      $('target').querySelector('small').textContent='01  /  Patrol'
+      $('total').textContent=nearestHead()?'Get head':'Stop bot'
+      $('progress').style.transform='scaleX(0)'
+      $('driftTip').textContent='Recover the head  •  Fire a salvo or ram the patrol bot.'
+    }
+    if(!$('storyNext').hidden&&s.core&&!atCounter())$('driftTip').textContent='Head recovered  •  Tap Go to Neel or press P for the showroom.'
     if(!s.core&&!craft&&!f){
-      const heads=m.patrol.bots.filter(b=>b.core)
-      if(heads.length){
-        const range=Math.round(Math.min(...heads.map(b=>District.distance(actor,b.core))))
+      const head=nearestHead()
+      if(head){
+        const range=Math.round(District.distance(actor,head))
         $('driftTip').textContent=(foot?'Walk to':'Stop and exit for')+' the glowing head   /   '+range+' m'
       }
     }
