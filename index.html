@@ -831,6 +831,28 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
   #scrapHud.huddle #crewRadio{top:auto;bottom:7%}
 }
 
+/* Test stand */
+#labOpen{color:var(--ice);border-color:#37727a;font:clamp(10px,1vw,14px) var(--pixel);min-height:27px;padding:4px}
+#labOpen.hot{color:#ff825f;border-color:currentColor}
+#lab{color-scheme:dark;background:#101420;color:white;border:1px solid #466777;border-top:4px solid var(--ice);width:min(440px,95vw);max-height:95svh;margin:auto;padding:18px;font:14px/1.5 var(--mono)}
+#lab::backdrop{background:#04060bc9}
+#lab label,#lab select{display:block}
+#lab input,#lab select{width:100%;margin:4px 0 12px;accent-color:var(--ice);min-height:30px}
+#lab select{padding:6px;background:#202637;color:#fff}
+#lab output{color:var(--ice);float:right}
+#lab p{margin:12px 0;color:#c0c8dd}
+#lab #risk{color:var(--amber)}
+#lab .row{display:flex;justify-content:space-between;gap:8px;margin-bottom:16px}
+#runLog{white-space:pre-line;font:12px/1.7 var(--mono);margin-top:7px;color:#bdccdb}
+#footAction{color:var(--ice)}
+@media(max-width:580px) and (orientation:portrait){
+  #lot .row{max-width:96%;flex-wrap:wrap}
+  #lot .row button{font-size:9px;padding-inline:5px}
+}
+@media(max-height:525px) and (orientation:landscape){
+  #scrapKeys{display:grid;grid-template-columns:auto auto;align-items:stretch}
+}
+
 </style>
 </head>
 <body>
@@ -916,7 +938,7 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
     <button id="skipLaugh">Skip <kbd>Enter</kbd></button>
     <div id="scrapKeys">
       <button id="loadout" title="Switch tool · F or 1–8"></button>
-      <button id="ram">Chief’s truck</button>
+      <button id="footJump">Jump <kbd>Space</kbd></button><button id="ram">Chief’s truck</button>
       <button id="smack" class="primary" data-hold="attack">Attack <kbd>J</kbd></button>
     </div>
   </div>
@@ -990,7 +1012,7 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
 </div>
 <section id="bay" class="deck">
  <div class="tunes">
-  <h2><i></i>Tune package</h2>
+  <button id="labOpen">Tune lab</button>
   <div id="packages"></div>
  </div>
  <div class="data">
@@ -1009,7 +1031,7 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
 </section>
 <section id="lot" class="other" hidden>
   <div id="banter" role="status" hidden><b></b><span></span></div>
-  <div class="row"><button id="garageKey">Garage <kbd>V</kbd></button><button id="counter" hidden>Shop jobs <kbd>J</kbd></button><button id="pit">Burnout pit <kbd>B</kbd></button><button id="jump">Roof jump <kbd>G</kbd></button><button id="flip" hidden>Backflip <kbd>F</kbd></button><button data-reset title="Repair and reset">Reset <kbd>R</kbd></button></div>
+  <div class="row"><button id="garageKey">Garage <kbd>V</kbd></button><button id="footAction">Exit car <kbd>Z</kbd></button><button id="counter" hidden>Shop jobs <kbd>J</kbd></button><button id="pit">Burnout pit <kbd>B</kbd></button><button id="jump">Roof jump <kbd>G</kbd></button><button id="flip" hidden>Backflip <kbd>F</kbd></button><button data-reset title="Repair and reset">Reset <kbd>R</kbd></button></div>
   <div class="details">
     <div class="stats"><div><strong id="speed">0</strong> <em>KM/H</em></div><div><strong id="gear">1</strong> <em>GEAR</em></div><div><strong id="points">0</strong> <em>DRIFT</em></div><div><strong id="wreck">0</strong> <em id="bonusLabel">WRECK</em></div><div><strong id="damage">0%</strong> <em>DAMAGE</em></div></div>
     <p id="driftTip">Push up to drive. Steer and hold Slide to drift.</p>
@@ -1044,6 +1066,18 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
   </div>
 </section>
 <footer><b class="player">1P</b><span id="hint">Choose a tune and run a pull. Hold W to rev.</span><span class="garageLabel">6.7 L <b>//</b> INLINE SIX<i></i></span></footer>
+<dialog id="lab" aria-labelledby="labTitle">
+  <form method="dialog">
+    <div class="row"><h2 id="labTitle"></h2><button value="cancel">Close</button></div>
+    <p>Bench simulation · Finish a successful test to fit this tune to your pickup.</p>
+    <label>Boost trim <output id="boostVal"></output><input id="boostTrim" type="range" min="-20" max="35" step="5"></label>
+    <label>Fuel trim <output id="fuelVal"></output><input id="fuelTrim" type="range" min="-20" max="35" step="5"></label>
+    <label>Run profile <select id="profile"><option>Sweep · 5 sec</option><option>Tow load · 8 sec</option><option>Stress · 10 sec</option></select></label>
+    <p id="risk"></p>
+    <div class="row"><button type="button" id="neutral">Reset trims</button><button value="run" class="primary">Run test</button></div>
+    <h2>Last runs</h2><div id="runLog"></div>
+  </form>
+</dialog>
 <dialog id="workshop" aria-labelledby="workTitle">
   <div class="workBar"><b>DIESEL<span> N</span> / SERVICE</b><button id="clockOut">Exit <kbd>Esc</kbd></button></div>
   <div id="workDesk">
@@ -1402,9 +1436,404 @@ if(typeof module!=='undefined')module.exports=Delivery
 
 </script>
 <script>
+// Fictional Galactic New World Order traffic patrol. Metres, seconds, XY road plane.
+const EcoPatrol=(()=>{
+  const ignite=1.12,kick=2.56,end=3.88
+  const zones=[
+    // Home, then the open street rectangle. Leave the roof jump run-up clear.
+    [66.8,14,47,102,5,23],[141,14,116,182,5,23],[84,-61,76,92,-115,-14],
+    [46,-128,-18,94,-136,-120],[-40,106,-110,26,99,113],
+    [13,73,-30,92,68,78],[-13,25,-30,-6,15,39],[-132,-28,-139,-125,-85,21]
+  ]
+  const violations=['Fuel economy measured in minutes','Unlicensed weather system','Disturbing a wind turbine','Excessive use of horsepower']
+  // Local centres and contact radii, shared by the animated rig and its loose parts.
+  const rig=[[0,1.82,0,.17],[0,1.42,0,.22],[0,1.04,0,.15]]
+  for(const side of [-1,1])rig.push([side*.339,1.365,0,.105],[side*.372,1.01,.078,.093],
+    [side*.137,.751,0,.126],[side*.15,.329,0,.107],[side*.15,.087,.053,.08])
+  function create(){
+    return {armed:false,target:null,ticket:null,count:0,bots:zones.map(([x,y],id)=>({
+      id,x,y,yaw:Math.PI,age:0,parts:[],pace:0,stride:0,hold:0
+    }))}
+  }
+  function exempt(c){return c.spec.patrol||c.spec.electric||c.spec.id==='nevera'||c.spec.id==='fan'}
+  function enabled(s){
+    const m=s.world.town,c=s.car
+    return !(s.pit||s.jump||s.hunt||s.air?.shot>=0||m.tow||m.timer||m.race||m.arrival||
+      m.job||m.walk||m.craft||m.dance||c.airborne||c.hover||c.hop||c.rollout||c.tip||exempt(c))
+  }
+  function scatter(b,vx,vy,offset){
+    const speed=Math.hypot(vx,vy)||1,ux=vx/speed,uy=vy/speed
+    const co=Math.cos(b.yaw),si=Math.sin(b.yaw)
+    b.age=0;b.hold=b.pace=b.scan=0
+    b.core={x:b.x,y:b.y}
+    b.parts=rig.map(([x,h,z,r],i)=>{
+      // Light armour fans out. The chassis carries most of the forward momentum.
+      const phase=i*2.4+speed*.32+b.id,side=(Math.cos(phase)*.65+offset*.62+x)*Math.min(10,2+speed*.33)
+      const push=Math.min(speed,38)*(.62+.24*Math.sin(phase))+1.3
+      return {r,x:b.x+x*si+z*co,y:b.y-x*co+z*si,h,
+        vx:ux*push-uy*side,vy:uy*push+ux*side,vh:2+h*1.55+Math.min(speed,32)*(.06+.09*Math.cos(phase)),
+        rx:0,ry:Math.PI/2-b.yaw,rz:0,wx:side*2+4,wy:6*Math.sin(phase)+offset*6,wz:-push,lock:.32}
+    })
+  }
+  // A grounded piece rolls to a stop. After clearing the bumper it can be punted again.
+  function debris(b,dt,c){
+    b.age+=dt
+    if(b.age>=6){b.parts=[];return}
+    const co=c&&Math.cos(c.yaw),si=c&&Math.sin(c.yaw)
+    let clank=0
+    for(const p of b.parts){
+      p.lock-=dt
+      if(c&&c.speed>1.2&&p.h<1.36){
+        const dx=p.x-c.x,dy=p.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
+        if(along<c.spec.front+1&&along>-c.spec.rear-1&&Math.abs(across)<1.32){
+          if(p.lock<=0){
+            p.vx=c.vx*.84-si*across*3;p.vy=c.vy*.84+co*across*3
+            p.vh=Math.min(8,2+c.speed*.27);p.wx=across*10;p.wz=-p.vh*3
+            clank=1
+          }
+          p.lock=.26
+        }
+      }
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.vh-=13*dt;p.h+=p.vh*dt
+      p.rx+=p.wx*dt;p.ry+=p.wy*dt;p.rz+=p.wz*dt
+      if(p.h<p.r){
+        if(p.vh<-3)clank=Math.max(clank,.4)
+        p.h=p.r
+        const bounce=p.vh<-.8
+        p.vh=bounce?-p.vh*.44:0
+        const drag=bounce?.72:Math.exp(-4*dt)
+        p.vx*=drag;p.vy*=drag;p.wx*=drag;p.wy*=drag;p.wz*=drag
+      }
+    }
+    // Small spherical contacts keep the detached shells from passing through each other.
+    for(let i=0;i<b.parts.length;i++)for(let j=0;j<i;j++){
+      const a=b.parts[i],d=b.parts[j],x=d.x-a.x,y=d.y-a.y,z=d.h-a.h
+      const sq=x*x+y*y+z*z,r=a.r+d.r
+      if(!sq||sq>=r*r)continue
+      const length=Math.sqrt(sq),overlap=(r-length)/length*.5
+      a.x-=x*overlap;a.y-=y*overlap;a.h=Math.max(a.r,a.h-z*overlap)
+      d.x+=x*overlap;d.y+=y*overlap;d.h=Math.max(d.r,d.h+z*overlap)
+      const impulse=Math.max(0,((a.vx-d.vx)*x+(a.vy-d.vy)*y+(a.vh-d.vh)*z)/sq)*.71
+      a.vx-=x*impulse;a.vy-=y*impulse;a.vh-=z*impulse
+      d.vx+=x*impulse;d.vy+=y*impulse;d.vh+=z*impulse
+    }
+    return clank
+  }
+  function step(s,dt){
+    const m=s.world.town,p=m.patrol,c=s.car,active=enabled(s),moving=c.speed>1.2
+    const co=Math.cos(c.yaw),si=Math.sin(c.yaw)
+    p.target=null
+    if(active&&moving)p.armed=true
+    let event
+    const actor=m.walk||c
+    for(const b of p.bots){
+      if(b.core&&(active||m.walk)&&Math.hypot(actor.x-b.core.x,actor.y-b.core.y)<(m.walk?1.75:3.1)){
+        b.core=null
+        s.cores=(s.cores||0)+1
+        event={kind:'pickup'}
+      }
+      const [x,y,x1,x2,y1,y2]=zones[b.id]||[b.x,b.y]
+      if(b.parts.length){
+        const clank=debris(b,dt,active?c:null)
+        if(clank&&!event)event={kind:'clank',power:clank}
+        if(!b.parts.length){b.x=x;b.y=y}
+        continue
+      }
+      if(p.fight||b.scrapped)continue
+      const dx=b.x-c.x,dy=b.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
+      const intervening=b.detail&&!m.walk&&!m.craft&&!m.race&&!c.airborne&&!c.hover&&!c.rollout
+      if((active||intervening)&&moving&&Math.abs(across)<1.73&&along<c.spec.front+1.22&&along>-c.spec.rear-1.22){
+        scatter(b,c.vx,c.vy,Math.sign(c.vx*co+c.vy*si)*across)
+        s.world.points+=150
+        event={kind:'smash',power:c.speed}
+        continue
+      }
+      if(b.detail)continue
+      const chase=active&&p.armed&&!m.swap&&!m.near&&c.x>x1&&c.x<x2&&c.y>y1&&c.y<y2&&dx*dx+dy*dy<26**2
+      // Walk around the nearest bumper to reach the window instead of through the cab.
+      const side=across<-.1?-1:1,round=chase&&!moving&&Math.abs(across)<1.85
+      const ahead=round?(along>=0?c.spec.front+1.48:-c.spec.rear-1.48):side*.55
+      const lateral=moving?0:2.38*side
+      const tx=chase?c.x+co*ahead-si*lateral:x,ty=chase?c.y+si*ahead+co*lateral:y
+      const d=Math.hypot(tx-b.x,ty-b.y)
+      b.pace=Math.min(chase?4.6:1.85,d/dt)
+      if(d>.001){
+        b.yaw=Math.atan2(ty-b.y,tx-b.x)
+        b.x+=Math.cos(b.yaw)*b.pace*dt;b.y+=Math.sin(b.yaw)*b.pace*dt
+        b.stride+=b.pace*dt*3.4
+      }
+      if(chase)p.target=b
+      const scan=b.scan||0
+      b.scan=chase&&c.spec.hybrid?scan+dt:0
+      if(!event&&b.scan){
+        if(!scan)event={kind:'clear'}
+        else if(scan<2.3&&b.scan>=2.3)event={kind:'generator'}
+      }
+      if(!chase||moving||round||d>.16){b.hold=0;continue}
+      b.yaw=c.yaw+Math.PI+(side===1?-.54:Math.PI-.54)
+      b.hold+=dt
+      if(b.hold>=.66&&(!c.spec.hybrid||b.scan>=5.1)){
+        p.armed=false
+        p.ticket={bot:b,time:0,side,hybrid:!!c.spec.hybrid,reason:c.spec.hybrid?'Charging under the influence of diesel':violations[p.count++%violations.length]}
+        return {kind:'ticket'}
+      }
+    }
+    return event
+  }
+  function advance(w,dt){
+    const p=w.town.patrol,t=p.ticket,b=t.bot,prev=t.time
+    t.time=Math.min(end,prev+dt)
+    if(prev<kick&&t.time>=kick){
+      scatter(b,3.3*t.side*Math.cos(w.bodies[0].yaw),3.3*t.side*Math.sin(w.bodies[0].yaw),.14)
+      w.points+=250
+    }
+    if(t.time>=kick)debris(b,(t.time-Math.max(kick,prev))*.43,null)
+    if(t.time>=end){b.core=null;p.ticket=null;return 'done'}
+    if(prev<kick&&t.time>=kick)return 'kick'
+    if(prev<ignite&&t.time>=ignite)return 'ignite'
+  }
+  // The patrol carries a pop-up charger. Push along the actual road plane.
+  function battery(a,dt,input){
+    if(a.push){
+      const f=a.push
+      f.time+=dt
+      const v=f.time<3.2?1.6:0
+      a.vx=v*Math.cos(a.yaw);a.vy=v*Math.sin(a.yaw);a.speed=v
+      a.x+=a.vx*dt;a.y+=a.vy*dt
+      a.spin=a.steer=a.slide=a.pitch=a.lean=0
+      a.battery=Math.min(1,Math.max(0,f.time-3.2))
+      if(a.battery===1){a.push=null;return 'charged'}
+      return
+    }
+    if(a.airborne||a.height||a.rollout)return
+    if(a.speed>1||input.gas)a.battery=Math.max(0,a.battery-dt*(.033+.0037*a.speed))
+    if(a.dirt&&a.speed>5){
+      a.lost??=[]
+      a.rough=(a.rough||0)+dt
+      const i=a.lost.length
+      if(i<2&&a.rough>.04+i*.27){
+        const sign=i?-1:1,co=Math.cos(a.yaw),si=Math.sin(a.yaw)
+        a.lost.push({x:a.x+2.85*co*sign,y:a.y+2.85*si*sign,h:.67,age:0,yaw:a.yaw,
+          vx:a.vx*.74-si*sign*6,vy:a.vy*.74+co*sign*6,vh:4.3})
+        return 'bumper'
+      }
+    }
+    if(!a.battery){
+      a.push={time:0,x:a.x+5.12*Math.cos(a.yaw),y:a.y+5.12*Math.sin(a.yaw)}
+      a.vx=a.vy=a.speed=a.spin=a.burn=0
+      return 'flat'
+    }
+  }
+  function looseBumpers(a,dt){
+    for(const o of a.lost||[]){
+      if(o.age>5)continue
+      o.age+=dt;o.x+=dt*o.vx;o.y+=dt*o.vy;o.vh-=dt*13;o.h+=dt*o.vh
+      if(o.h<.16){
+        o.h=.16;o.vh=o.vh<-.8?-o.vh*.46:0
+        const k=Math.exp(-dt*10);o.vx*=k;o.vy*=k
+      }
+    }
+  }
+  // Rotor pass is separate from street state. Reuse the same loose part solver.
+  function flyover(){
+    return {time:0,bots:Array.from({length:5},(_,id)=>({
+      id,flight:true,x:65+id*3.2,y:14,yaw:2.7,age:0,parts:[],pace:0,stride:0
+    }))}
+  }
+  function flyStep(f,dt){
+    f.time+=dt
+    const x=54+f.time*6
+    let hit=false
+    for(const b of f.bots){
+      if(b.parts.length)debris(b,dt,null)
+      else if(b.x-x<4.15){
+        scatter(b,6,-2+b.id,.55)
+        for(const part of b.parts)part.h+=5.3
+        hit=true
+      }
+    }
+    return hit
+  }
+  // Lethbridge is on MST at New Year. Never depend on the player's time zone.
+  function countdown(now=Date.now()){
+    const left=Math.max(0,Math.ceil((Date.UTC(2027,0,1,7)-now)/1000))
+    if(!left)return '00:00:00  /  SIGNAL FOUND'
+    const two=v=>String(Math.floor(v)).padStart(2,'0')
+    return two(left/86400)+'D '+[left/3600%24,left/60%60,left%60].map(two).join(':')
+  }
+  return {create,step,advance,scatter,debris,enabled,exempt,rig,ignite,kick,end,flyover,flyStep,countdown,battery,looseBumpers}
+})()
+if(typeof module!=='undefined')module.exports=EcoPatrol
+
+</script>
+<script>
+// Local lanes are closed loops measured in metres. A patrol follows the same
+// centreline as its driver until both pull onto a straight shoulder.
+const RoadLife=(()=>{
+  const patrol=typeof module!=='undefined'?require('./patrol.js'):EcoPatrol
+  const clamp=x=>Math.min(1,Math.max(0,x))
+  const ease=x=>clamp(x)**2*(3-2*clamp(x))
+  function loop(l,t,r,b,reverse=false){
+    const radius=7,turn=radius*Math.PI/2,w=r-l-14,h=b-t-14,len=2*(w+h+2*turn)
+    function pose(d,offset=0){
+      let u=((reverse?-d:d)%len+len)%len
+      let x=l+7,y=t,q=0
+      for(const n of [w,h,w,h]){
+        const s=Math.min(n,u)
+        x+=s*Math.cos(q);y+=s*Math.sin(q);u-=s
+        if(!u)break
+        const angle=Math.min(u,turn)/radius
+        x+=radius*(Math.sin(q+angle)-Math.sin(q))
+        y+=radius*(Math.cos(q)-Math.cos(q+angle))
+        q+=angle;u-=angle*radius
+        if(u<1e-8)break
+      }
+      const yaw=q+(reverse?Math.PI:0)
+      return {x:x-offset*Math.sin(yaw),y:y+offset*Math.cos(yaw),yaw}
+    }
+    return {len,pose}
+  }
+  const lanes=[
+    loop(87,17,157,70),loop(-129,76,157,103),
+    loop(87,-125,157,11),loop(-135,-131,163,109,true),
+    loop(-129,-125,81,70)
+  ]
+  function populate(cars){
+    const stops=[]
+    function add(lane,t,police=false){
+      const id=cars.length
+      const c={lane,t,cruise:8+id%6,pace:8,damage:0,dents:[0,0,0,0],local:true,police,...lane.pose(t)}
+      cars.push(c)
+      return c
+    }
+    for(const [i,count] of [5,9,6,12,9].entries()){
+      const lane=lanes[i]
+      // The first two calls sit along Motor Row and across the shop frontage.
+      const start=[23,154,140,260,71][i]
+      const units=i<3?1:0,approach=[13,42,74,0,0][i]
+      if(units){
+        const lead=add(lane,start-approach),truck=add(lane,start-approach-8,true)
+        const bot={id:9+i,detail:true,scrapped:true,parts:[],age:0,pace:0,hold:0,stride:0,yaw:0,x:truck.x,y:truck.y}
+        const c={lead,truck,bot,at:start,index:i,phase:'pursuit',round:0}
+        truck.stop=lead.stop=c;stops.push(c)
+      }
+      for(let j=units;j<count;j++){
+        const car=add(lane,start-approach+lane.len*(j+.04+Math.random()*.15)/count,!units&&j===2)
+        car.cruise+=Math.random()*1.6-.8
+      }
+    }
+    return stops
+  }
+  function blocked(m,b,a){
+    const co=Math.cos(b.yaw),si=Math.sin(b.yaw)
+    function ahead(p){
+      const x=p.x-b.x,y=p.y-b.y,d=x*co+y*si
+      return d>0&&d<6.4&&Math.abs(y*co-x*si)<2.18
+    }
+    if(ahead(a)||m.walk&&ahead(m.walk))return true
+    for(const other of m.cars){
+      if(other===b||b.stop&&b.stop===other.stop||Math.abs(other.x-b.x)>7||Math.abs(other.y-b.y)>7)continue
+      if(ahead(other)&&Math.cos(other.yaw-b.yaw)>.45)return true
+    }
+    return false
+  }
+  function incident(w,c,dt){
+    const {lead:l,truck:v,bot:b}=c,m=w.town
+    if(!m.patrol)return
+    if(!b.attached){m.patrol.bots.push(b);b.attached=true}
+    const actor=m.walk||w.bodies[0],dist=Math.hypot(l.x-actor.x,l.y-actor.y)
+    const prompt=(text)=>{
+      if(dist<53&&!m.race&&!m.timer&&!m.job&&!m.craft&&!w.drift?.show){
+        if(m.patrol.fight?.mode==='street'){
+          const f=m.patrol.fight
+          f.caption=['Traffic',text];f.captionUntil=f.time+2.6
+        }else m.notice=text
+      }
+    }
+    if(c.phase==='pursuit'){
+      if(c.at-l.t>.001)return
+      c.age=0;c.phase='ticket';b.scrapped=false
+      v.struck=false;c.saved=false;b.age=0
+    }
+    c.age+=dt
+    const t=c.age
+    const along=Math.cos(l.yaw),across=Math.sin(l.yaw)
+    const place=(unit,d,side)=>{
+      const x=l.x+along*d-across*side,y=l.y+across*d+along*side
+      unit.x=x;unit.y=y
+    }
+    if(c.phase==='escape'){
+      c.back=Math.max(0,c.back-dt*4.6)
+      if(c.driver){
+        place(c.driver,-c.back,-1.55)
+        c.driver.yaw=l.yaw
+      }
+      if(!c.back&&t>1.15){
+        c.phase='pursuit';c.driver=null;c.round++
+        c.at+=l.lane.len;b.scrapped=true;v.struck=false
+      }
+      return
+    }
+    const escort=7.8*ease((t-6.5)/4.4)
+    const d=-7.5+6.48*ease(t/2.3)-escort
+    place(b,d,-1.89)
+    b.yaw=l.yaw+(escort?Math.PI:0);b.ticketing=t>2.3&&t<6.4
+    b.pace=t<2.3||escort>0?2.8:0;b.stride+=dt*b.pace*3
+    if(t>=2){
+      const driver=c.driver??={}
+      place(driver,-escort,-1.57)
+      driver.yaw=l.yaw+Math.PI;driver.swing=t>10.1?ease((t-10.1)/.6):0
+    }
+    const phase=t<2?'approach':t<4.6?'fine':t<6.5?'protest':'detain'
+    if(c.phase!==phase){
+      c.phase=phase
+      if(phase==='approach')prompt('Traffic stop  /  Smash the bot to help  +500')
+      if(phase==='fine')prompt(['Unit 404  /  $404 for unauthorized torque.','Unit 411  /  Your tailpipe is outdoors.','Unit 418  /  That is a very suspicious idle.'][c.index])
+      if(phase==='protest')prompt(['Driver  /  Can I pay in Canadian Tire money?','Driver  /  Where else would I put it?','Driver  /  That’s my stomach.'][c.index])
+      if(phase==='detain')prompt('Back of the truck!  /  Stop the bot  +500')
+    }
+    if(b.parts.length||v.struck||t>=10.75){
+      c.saved=!!b.parts.length||!!v.struck
+      if(!b.parts.length)patrol.scatter(b,-along*8,-across*8,.6)
+      b.ticketing=false;c.phase='escape';c.age=0;c.back=escort
+      if(c.saved){
+        w.points+=500;m.rescues=(m.rescues||0)+1
+        prompt('Driver freed  +500  /  I owe you a double-double!')
+      }else prompt('Driver  /  Consider that my appeal.')
+    }
+  }
+  function step(w,a,dt){
+    const m=w.town
+    for(const v of m.cars){
+      if(!v.local||v.stop&&v.stop.truck===v)continue
+      const c=v.stop
+      const remain=c&&m.patrol?Math.max(0,c.at-v.t):Infinity
+      const wait=remain<=.001||blocked(m,v,a)||c&&blocked(m,c.truck,a)
+      const target=wait?0:Math.min(v.cruise,Math.sqrt(10*remain))
+      v.pace+=Math.max(-dt*20,Math.min(dt*5,target-v.pace))
+      v.t+=Math.min(remain,v.pace*dt)
+      const off=c&&m.patrol?Math.max(ease((14-remain)/14),1-ease((v.lane.len-remain)/13))*1.65:0
+      Object.assign(v,v.lane.pose(v.t,off))
+      v.vx=v.pace*Math.cos(v.yaw);v.vy=v.pace*Math.sin(v.yaw)
+      if(c){
+        const truck=c.truck
+        truck.t=v.t-8;truck.pace=v.pace
+        Object.assign(truck,v.lane.pose(truck.t,off))
+        truck.vx=v.pace*Math.cos(truck.yaw);truck.vy=v.pace*Math.sin(truck.yaw)
+        incident(w,c,dt)
+      }
+    }
+  }
+  return {populate,step}
+})()
+if(typeof module!=='undefined')module.exports=RoadLife
+
+</script>
+<script>
 // A single continuous world. Road markings, timing gates, terrain, radar and
 // wheel contacts share these coordinates. X points east and Y points south.
 const District=(()=>{
+  const life=typeof module!=='undefined'?require('./traffic.js'):RoadLife
   const deliveryRun=typeof module!=='undefined'?require('./delivery.js'):Delivery
   const strip=typeof module!=='undefined'?require('./drag.js'):DragRace
   const tau=2*Math.PI,clip=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -1659,8 +2088,9 @@ const District=(()=>{
     const cars=Array.from({length:10},(_,i)=>({t:i*97,damage:0,dents:[0,0,0,0],reverse:i%2===0,wrecker:i===2||i===7,...route(i*97,i%2===0)}))
     cars.push({t:970,damage:0,dents:[0,0,0,0],ridge:true,wrecker:true,...ridgeRoute(970)})
     const sites=[recoverySite(301,41,1.04,0),recoverySite(503,-51,Math.PI,5)]
-    return {cars,sites,traffic:[...cars,...sites.flatMap(s=>[s.rig,s.rv])],
-      parking:parking.concat(deliveryRun.parking.filter(p=>p.index!==active)).map(p=>({...p,vx:0,vy:0,damage:0,dents:[0,0,0,0]})),timer:0,lap:0,next:0,best:0,job:0,deliveries:0,hill:false,walk:null,wear:{}}
+    const stops=life.populate(cars)
+    return {cars,sites,stops,traffic:[...cars,...sites.flatMap(s=>[s.rig,s.rv])],
+      parking:parking.concat(deliveryRun.parking.filter(p=>p.index!==active)).map(p=>({yaw:0,...p,vx:0,vy:0,spin:0,height:0,roll:0,damage:0,dents:[0,0,0,0]})),timer:0,lap:0,next:0,best:0,job:0,deliveries:0,hill:false,walk:null,wear:{}}
   }
   function surface(a){
     const {x,y}=a,r=Math.hypot(x,y),q=Math.atan2(y,x)
@@ -1685,8 +2115,9 @@ const District=(()=>{
     m.canWatch=m.distanceToDance<24&&(m.walk||a.speed<=1)&&!a.airborne&&!a.rollout
     m.time=(m.time||0)+dt
     for(const site of m.sites)site.update(m.time)
+    life.step(w,a,dt)
     for(const b of m.cars){
-      if(b.damage>=42)continue
+      if(b.local||b.damage>=42)continue
       // Yield to anyone crossing the lane instead of driving through them.
       const routeBlocked=p=>{
         const dx=p.x-b.x,dy=p.y-b.y
@@ -1730,7 +2161,7 @@ const District=(()=>{
     if(a.speed<3&&!a.airborne&&!a.hover&&!a.hop&&!a.rollout){
       for(const p of m.parking){
         const d=distance(actor,p)
-        if(d<closest){closest=d;m.swap=p}
+        if(d<closest&&Math.hypot(p.vx,p.vy)<1.5){closest=d;m.swap=p}
       }
     }
   }
@@ -2297,7 +2728,7 @@ const Wreck=(()=>{
     a.hit=.26;a.chain=0
     if(a===w.bodies[0])w.shake=Math.min(1,force/22)
     if(before<.54&&after>=.54){
-      scatter(w,x,y,.9,a.vx,a.vy,0xa1aabb,8,side<2?'bumper':'steel')
+      scatter(w,x,y,.9,a.vx||0,a.vy||0,0xa1aabb,8,side<2?'bumper':'steel')
       w.points+=120
     }
   }
@@ -2385,10 +2816,42 @@ const Wreck=(()=>{
       alert(w,'truck',normal)
     }
   }
+  // Parked cars sleep until hit. Use the same off-centre impulse as the trucks,
+  // then roll on the wheels, scrub sideways, and pass a hit down the row.
+  function parkedStep(w,dt){
+    const slots=w.town.parking
+    for(const p of slots){
+      for(const b of w.bodies){
+        if(b.height<1.25&&Math.abs(b.x-p.x)<7&&Math.abs(b.y-p.y)<7)pair(w,b,p)
+      }
+    }
+    for(const [i,p] of slots.entries()){
+      if(!p.vx&&!p.vy&&!p.spin)continue
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.yaw+=p.spin*dt
+      const co=Math.cos(p.yaw),si=Math.sin(p.yaw)
+      const along=p.vx*co+p.vy*si,side=p.vy*co-p.vx*si
+      p.roll+=along*dt
+      const f=along*Math.exp(-1.34*dt),r=side*Math.exp(-2.09*dt)
+      p.vx=f*co-r*si;p.vy=f*si+r*co;p.spin=clamp(p.spin,-4,4)*Math.exp(-2.6*dt)
+      for(let j=0;j<slots.length;j++){
+        const other=slots[j]
+        if(j===i||j<i&&(other.vx||other.vy||other.spin))continue
+        pair(w,p,other)
+      }
+      const circles=discs(p)
+      for(const wall of plan.nearby(p)){
+        if(w.site.loss.has(wall.id))continue
+        const h=rectangle(circles,wall)
+        if(h){strike(w,p,h);break}
+      }
+      if(Math.hypot(p.vx,p.vy,p.spin)<.055)p.vx=p.vy=p.spin=0
+    }
+  }
   function step(w,dt){
     w.bodies[0].tip=0
     w.events.length=0;animate(w,dt)
     structure.step(w,dt,scatter,damage)
+    parkedStep(w,dt)
     for(let i=0;i<w.bodies.length;i++){
       const a=w.bodies[i]
       if(i===0&&w.stunt)jumpStep(w,a,dt)
@@ -2478,18 +2941,10 @@ const Wreck=(()=>{
             const h=rectangle(circles,{x:b.x,y:b.y,w:2+span*Math.abs(Math.cos(b.yaw)),d:2+span*Math.abs(Math.sin(b.yaw))})
             if(h){
               const normal=-(a.vx*h.nx+a.vy*h.ny)
-              if(normal>3){if(b.dents)damage(w,b,h.x,h.y,normal);alert(w,'truck',normal)}
+              if(normal>3){if(b.police)b.struck=true;if(b.dents)damage(w,b,h.x,h.y,normal);alert(w,'truck',normal)}
               strike(w,a,h);circles=discs(a)
             }
           }
-        }
-        if(a.height<1.25)for(const parked of w.town.parking){
-          if(!parked.delivery||Math.abs(parked.x-a.x)>6||Math.abs(parked.y-a.y)>6)continue
-          const h=rectangle(circles,{x:parked.x,y:parked.y,w:2+2.6*Math.abs(Math.cos(parked.yaw)),d:2+2.6*Math.abs(Math.sin(parked.yaw))})
-          if(!h)continue
-          const force=-a.vx*h.nx-a.vy*h.ny
-          if(force>3)damage(w,parked,h.x,h.y,force)
-          strike(w,a,h);circles=discs(a)
         }
         town.step(w,a,dt)
       }
@@ -2519,7 +2974,7 @@ const Wreck=(()=>{
   }
   function getOut(w){
     const a=w.bodies[0]
-    if(a.speed>1||a.height||a.airborne||a.rollout||a.burn||w.town.walk)return false
+    if(a.speed>3||a.height||a.airborne||a.rollout||a.burn||w.town.walk)return false
     for(const d of [-1,1]){
       const x=a.x-d*2.14*Math.sin(a.yaw),y=a.y+d*2.14*Math.cos(a.yaw)
       if(!clearFooting(w,x,y))continue
@@ -2531,10 +2986,21 @@ const Wreck=(()=>{
     return false
   }
   // Camera-relative movement, with separate axis tests to slide along walls.
+  function jumpFoot(p){
+    if(!p||p.lift||p.jumpV)return
+    p.jumpV=6.15
+  }
   function walk(w,input,angle,dt){
     const p=w.town.walk
     const f=+input.gas-input.brake,r=+input.right-input.left
-    const speed=(input.hand?7.2:4.1)/Math.max(1,Math.hypot(f,r))
+    if(input.hand&&!p.jumping)jumpFoot(p)
+    p.jumping=input.hand
+    if(p.jumpV||p.lift){
+      p.jumpV-=dt*16
+      p.lift=Math.max(0,(p.lift||0)+dt*p.jumpV)
+      if(!p.lift)p.jumpV=0
+    }
+    const speed=(input.sprint?7.2:4.1)/Math.max(1,Math.hypot(f,r))
     const dx=(f*Math.cos(angle)-r*Math.sin(angle))*speed*dt
     const dy=(f*Math.sin(angle)+r*Math.cos(angle))*speed*dt
     const {x,y}=p
@@ -2548,7 +3014,7 @@ const Wreck=(()=>{
     }
     town.surface(p)
   }
-  return {create,step,sail,streets,officeDoor,getOut,walk,jetJump,pad,poles,ramp,pillars,props,buildings,outline,cap,scatter,animate,plan}
+  return {create,step,sail,streets,officeDoor,getOut,jumpFoot,walk,jetJump,pad,poles,ramp,pillars,props,buildings,outline,cap,scatter,animate,plan}
 })()
 if(typeof module!=='undefined')module.exports=Wreck
 
@@ -2607,7 +3073,7 @@ const Motor = (() => {
     const active=car.effect>0
     const offroad=car.spec.offroad||id==='lifted'||id==='pickup'||car.spec.tracked
     const rough=car.dirt&&!car.trail&&!car.hover
-    const superTruck=tune===tunes[2]
+    const superTruck=tune===tunes[2]||tune.name===tunes[2].name
     car.steer+=(steer-car.steer)*(1-Math.exp(-dt*(steer*car.steer<0?18:11)))
     if(car.airborne){
       car.x+=car.vx*dt;car.y+=car.vy*dt
@@ -2757,6 +3223,66 @@ const Motor = (() => {
   return {read,tunes,fleet,park,drive,fire:moves.fire}
 })()
 if(typeof module!=='undefined') module.exports=Motor
+
+</script>
+<script>
+// Arcade test stand. Heat is a fictional game meter, not a real calibration.
+const Dyno=(()=>{
+  const motor=typeof module!=='undefined'?require('./motor.js'):Motor
+  const tests=['Sweep','Tow load','Stress']
+  function create(){
+    return {cards:motor.tunes.map(t=>({base:t,t,boost:0,fuel:0,road:t})),test:0,heat:0,spin:0,history:[],failure:null}
+  }
+  function tune(c,boost,fuel){
+    c.boost=boost;c.fuel=fuel
+    if(!boost&&!fuel){c.t=c.base;return}
+    const t=c.t={...c.base,boost:c.base.boost*(1+boost/100)}
+    t.curve=c.base.curve.map((v,i)=>{
+      const u=i/(t.curve.length-1)
+      return v*(1+(boost*(.22+.43*u)+fuel*(.65-.30*u)-Math.abs(boost-fuel)*.17)/100)
+    })
+    t.series=c.base.series.map(m=>motor.read(t,m.rpm))
+    t.power=t.series.reduce((a,b)=>a.hp>b.hp?a:b)
+    t.twist=t.series.reduce((a,b)=>a.torque>b.torque?a:b)
+  }
+  function begin(lab,i){
+    return {time:0,hp:0,torque:0,peak:800,test:lab.test,card:lab.cards[i],trace:[]}
+  }
+  function step(s,rev,dt){
+    const lab=s.lab,p=s.pull,c=lab.cards[s.tune],t=c.t
+    s.load=lab.failure?0:rev||p?1:0
+    let result
+    if(p){
+      p.time+=dt
+      const u=Math.min(1,p.time/[4.8,2.8,3][p.test])
+      const target=p.test===1?.65+.07*Math.sin(Math.max(0,p.time-2.8)*2):1
+      s.rpm=800+(t.limit-800)*u*target
+      const m=motor.read(t,s.rpm)
+      if(m.hp>p.hp){p.hp=m.hp;p.peak=Math.round(m.rpm)}
+      p.torque=Math.max(p.torque,m.torque)
+      if(!p.trace.length||Math.abs(m.rpm-p.trace.at(-1).rpm)>8)p.trace.push(m)
+      const strain=(Math.max(0,c.boost)+Math.max(0,c.fuel)+Math.abs(c.boost-c.fuel)*.7)/70
+      lab.heat+=dt*u*target*[5,8,10][p.test]*(.45+strain*strain*3.2)
+      if(lab.heat>=100||p.time>=[5,8,10][p.test]){
+        if(lab.heat>=100){
+          lab.heat=100;lab.failure=p;p.failed=Math.round(s.rpm)
+          p.trace.push({rpm:s.rpm,torque:0,hp:0});s.load=0
+        }else c.road=t
+        lab.history.unshift(t.name+' · '+tests[p.test]+' · '+c.boost+'/'+c.fuel+'%  →  '+Math.round(p.hp)+' hp @ '+p.peak+(p.failed?'  /  Blown @ '+p.failed:''))
+        lab.history.length=Math.min(5,lab.history.length)
+        result=p
+      }
+    }else{
+      if(!lab.failure)lab.heat=Math.max(0,lab.heat-dt*8)
+      s.rpm+=((lab.failure?0:rev?t.limit-45+Math.sin(s.rpm)*34:800)-s.rpm)*(1-Math.exp(-dt*(lab.failure?6:rev?2.2:3.7)))
+    }
+    lab.spin+=((s.load?s.rpm/195:0)-lab.spin)*(1-Math.exp(-dt*(s.load?7:2)))
+    s.roll+=dt*lab.spin
+    return result
+  }
+  return {tests,create,tune,begin,step}
+})()
+if(typeof module!=='undefined')module.exports=Dyno
 
 </script>
 <script>
@@ -2994,6 +3520,7 @@ class DieselSound {
     if(!this.enabled)return
     const now=this.ctx.currentTime
     const set=(param,value,s=.04)=>param.setTargetAtTime(value,now,s)
+    const running=Math.min(1,Math.max(0,rpm/620))
     const gain=(layer,value)=>set(layer.amp.gain,this.line?value*.32:value)
     const ride=town?.craft,walking=town?.walk
     const road=lot&&!ride&&!walking,id=road?car.spec?.id:null
@@ -3005,9 +3532,9 @@ class DieselSound {
     set(this.sub.source.frequency,rpm/20)
     set(this.pipe.filter.frequency,95+rpm*.056)
     set(this.turbo.source.frequency,550+boost*1240+rpm*.14,.12)
-    gain(this.block,.28+.18*load)
-    gain(this.sub,.15+load*(.11+.055*stage))
-    gain(this.pipe,.08+load*(.38+.17*stage))
+    gain(this.block,running*(.28+.18*load))
+    gain(this.sub,running*(.15+load*(.11+.055*stage)))
+    gain(this.pipe,running*(.08+load*(.38+.17*stage)))
     gain(this.turbo,boost*boost*(.021+stage*.014))
     gain(this.wind,boost*.15)
     gain(this.tires,.43*slide)
@@ -3213,235 +3740,6 @@ cinder.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABOYAAATmCAIAAAAKnjl9AA
 
 </script>
 <script>
-// Fictional Galactic New World Order traffic patrol. Metres, seconds, XY road plane.
-const EcoPatrol=(()=>{
-  const ignite=1.12,kick=2.56,end=3.88
-  const zones=[
-    // Home, then the open street rectangle. Leave the roof jump run-up clear.
-    [66.8,14,47,102,5,23],[141,14,116,182,5,23],[84,-61,76,92,-115,-14],
-    [46,-128,-18,94,-136,-120],[-40,106,-110,26,99,113],
-    [13,73,-30,92,68,78],[-13,25,-30,-6,15,39],[-132,-28,-139,-125,-85,21]
-  ]
-  const violations=['Fuel economy measured in minutes','Unlicensed weather system','Disturbing a wind turbine','Excessive use of horsepower']
-  // Local centres and contact radii, shared by the animated rig and its loose parts.
-  const rig=[[0,1.82,0,.17],[0,1.42,0,.22],[0,1.04,0,.15]]
-  for(const side of [-1,1])rig.push([side*.339,1.365,0,.105],[side*.372,1.01,.078,.093],
-    [side*.137,.751,0,.126],[side*.15,.329,0,.107],[side*.15,.087,.053,.08])
-  function create(){
-    return {armed:false,target:null,ticket:null,count:0,bots:zones.map(([x,y],id)=>({
-      id,x,y,yaw:Math.PI,age:0,parts:[],pace:0,stride:0,hold:0
-    }))}
-  }
-  function exempt(c){return c.spec.patrol||c.spec.electric||c.spec.id==='nevera'||c.spec.id==='fan'}
-  function enabled(s){
-    const m=s.world.town,c=s.car
-    return !(s.pit||s.jump||s.hunt||s.air?.shot>=0||m.tow||m.timer||m.race||m.arrival||
-      m.job||m.walk||m.craft||m.dance||c.airborne||c.hover||c.hop||c.rollout||c.tip||exempt(c))
-  }
-  function scatter(b,vx,vy,offset){
-    const speed=Math.hypot(vx,vy)||1,ux=vx/speed,uy=vy/speed
-    const co=Math.cos(b.yaw),si=Math.sin(b.yaw)
-    b.age=0;b.hold=b.pace=b.scan=0
-    b.core={x:b.x,y:b.y}
-    b.parts=rig.map(([x,h,z,r],i)=>{
-      // Light armour fans out. The chassis carries most of the forward momentum.
-      const phase=i*2.4+speed*.32+b.id,side=(Math.cos(phase)*.65+offset*.62+x)*Math.min(10,2+speed*.33)
-      const push=Math.min(speed,38)*(.62+.24*Math.sin(phase))+1.3
-      return {r,x:b.x+x*si+z*co,y:b.y-x*co+z*si,h,
-        vx:ux*push-uy*side,vy:uy*push+ux*side,vh:2+h*1.55+Math.min(speed,32)*(.06+.09*Math.cos(phase)),
-        rx:0,ry:Math.PI/2-b.yaw,rz:0,wx:side*2+4,wy:6*Math.sin(phase)+offset*6,wz:-push,lock:.32}
-    })
-  }
-  // A grounded piece rolls to a stop. After clearing the bumper it can be punted again.
-  function debris(b,dt,c){
-    b.age+=dt
-    if(b.age>=6){b.parts=[];return}
-    const co=c&&Math.cos(c.yaw),si=c&&Math.sin(c.yaw)
-    let clank=0
-    for(const p of b.parts){
-      p.lock-=dt
-      if(c&&c.speed>1.2&&p.h<1.36){
-        const dx=p.x-c.x,dy=p.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
-        if(along<c.spec.front+1&&along>-c.spec.rear-1&&Math.abs(across)<1.32){
-          if(p.lock<=0){
-            p.vx=c.vx*.84-si*across*3;p.vy=c.vy*.84+co*across*3
-            p.vh=Math.min(8,2+c.speed*.27);p.wx=across*10;p.wz=-p.vh*3
-            clank=1
-          }
-          p.lock=.26
-        }
-      }
-      p.x+=p.vx*dt;p.y+=p.vy*dt;p.vh-=13*dt;p.h+=p.vh*dt
-      p.rx+=p.wx*dt;p.ry+=p.wy*dt;p.rz+=p.wz*dt
-      if(p.h<p.r){
-        if(p.vh<-3)clank=Math.max(clank,.4)
-        p.h=p.r
-        const bounce=p.vh<-.8
-        p.vh=bounce?-p.vh*.44:0
-        const drag=bounce?.72:Math.exp(-4*dt)
-        p.vx*=drag;p.vy*=drag;p.wx*=drag;p.wy*=drag;p.wz*=drag
-      }
-    }
-    // Small spherical contacts keep the detached shells from passing through each other.
-    for(let i=0;i<b.parts.length;i++)for(let j=0;j<i;j++){
-      const a=b.parts[i],d=b.parts[j],x=d.x-a.x,y=d.y-a.y,z=d.h-a.h
-      const sq=x*x+y*y+z*z,r=a.r+d.r
-      if(!sq||sq>=r*r)continue
-      const length=Math.sqrt(sq),overlap=(r-length)/length*.5
-      a.x-=x*overlap;a.y-=y*overlap;a.h=Math.max(a.r,a.h-z*overlap)
-      d.x+=x*overlap;d.y+=y*overlap;d.h=Math.max(d.r,d.h+z*overlap)
-      const impulse=Math.max(0,((a.vx-d.vx)*x+(a.vy-d.vy)*y+(a.vh-d.vh)*z)/sq)*.71
-      a.vx-=x*impulse;a.vy-=y*impulse;a.vh-=z*impulse
-      d.vx+=x*impulse;d.vy+=y*impulse;d.vh+=z*impulse
-    }
-    return clank
-  }
-  function step(s,dt){
-    const m=s.world.town,p=m.patrol,c=s.car,active=enabled(s),moving=c.speed>1.2
-    const co=Math.cos(c.yaw),si=Math.sin(c.yaw)
-    p.target=null
-    if(active&&moving)p.armed=true
-    let event
-    const actor=m.walk||c
-    for(const b of p.bots){
-      if(b.core&&(active||m.walk)&&Math.hypot(actor.x-b.core.x,actor.y-b.core.y)<(m.walk?1.75:3.1)){
-        b.core=null
-        s.cores=(s.cores||0)+1
-        event={kind:'pickup'}
-      }
-      const [x,y,x1,x2,y1,y2]=zones[b.id]
-      if(b.parts.length){
-        const clank=debris(b,dt,active?c:null)
-        if(clank&&!event)event={kind:'clank',power:clank}
-        if(!b.parts.length){b.x=x;b.y=y}
-        continue
-      }
-      if(p.fight)continue
-      const dx=b.x-c.x,dy=b.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
-      if(active&&moving&&Math.abs(across)<1.73&&along<c.spec.front+1.22&&along>-c.spec.rear-1.22){
-        scatter(b,c.vx,c.vy,Math.sign(c.vx*co+c.vy*si)*across)
-        s.world.points+=150
-        event={kind:'smash',power:c.speed}
-        continue
-      }
-      const chase=active&&p.armed&&!m.swap&&!m.near&&c.x>x1&&c.x<x2&&c.y>y1&&c.y<y2&&dx*dx+dy*dy<26**2
-      // Walk around the nearest bumper to reach the window instead of through the cab.
-      const side=across<-.1?-1:1,round=chase&&!moving&&Math.abs(across)<1.85
-      const ahead=round?(along>=0?c.spec.front+1.48:-c.spec.rear-1.48):side*.55
-      const lateral=moving?0:2.38*side
-      const tx=chase?c.x+co*ahead-si*lateral:x,ty=chase?c.y+si*ahead+co*lateral:y
-      const d=Math.hypot(tx-b.x,ty-b.y)
-      b.pace=Math.min(chase?4.6:1.85,d/dt)
-      if(d>.001){
-        b.yaw=Math.atan2(ty-b.y,tx-b.x)
-        b.x+=Math.cos(b.yaw)*b.pace*dt;b.y+=Math.sin(b.yaw)*b.pace*dt
-        b.stride+=b.pace*dt*3.4
-      }
-      if(chase)p.target=b
-      const scan=b.scan||0
-      b.scan=chase&&c.spec.hybrid?scan+dt:0
-      if(!event&&b.scan){
-        if(!scan)event={kind:'clear'}
-        else if(scan<2.3&&b.scan>=2.3)event={kind:'generator'}
-      }
-      if(!chase||moving||round||d>.16){b.hold=0;continue}
-      b.yaw=c.yaw+Math.PI+(side===1?-.54:Math.PI-.54)
-      b.hold+=dt
-      if(b.hold>=.66&&(!c.spec.hybrid||b.scan>=5.1)){
-        p.armed=false
-        p.ticket={bot:b,time:0,side,hybrid:!!c.spec.hybrid,reason:c.spec.hybrid?'Charging under the influence of diesel':violations[p.count++%violations.length]}
-        return {kind:'ticket'}
-      }
-    }
-    return event
-  }
-  function advance(w,dt){
-    const p=w.town.patrol,t=p.ticket,b=t.bot,prev=t.time
-    t.time=Math.min(end,prev+dt)
-    if(prev<kick&&t.time>=kick){
-      scatter(b,3.3*t.side*Math.cos(w.bodies[0].yaw),3.3*t.side*Math.sin(w.bodies[0].yaw),.14)
-      w.points+=250
-    }
-    if(t.time>=kick)debris(b,(t.time-Math.max(kick,prev))*.43,null)
-    if(t.time>=end){b.core=null;p.ticket=null;return 'done'}
-    if(prev<kick&&t.time>=kick)return 'kick'
-    if(prev<ignite&&t.time>=ignite)return 'ignite'
-  }
-  // The patrol carries a pop-up charger. Push along the actual road plane.
-  function battery(a,dt,input){
-    if(a.push){
-      const f=a.push
-      f.time+=dt
-      const v=f.time<3.2?1.6:0
-      a.vx=v*Math.cos(a.yaw);a.vy=v*Math.sin(a.yaw);a.speed=v
-      a.x+=a.vx*dt;a.y+=a.vy*dt
-      a.spin=a.steer=a.slide=a.pitch=a.lean=0
-      a.battery=Math.min(1,Math.max(0,f.time-3.2))
-      if(a.battery===1){a.push=null;return 'charged'}
-      return
-    }
-    if(a.airborne||a.height||a.rollout)return
-    if(a.speed>1||input.gas)a.battery=Math.max(0,a.battery-dt*(.033+.0037*a.speed))
-    if(a.dirt&&a.speed>5){
-      a.lost??=[]
-      a.rough=(a.rough||0)+dt
-      const i=a.lost.length
-      if(i<2&&a.rough>.04+i*.27){
-        const sign=i?-1:1,co=Math.cos(a.yaw),si=Math.sin(a.yaw)
-        a.lost.push({x:a.x+2.85*co*sign,y:a.y+2.85*si*sign,h:.67,age:0,yaw:a.yaw,
-          vx:a.vx*.74-si*sign*6,vy:a.vy*.74+co*sign*6,vh:4.3})
-        return 'bumper'
-      }
-    }
-    if(!a.battery){
-      a.push={time:0,x:a.x+5.12*Math.cos(a.yaw),y:a.y+5.12*Math.sin(a.yaw)}
-      a.vx=a.vy=a.speed=a.spin=a.burn=0
-      return 'flat'
-    }
-  }
-  function looseBumpers(a,dt){
-    for(const o of a.lost||[]){
-      if(o.age>5)continue
-      o.age+=dt;o.x+=dt*o.vx;o.y+=dt*o.vy;o.vh-=dt*13;o.h+=dt*o.vh
-      if(o.h<.16){
-        o.h=.16;o.vh=o.vh<-.8?-o.vh*.46:0
-        const k=Math.exp(-dt*10);o.vx*=k;o.vy*=k
-      }
-    }
-  }
-  // Rotor pass is separate from street state. Reuse the same loose part solver.
-  function flyover(){
-    return {time:0,bots:Array.from({length:5},(_,id)=>({
-      id,flight:true,x:65+id*3.2,y:14,yaw:2.7,age:0,parts:[],pace:0,stride:0
-    }))}
-  }
-  function flyStep(f,dt){
-    f.time+=dt
-    const x=54+f.time*6
-    let hit=false
-    for(const b of f.bots){
-      if(b.parts.length)debris(b,dt,null)
-      else if(b.x-x<4.15){
-        scatter(b,6,-2+b.id,.55)
-        for(const part of b.parts)part.h+=5.3
-        hit=true
-      }
-    }
-    return hit
-  }
-  // Lethbridge is on MST at New Year. Never depend on the player's time zone.
-  function countdown(now=Date.now()){
-    const left=Math.max(0,Math.ceil((Date.UTC(2027,0,1,7)-now)/1000))
-    if(!left)return '00:00:00  /  SIGNAL FOUND'
-    const two=v=>String(Math.floor(v)).padStart(2,'0')
-    return two(left/86400)+'D '+[left/3600%24,left/60%60,left%60].map(two).join(':')
-  }
-  return {create,step,advance,scatter,debris,enabled,exempt,rig,ignite,kick,end,flyover,flyStep,countdown,battery,looseBumpers}
-})()
-if(typeof module!=='undefined')module.exports=EcoPatrol
-
-</script>
-<script>
 // On-foot street encounters and the three waves outside Diesel N. Only patrol units are targets.
 const Scrap=(()=>{
   const P=typeof module!=='undefined'?require('./patrol.js'):EcoPatrol
@@ -3449,7 +3747,7 @@ const Scrap=(()=>{
     {name:'Baseball bat',reach:2.2,contact:.14,duration:.46,force:10},
     {name:'Golf club',reach:2.1,contact:.19,duration:.62,force:7},
     {name:'Shotgun',reach:9,contact:.055,duration:.67,force:14},
-    {name:'Rocket',radius:4.65,reach:23,contact:.37,duration:1.18,force:12},
+    {name:'Rocket launcher',radius:4.65,reach:23,contact:.37,duration:1.18,force:12},
     {name:'Wrench',reach:15,contact:.25,duration:.61,force:9},
     {name:'Grenade launcher',reach:19,contact:.56,duration:.91,force:11,radius:4.1},
     {name:'Machine gun',reach:17,contact:.045,duration:.15,force:14},
@@ -3634,6 +3932,7 @@ const Scrap=(()=>{
       if(b.parts.length&&f.mode!=='street')P.debris(b,dt,null)
       return
     }
+    if(b.detail)return
     b.grace=Math.max(0,(b.grace||0)-dt)
     b.pinned=Math.max(0,(b.pinned||0)-dt)
     if(f.freeze){b.pace=0;b.evading=false;return}
@@ -3688,7 +3987,11 @@ const Scrap=(()=>{
       if(v.x>19)f.truck=null
     }
     f.target=nearest(f,a)
-    const b=f.target,tool=f.weapon,spec=tools[tool]
+    const tool=f.weapon,spec=tools[tool]
+    let b=f.target
+    if(attack&&f.mode==='street'&&(!b||range(a,b)>spec.reach)){
+      b={x:a.x+Math.cos(a.yaw)*(spec.reach-.01),y:a.y+Math.sin(a.yaw)*(spec.reach-.01)}
+    }
     if(b&&attack&&!f.cool&&!f.stun&&range(a,b)<=spec.reach){
       const yaw=Math.atan2(b.y-a.y,b.x-a.x)
       f.swing={target:b,tool,time:0,yaw,ux:Math.cos(yaw),uy:Math.sin(yaw),x:b.x,y:b.y}
@@ -3825,10 +4128,14 @@ function drawStreetPlan(g,s,scale,full){
   for(const c of m.cars){
     if(c.wrecker){wrecker(c);continue}
     g.save();g.translate(c.x,c.y);g.rotate(c.yaw)
-    g.fillStyle='#f2eee3';g.fillRect(-2.55,-1.2,5.1,2.4)
-    g.fillStyle='#263442';g.fillRect(-1.2,-1,2.4,2)
+    g.fillStyle=c.police?'#ff469d':'#f2eee3';g.fillRect(-2.55,-1.2,5.1,2.4)
+    g.fillStyle=c.police?'#64adff':'#263442';g.fillRect(-1.2,-1,2.4,2)
+    if(c.police&&c.stop&&c.stop.phase!=='pursuit'){
+      g.strokeStyle='#ffca42';g.lineWidth=.6;g.beginPath();g.arc(0,0,4,0,7);g.stroke()
+    }
     g.restore()
   }
+  for(const c of m.stops)if(c.driver)dot(c.driver,'#ffb935',.73)
   for(const p of m.parking){
     if(p.delivery&&m.arrival)continue
     dot(p,'#32c8ff',p.delivery?1.38:Math.max(4,6/scale))
@@ -3907,8 +4214,8 @@ function drawAtlas(g,full){
 function drawPatrolMap(g,p,scale){
   const r=Math.max(.56,5/scale)
   for(const b of p.bots){
-    if(b.scrapped&&!b.parts.length)continue
     if(b.core){g.fillStyle='#62ffcc';g.fillRect(b.core.x-r,b.core.y-r,2*r,2*r)}
+    if(b.scrapped&&!b.parts.length)continue
     if(b.parts.length){
       if(scale>2)for(const part of b.parts){
         g.fillStyle='#d4e2f5';g.fillRect(part.x,part.y-part.h,.52,.52)
@@ -4309,6 +4616,15 @@ const Art=(()=>{
       ctx.fillStyle='#ff4231';ctx.fillRect(-6,-.6,6,1.2);ctx.fillRect(-2,-1.7,5,3.4)
       ctx.restore()
     }
+    if(full){
+      const race=w.town.race,x=DragRace.center+4.5,y=DragRace.grid.y-(race?.rival.d||0)
+      ctx.save();ctx.translate(x,y)
+      ctx.fillStyle='#080913';ctx.fillRect(-1.05,-2.6,2.1,5.2)
+      ctx.fillStyle='#a2aaca';ctx.fillRect(-.8,-1,1.6,.55);ctx.fillRect(-.34,-2,.68,.7)
+      ctx.fillStyle='#f6c28b';ctx.beginPath();ctx.arc(race?-.45:-1.7,0,.34,0,7);ctx.fill()
+      ctx.fillStyle='#fff';ctx.font='bold 1px monospace';ctx.fillText('VIN DIESEL',-3,-3)
+      ctx.restore()
+    }
     if(w.town.arrival){
       for(const rig of w.town.arrival.rigs){
         ctx.fillStyle='#99a2ad';ctx.fillRect(rig.x-1.5,rig.y,3,19)
@@ -4397,7 +4713,10 @@ const Art=(()=>{
     }
     const foot=w.town.craft||w.town.walk
     if(foot){
-      ctx.translate(foot.x,foot.y);ctx.rotate(foot.yaw)
+      if(foot.lift){
+        ctx.fillStyle='#10101bbd';ctx.beginPath();ctx.arc(foot.x,foot.y,1,0,7);ctx.fill()
+      }
+      ctx.translate(foot.x,foot.y-(foot.lift||0)*1.7);ctx.rotate(foot.yaw)
       ctx.fillStyle='#ffbe39';ctx.beginPath();ctx.arc(0,0,full?1:3.3,0,2*Math.PI);ctx.fill()
       ctx.fillRect(0,-.4,full?2:6,.8)
     }
@@ -4670,6 +4989,10 @@ const Art=(()=>{
         oval('rgba(100,105,124,'+((1-age)*(.10+s.load*.13))+')',x+Math.sin(j*7)*3,y,3+age*18)
       }
       truck(400,240,1.15,-s.roll,s.tune,Math.round(Math.sin(t*(40+s.load*35))*(.55+s.load*.8)))
+      if(s.lab.failure)for(let i=0;i<12;i++){
+        const u=(t*.72+i/12)%1
+        oval('rgba(160,169,186,'+(.65*(1-u))+')',277+Math.sin(i*7)*20,167-u*144,7+u*23)
+      }
       line('#ef9430',2,209,241,253,224);line('#ef9430',2,584,241,544,224)
       light(232,251,80,'#ff5f3033',.19)
     } else if(v==='lot'){
@@ -6061,7 +6384,7 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
 </script>
 <script>
 // Open roads, a clockwise course and a continuous alpine height field.
-function drawDistrict({T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,texture,ink,steel,bright,yellow,red,glass,glow,pool}){
+function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,texture,ink,steel,bright,yellow,red,glass,glow,pool}){
   const D=District,scene=group(lot),city=group(scene),ring=group(scene)
   const road=mat(0x393b4a),white=basic(0xfbf0da),gold=basic(0xffbe46),ice=basic(0x49faff)
   const trim=mat(0x202333),brick=mat(0x72434a),cement=mat(0x676271),pink=basic(0xff4b89),mint=basic(0x53ffb1)
@@ -6259,18 +6582,64 @@ function drawDistrict({T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,tex
     return p
   }
   const pickup=marker(D.depot,'PARTS RUN',mint),drop=marker(D.delivery,'DROP OFF',mint)
-  const drivers=[]
-  for(let i=0;i<10;i++){
-    const rig=group(scene),finish=mat([0x219aba,0xb93126,0xf2c456,0x353a58,0xbcc4d3][i%5],.21)
-    box(rig,finish,0,.659,0,4.07,.672,1.901)
-    box(rig,glass,-.246,1.17,0,2.21,.559,1.69)
-    box(rig,finish,-.246,1.489,0,2.14,.077,1.732)
+  const drivers=[],bystanders=[]
+  const palette=[0x219aba,0xb93126,0xf2c456,0x353a58,0xbcc4d3,0xeae9df,0x4f6388,0x288566].map(c=>mat(c,.21))
+  const blue=basic(0x327eff),skin=mat(0xe6ab7b)
+  function vehicle(i,unit){
+    const rig=group(scene),police=unit.police,pickup=police||i%3===1
+    const finish=police?trim:palette[i%palette.length],cab=pickup?.26:-.18
+    box(rig,ink,0,.455,0,4.08,.32,1.78)
+    box(rig,finish,0,.803,0,4.12,.57,1.91)
+    box(rig,finish,cab,1.615,0,1.62,.082,1.68)
+    box(rig,glass,cab-.94,1.32,0,.102,.68,1.58).rotation.z=.49
+    box(rig,glass,cab+.975,1.319,0,.113,.69,1.59).rotation.z=-.56
+    box(rig,ink,2.069,.765,0,.05,.31,1.07)
+    if(pickup)box(rig,ink,-1.472,1.1,0,1.01,.067,1.69)
+    const seated=group(rig)
+    box(seated,steel,.08,1.151,-.46,.39,.25,.4)
+    box(seated,police?bright:skin,.16,1.378,-.46,.212,.234,.219)
+    box(seated,ink,.16,1.49,-.46,.241,.098,.24)
+    batch(seated)
     for(const d of [-1,1]){
-      box(rig,bright,2.049,.748,d*.672,.066,.202,.373)
-      box(rig,red,-2.049,.734,d*.672,.061,.185,.38)
-      for(const e of [-1,1])cyl(rig,ink,1.365*e,.351,d*.894,.377,.24).rotation.x=Math.PI/2
+      box(rig,bright,2.078,.876,d*.69,.066,.179,.368)
+      box(rig,red,-2.072,.829,d*.695,.061,.14,.353)
+      for(const e of [-1,1]){
+        beam(rig,finish,V(cab+1.15*e,1.049,d*.855),V(cab+.775*e,1.617,d*.792),.072)
+        cyl(rig,ink,1.366*e,.36,d*.894,.379,.24).rotation.x=Math.PI/2
+        cyl(rig,steel,1.366*e,.36,d*1.012,.231,.042).rotation.x=Math.PI/2
+      }
+      box(rig,ink,cab-.061,1.311,d*.823,.08,.56,.064)
+      box(rig,steel,cab+.16,1.01,d*.968,.18,.042,.031)
+      if(police){
+        label(rig,'GNWO',.06,.772,d*.967,1.36,.26,d<0?Math.PI:0,'#ffffff')
+        box(rig,d<0?blue:pink,0,.483,d*.945,1.84,.048,.067)
+        beam(rig,steel,V(-2.03,1.096,d*.835),V(-.43,1.618,d*.812),.113)
+      }
     }
-    batch(rig);drivers.push(rig)
+    const flash=[]
+    if(police){
+      box(rig,bright,2.089,.975,0,.051,.059,1.87)
+      box(rig,ink,0,1.722,0,.32,.14,1.6)
+      box(rig,pink,-2.074,.914,0,.052,.082,1.84)
+      for(const d of [-1,1]){
+        const bar=group(rig,0,1.78,d*.4)
+        box(bar,d<0?blue:pink,0,0,0,.3,.139,.765)
+        glow(bar,0,0,0,d<0?0x277dff:0xff199d,2.7,.77)
+        flash.push(bar)
+      }
+    }
+    batch(rig)
+    return {rig,flash,seated}
+  }
+  function stopActor(c){
+    const person=crew.worker(scene,c.index+1)
+    const paper=group(scene)
+    box(paper,bright,0,0,0,.24,.354,.018)
+    for(let i=0;i<5;i++)box(paper,ink,0,.11-i*.05,0,.18,.014,.021)
+    batch(paper)
+    const help=group(scene)
+    label(help,'RESCUE  +500',0,0,0,3.28,.64,0,'#ffcd59')
+    return {person,paper,help}
   }
   const pads=D.parking.map(pos=>{
     const p=group(scene,pos.x,.18,pos.y)
@@ -6284,10 +6653,41 @@ function drawDistrict({T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,tex
     for(const [i,{p,b}] of buildings.entries()){
       p.visible=!site.damaged.has(Wreck.buildings.length+i)&&(Math.abs(cam.position.x-b.x)>b.w/2+1||Math.abs(cam.position.z-b.y)>b.d/2+1||cam.position.y>b.h+2)
     }
-    for(const [i,o] of drivers.entries()){
-      const b=m.cars[i];o.position.set(b.x,0,b.y);o.rotation.y=-b.yaw
+    for(let i=0;i<m.cars.length;i++){
+      const b=m.cars[i]
+      if(b.wrecker||Math.hypot(cam.position.x-b.x,cam.position.z-b.y)>144){
+        if(drivers[i])drivers[i].rig.visible=false
+        continue
+      }
+      const {rig:o,seated,flash}=drivers[i]??=vehicle(i,b)
+      o.visible=true
+      o.position.set(b.x,0,b.y);o.rotation.y=-b.yaw
       o.scale.set(1-.19*(b.dents[0]+b.dents[1]),1-b.damage*.0016,1-.16*(b.dents[2]+b.dents[3]))
-      o.visible=!b.wrecker&&Math.hypot(cam.position.x-b.x,cam.position.z-b.y)<171
+      seated.visible=b.police?!b.stop||b.stop.phase==='pursuit':!b.stop?.driver
+      flash.forEach((bar,k)=>bar.visible=(Math.floor(t*6+i)+k)%2===0)
+    }
+    for(const c of m.stops){
+      const near=c.driver&&Math.hypot(cam.position.x-c.driver.x,cam.position.z-c.driver.y)<88
+      if(!near&&!bystanders[c.index])continue
+      const {person:o,paper,help}=bystanders[c.index]??=stopActor(c)
+      help.visible=!!near&&c.phase!=='escape'
+      if(help.visible){
+        help.position.set(c.bot.x,2.94+Math.sin(t*3)*.09,c.bot.y)
+        help.quaternion.copy(cam.quaternion)
+      }
+      o.root.visible=!!near;paper.visible=!!near&&c.bot.ticketing
+      if(!near)continue
+      const d=c.driver,walk=c.phase==='escape'||c.phase==='detain'
+      o.root.position.set(d.x,.972,d.y);o.root.rotation.y=Math.PI/2-d.yaw
+      const appeal=c.phase==='protest'
+      for(let i=0;i<2;i++){
+        const gait=walk?Math.sin(t*11+i*Math.PI):0
+        o.legs[i].thigh.rotation.x=.51*gait
+        o.legs[i].shin.rotation.x=.68*Math.max(0,gait)
+        o.hands[i].rotation.x=appeal?-1.88+.29*Math.sin(t*12+i):i===0&&d.swing?-2.07*d.swing:-.44*gait
+      }
+      paper.position.set((c.bot.x+d.x)/2,1.43,(c.bot.y+d.y)/2)
+      paper.rotation.set(-.12,.48-d.yaw,.17*Math.sin(8*t))
     }
     for(const [i,p] of pads.entries()){p.position.set(m.parking[i].x,.18+(m.parking[i].ground||0),m.parking[i].y);p.rotation.y=.4*t}
   }
@@ -7389,9 +7789,10 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     if(town&&!recovery)recovery=createRecoveryTruck({T,scene,V,group,mesh,box,beam,cyl,mat,basic,ink,glass,chrome,
       steel,silver,red,yellow,bright,batch,glow,pool,texture,plane,panel,shell,wheels,disc})
     if(recovery)recovery(town,town?.craft||town?.walk||a)
-    if(town?.race&&!rival)rival=createCharger({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,pool,glow,crew,
+    const grid=town&&!town.race&&District.distance(town.walk||a,DragRace.grid)<95
+    if((town?.race||grid)&&!rival)rival=createCharger({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,pool,glow,crew,
       ink,steel,silver,chrome,glass,bright,red,yellow,shell,wheels,panel,badge})
-    if(rival)rival(town?.race,t)
+    if(rival)rival(town?.race,t,grid)
     for(const rig of spares)if(rig)rig.base.visible=false
     if(town)parked(town,a)
     root.visible=!!a&&a.spec.id!=='pickup'
@@ -7722,8 +8123,16 @@ function createCharger({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,p
     flames.push(glow(body,2.97,.23,z,0xff7b28,1.43,.96))
   }
   batch(body)
-  return (r,t)=>{
-    root.visible=!!r
+  const guest=crew.worker(root,0,false,false,true)
+  guest.root.position.set(.12,.973,1.62)
+  guest.root.rotation.y=.35
+  const idle=DragRace.create(Motor.fleet[0],0)
+  return (r,t,waiting)=>{
+    root.visible=!!r||!!waiting
+    guest.root.visible=!!waiting
+    guest.head.rotation.y=.23*Math.sin(t*1.6)
+    driver.root.visible=!!r
+    if(waiting)r=idle
     if(!r)return
     const a=r.rival
     root.position.set(DragRace.center+4.5,.03,DragRace.grid.y-a.d)
@@ -7831,7 +8240,7 @@ function createDragStrip({T,lot,V,group,mesh,box,ball,beam,mat,basic,batch,textu
       const d=Math.max(5.55,3.85/(aspect*Math.tan(cam.fov*Math.PI/360)))
       cam.position.set(x-d*Math.sin(angle),1.23+narrow*.59,grid.y-d*Math.cos(angle))
       cam.lookAt(x,.86,grid.y-.31)
-      if(r.close){
+      if(r.close||r.intro>0){
         cam.position.set(x-1.97,1.223,grid.y-.672)
         cam.lookAt(x-.483,1.211,grid.y+.084)
         cam.fov=29+narrow*48
@@ -8677,7 +9086,7 @@ function createScrapView({T,lot,V,group,mesh,box,ball,cyl,mat,basic,ink,steel,ch
       cursor.material=b.hold>.73?pink:Scrap.range(a,b)<=Scrap.tools[f.weapon].reach?mint:yellow
       cursor.scale.setScalar(.72+.054*Math.cos(t*9))
     }
-    const ground=a.ground,base=1.36+ground
+    const ground=a.ground,base=1.36+ground+(a.lift||0)
     const facing=sw?.yaw??a.yaw,c=Math.cos(facing),s=Math.sin(facing)
     const px=a.x+c*.86+s*.17,pz=a.y+s*.86-c*.17
     const tx=sw?.hit?sw.x:sw?.target.x,ty=sw?.hit?sw.y:sw?.target.y
@@ -9040,7 +9449,7 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
           age:0,pace:u<1?1.65:0},t,u===1?{time:.72+.17*Math.sin(t*6)}:null)
         return
       }
-      for(const b of fight.bots)if((!b.scrapped||b.parts.length)&&Scrap.range(s.world.town.walk,b)<35)drawBot(b,t,b.hold>.6?{time:1.1}:null)
+      for(const b of fight.bots)if((!b.scrapped||b.parts.length)&&Scrap.range(s.world.town.walk,b)<35)drawBot(b,t,b.ticketing?{time:.22}:b.hold>.6?{time:1.1}:null)
       return
     }
     charge.visible=!!a.push&&!s.hunt&&s.air.shot<0
@@ -9073,19 +9482,19 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
         o.rotation.set(.5,t*2,.6)
       }
     }
-    root.visible=friend||enabled||!!walk||!!a.spec.patrol
+    root.visible=friend||enabled||!!walk||!!a.spec.patrol||p.bots.some(b=>b.detail&&(!b.scrapped||b.parts.length))
     if(!root.visible)return
     for(const u of units)if(u)u.body.visible=false
     stage.visible=false
     if(charge.visible){pushCrew(a,cam,aspect,t);return}
-    if(!enabled&&!friend&&!walk)return
     if(friend){
       const yaw=Math.atan2(walk.y-Banter.helper.y,walk.x-Banter.helper.x)
       drawBot({...Banter.helper,yaw,id:8,parts:[],stride:0,age:0,pace:0},t,s.world.town.dialog?.person===Banter.helper?{time:.75+.22*Math.sin(7*t)}:null)
       return
     }
     for(const b of p.bots){
-      if(Scrap.range(walk||a,b)<74)drawBot(b,t,p.ticket?.bot===b?p.ticket:null)
+      if(!enabled&&!walk&&!b.detail||b.scrapped&&!b.parts.length)continue
+      if(Scrap.range(walk||a,b)<74)drawBot(b,t,b.ticketing?{time:.22}:p.ticket?.bot===b?p.ticket:null)
     }
     stage.visible=!!p.ticket
     if(p.ticket)scene(p.ticket,a,cam,aspect)
@@ -9265,15 +9674,30 @@ function createShowroom(canvas) {
     sign(p,0,3.01,-4.3,6.95,1.33,'DIE','SEL N')
     batch(shell)
   }
-  // The inset dynamometer sits under the rear axle only.
-  const pad=group(bay)
-  box(pad,mat(0x104daf),1.65,.012,0,1.85,.024,4)
-  for(let i of [-1,1]){
-    for(let j=0;j<19;j++)box(pad,ink,1.65+(j-9)*.08,.028,i*1.68,.047,.02,.49)
-    box(pad,ink,1.65,.026,i*.92,1.12,.018,.74)
-    for(let j of [-1,1])cyl(pad,steel,1.65+j*.29,-.104,i*.92,.19,.72).rotation.x=Math.PI/2
+  const pad=group(bay),drums=[],steam=[]
+  const blueDeck=mat(0x104daf)
+  for(const axle of [-1.65,1.65]){
+    box(pad,blueDeck,axle,.012,0,1.85,.024,4)
+    for(const i of [-1,1]){
+      for(let j=0;j<19;j++)box(pad,ink,axle+(j-9)*.08,.028,i*1.68,.047,.02,.49)
+      box(pad,ink,axle,.026,i*.92,1.12,.018,.88)
+      for(const side of [-1,1]){
+        const drum=group(pad,axle+side*.31,-.104,i*.92)
+        cyl(drum,steel,0,0,0,.19,.84).rotation.x=Math.PI/2
+        box(drum,yellow,0,.189,0,.05,.009,.84)
+        box(drum,silver,0,-.189,0,.06,.009,.84)
+        batch(drum);drums.push(drum)
+      }
+      beam(pad,yellow,V(axle*1.44,.77,i*.77),V(axle*1.99,.05,i*1.48),.052)
+      box(pad,steel,axle*1.99,.045,i*1.48,.27,.085,.24)
+    }
   }
   batch(pad)
+  for(let j=0;j<12;j++){
+    const vapor=basic(0x9da2b7)
+    vapor.transparent=true;vapor.depthWrite=false
+    steam.push(ball(bay,vapor,0,0,0,1,1,1))
+  }
   const chrome=mat(0xdde1eb,.48),bronze=mat(0xd07238,.24)
   const decal=texture(768,128,c=>Art.shopMark(c,0,0,768,128))
   const wrap=new T.PlaneGeometry(1,1,12,2)
@@ -9322,6 +9746,8 @@ function createShowroom(canvas) {
         tube(chassis,paint,coil,.018,64)
         const w=group(frame,1.65*sign,.51,dir*.925)
         wheels.push(w)
+        box(w,yellow,.386,0,dir*.234,.126,.051,.015)
+        box(w,bright,.391,.064,dir*.234,.08,.022,.015)
         const rubberRing=(r,tube,z,m)=>mesh(w,new T.TorusGeometry(r,tube,12,40),m,0,0,z)
         cyl(w,rubber,0,0,0,.49,.388,.49,48).rotation.x=Math.PI/2
         rubberRing(.402,.096,.132*dir,rubber)
@@ -9777,7 +10203,7 @@ function createShowroom(canvas) {
   const walker=crew.worker(lot,2)
   const showPatrol=createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batch,texture,ink,steel,chrome,glass,glow,pool,plane,crew})
   const showDelivery=createDeliveryView({T,lot,group,box,mesh,plane,cyl,mat,batch,texture,ink,glass,chrome,steel,bright,red,yellow,rubber,pool,glow})
-  const townView=drawDistrict({T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,texture,ink,steel,bright,yellow,red,glass,glow,pool})
+  const townView=drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,texture,ink,steel,bright,yellow,red,glass,glow,pool})
   const stripView=createDragStrip({T,lot,V,group,mesh,box,ball,beam,mat,basic,batch,texture,plane,ink,steel,bright,yellow,red,ice,glow,pool,sign})
   const district=group(lot),asphalt=pavement.clone()
   asphalt.repeat.set(56,45)
@@ -10089,7 +10515,15 @@ function createShowroom(canvas) {
         cam.position.set(Math.sin(angle)*distance,2.06+Math.cos(t*.28)*.07,Math.cos(angle)*distance)
         cam.lookAt(0,1.26+truck.body.position.y*.7,0)
       }
-      truck.wheels.forEach((wheel,i)=>wheel.rotation.z=i>1?s.roll:0)
+      truck.wheels.forEach(wheel=>wheel.rotation.z=s.roll)
+      for(const drum of drums)drum.rotation.z=-s.roll*2.68
+      steam.forEach((p,j)=>{
+        p.visible=!!s.lab.failure&&!garage&&!s.crew
+        if(!p.visible)return
+        const u=(t*.68+j/12)%1
+        p.position.set(-1.96+Math.sin(j*9)*(.26+u*.48),1.62+u*2.35,.37*Math.sin(j))
+        p.scale.setScalar(.13+u*.48);p.material.opacity=.48*(1-u)
+      })
     }else if(lot.visible){
       const a=s.car,wreck=s.world
       if(lastRun!==wreck){lastRun=wreck;lotAngle=a.yaw}
@@ -10191,19 +10625,19 @@ function createShowroom(canvas) {
       walker.root.visible=!!foot
       if(foot){
         const amp=Math.min(1,foot.speed/5)
-        walker.root.position.set(foot.x,foot.ground+.964+amp*.048*Math.cos(2*foot.stride),foot.y)
+        walker.root.position.set(foot.x,foot.ground+.964+(foot.lift||0)+amp*.048*Math.cos(2*foot.stride),foot.y)
         walker.root.rotation.y=Math.PI/2-foot.yaw
         walker.chest.rotation.x=amp*.165
         for(const [i,{thigh,shin}] of walker.legs.entries()){
           const phase=foot.stride+i*Math.PI
-          thigh.rotation.x=-amp*(.61*Math.sin(phase)+.18)
-          shin.rotation.x=amp*.87*Math.max(0,Math.cos(phase))
+          thigh.rotation.x=foot.lift?-.51-i*.43:-amp*(.61*Math.sin(phase)+.18)
+          shin.rotation.x=foot.lift?.93:amp*.87*Math.max(0,Math.cos(phase))
           walker.hands[i].rotation.x=amp*.52*Math.sin(phase)
         }
         const angle=a.yaw+s.orbit
         const x=foot.x-5.2*Math.cos(angle),z=foot.y-5.2*Math.sin(angle)
         cam.position.set(x,Math.max(foot.ground+3.17,District.ground(x,z)+1.8),z)
-        cam.lookAt(foot.x,foot.ground+(shopTeam.visible?1.59:1.15),foot.y)
+        cam.lookAt(foot.x,foot.ground+(foot.lift||0)*.46+(shopTeam.visible?1.59:1.15),foot.y)
       }
       stripView(wreck.town.race,a,cam,t,aspect,s.orbit)
       if(wreck.town.tow)recoveryCamera(wreck.town.tow,cam,aspect)
@@ -10283,6 +10717,7 @@ function showStrip(on){
 }
 function stageStrip(){
   const r=s.world.town.race=DragRace.create(s.car.spec,s.tune)
+  r.intro=2.45
   r.key='diesel.quarter.'+s.car.spec.id+'.'+s.tune
   try{r.best=Number(localStorage.getItem(r.key))||0}catch{}
   $('hint').textContent='Space or W to stage, launch and shift    •    R retry    •    E exit    •    T map'
@@ -10319,6 +10754,7 @@ function shiftPress(){
   stripSound(DragRace.tap(r));stripHud(r)
 }
 function stripStep(r,a,t,dt){
+  r.intro=Math.max(0,r.intro-dt)
   const cue=DragRace.step(r,dt),p=r.you
   if(cue)stripSound(cue)
   if(cue==='Win'||cue==='Loss'){
@@ -10343,7 +10779,7 @@ function stripHud(r){
   const shift=live&&p.rt!==null&&!p.et,n=DragRace.revs(p),inBand=shift&&p.gear<6&&n>=DragRace.low&&n<=DragRace.high
   const sec=t=>t.toFixed(3)
   $('rivalView').hidden=!ready||!stage
-  $('rivalView').textContent=r.close?'Car':'Driver'
+  $('rivalView').textContent=r.close?'Car':r.intro>0?'Hold view':'Vin Diesel'
   $('raceClock').hidden=done||red
   $('timeSlip').hidden=!(done||red)
   $('raceMeter').hidden=done||red
@@ -10739,7 +11175,7 @@ function dispatchHud(q,a){
 
 </script>
 <script>
-// The 30-second clock starts once all 15 cars have parked or the delivery is skipped.
+// The 30-second clock starts only when the player selects Story.
 const briefing=[
   [0,'Rook  /  TVA  •  Earth 403','Chief? Agent Rook. I’m here to help. We’ve got thirty seconds.'],
   [3.6,'Rook','The Avengers are fighting Doctor Doom. Same timeline as this shop.'],
@@ -10759,8 +11195,11 @@ function pickRook(story){
   }
   if(s.atlas)closeMap()
   finishDelivery()
-  if(story&&s.core){jobs.story();return}
-  jobs.armour(story)
+  if(!story){jobs.armour(false);return}
+  if(s.core){travel(9);say('Take the core to the bench  /  Plug in with J',5);return}
+  driveRook(true)
+  s.world.town.patrol.armed=false
+  say('Drive or fire  /  F Salvo • U Armour • Return the core to Map 0',6)
 }
 function driveRook(story,index=0){
   wake();finishDelivery()
@@ -10874,13 +11313,13 @@ function startScrap(mode){
   m.walk={x:0,y:30,yaw:-Math.PI/2,ground:0,stride:0,speed:0,onFoot:true}
   s.orbit=-Math.PI/2
   lotControls();say('')
-  $('hint').textContent=f.bench?'Unit 10  •  Enter skips to the invoice':f.handoff?'Enter skips to the vehicle selection   •   WASD drive':'Move WASD  •  Hold J or click to attack  •  F or 1–8 tools  •  E Chief’s truck  •  Esc exit'
+  $('hint').textContent=f.bench?'Unit 10  •  Enter skips to the invoice':f.handoff?'Enter skips to driving   •   WASD drive':'Move WASD  •  Hold J or click to attack  •  F or 1–8 tools  •  E Chief’s truck  •  Esc exit'
   scrapHud(f)
 }
 function leaveScrap(won){
   const f=currentFight()
   if(!f)return
-  if(f.mode==='street'){interact();return}
+  if(f.mode==='street'){returnToCar();return}
   clearHeld();s.vehicle=f.previous
   reset()
   if(!won){say('Back in the lot  /  Story resumes with P');return}
@@ -10968,8 +11407,14 @@ function scrapStep(f,input,dt){
 }
 function streetScrap(m,input,dt){
   const p=m.patrol,a=m.walk
+  if(a?.armed){
+    p.fight??=Scrap.create('street',s.tool||0,p.bots)
+    s.tool=p.fight.weapon
+    scrapStep(p.fight,input,dt)
+    return
+  }
   // Keep the walk from the starting truck to the front door clear.
-  if(!a||s.air.shot>=0||m.near||m.swap||Math.abs(a.x)<30&&a.y<14&&a.y>-19||
+  if(!a||a.stowed||s.air.shot>=0||m.near||m.swap||Math.abs(a.x)<30&&a.y<14&&a.y>-19||
       !p.fight&&Math.abs(a.x)<6&&a.y>=14&&a.y<40||
       !p.bots.some(b=>Scrap.range(b,a)<(p.fight?17:12))){
     p.fight=null;return
@@ -11008,21 +11453,25 @@ function scrapHud(f){
   const line=script?script[i].slice(1):
     f.huddle?Banter.huddle.filter(([t])=>t<=f.huddle).at(-1).slice(1):
     f.time<f.captionUntil?f.caption:
-    f.line&&f.time<f.lineUntil?f.line:['Ten Mil','Hold Attack or J. Tap your tool or press F to swap.']
+    f.line&&f.time<f.lineUntil?f.line:[street?'Rook':'Ten Mil','Hold Attack or J. Tap your weapon or press F to swap.']
   const radio=$('crewRadio')
   radio.classList.toggle('incoming',scene&&line[0].startsWith('Parts'))
   if(radio.lastElementChild.textContent!==line[1]){
     radio.firstElementChild.textContent=Banter.speaker(line[0]);radio.lastElementChild.textContent=line[1]
   }
-  $('ram').hidden=street
-  $('ram').disabled=f.truckCD>0
-  $('ram').textContent=f.truckCD?'Truck '+Math.ceil(f.truckCD)+'s':'Chief’s truck'
+  $('ram').disabled=!street&&f.truckCD>0
+  $('ram').textContent=street?'Holster':f.truckCD?'Truck '+Math.ceil(f.truckCD)+'s':'Chief’s truck'
   $('loadout').textContent=Scrap.tools[f.weapon].name+'  ›'
   $('smack').style.setProperty('--ready',Math.max(0,1-f.cool/Scrap.tools[f.swing?.tool??f.weapon].duration)*100+'%')
 }
+function holster(){
+  const m=s.world.town
+  m.walk.armed=false;m.walk.stowed=true
+  m.patrol.fight=null;clearHeld();lotControls()
+}
 function scrapKeys(e,key,f){
   const action=({w:'gas',s:'brake',a:'left',d:'right',arrowup:'gas',arrowdown:'brake',
-    arrowleft:'left',arrowright:'right',' ':'hand',j:'attack'})[key]
+    arrowleft:'left',arrowright:'right',' ':'hand',shift:'sprint',j:'attack'})[key]
   e.preventDefault()
   if(e.repeat)return
   if(key==='m'){$('audio').click();return}
@@ -11030,7 +11479,8 @@ function scrapKeys(e,key,f){
     if([' ','enter','escape'].includes(key))$('skipLaugh').click()
     return
   }
-  if(action)press(key,action)
+  if(key==='z'&&f.mode==='street')holster()
+  else if(action)press(key,action)
   else if(/^[1-8]$/.test(key))Scrap.select(f,+key-1)
   else if(key==='f')Scrap.select(f)
   else if(key==='escape'||key==='e'&&f.mode==='street')leaveScrap(false)
@@ -11046,7 +11496,8 @@ function bindScrap(){
   $('rookMap').onclick=()=>pickRook(false)
   $('scrapMap').onclick=()=>startScrap('arcade')
   $('loadout').onclick=()=>Scrap.select(currentFight())
-  $('ram').onclick=()=>Scrap.drive(currentFight(),s.world.town.walk)
+  $('footJump').onclick=()=>Wreck.jumpFoot(s.world.town.walk)
+  $('ram').onclick=()=>currentFight().mode==='street'?holster():Scrap.drive(currentFight(),s.world.town.walk)
   $('quitScrap').onclick=()=>leaveScrap(false)
   $('skipLaugh').onclick=()=>currentFight()?.handoff?pickRook(true):leaveScrap(true)
   for(const canvas of [$('view'),$('game')]){
@@ -11068,9 +11519,9 @@ const $=id=>document.getElementById(id)
 const all=sel=>[...document.querySelectorAll(sel)]
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const engine=new DieselSound()
-const s={mode:'bay',vehicle:0,garage:null,tune:0,load:0,rpm:800,boost:0,roll:0,pull:null,results:[],car:Motor.park(),
+const s={mode:'bay',vehicle:0,garage:null,tune:0,load:0,rpm:800,boost:0,roll:0,lab:Dyno.create(),pull:null,results:[],car:Motor.park(),
   marks:[],smoke:[],fight:null,best:0}
-const controls=['left','right','gas','brake','hand','rev','block','punch','kick','attack']
+const controls=['left','right','gas','brake','hand','rev','block','punch','kick','attack','sprint']
 const goal=1000
 const held=new Map()
 const taps=new Set()
@@ -11181,7 +11632,7 @@ all('[data-hold]').forEach(b=>{
   b.oncontextmenu=e=>e.preventDefault()
 })
 function tune(i){
-  if(s.pull)return
+  if(s.pull||s.mode==='bay'&&s.lab.failure)return
   s.tune=i
   s.rpm=800;s.boost=0;s.load=0
   all('[data-tune]').forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
@@ -11196,15 +11647,49 @@ const parts=[
 ]
 $('packages').innerHTML=Motor.tunes.map((t,i)=>'<button data-tune="'+i+'"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="'+parts[i]+'"/></svg><div>'+t.name+'<small>'+t.description+'</small></div><span aria-hidden="true">'+('▮'.repeat(i+1))+'</span></button>').join('')
 all('[data-tune]').forEach((b,i)=>b.onclick=()=>{wake();tune(i);engine.hit(.35,430,.11)})
+const lab=$('lab')
+function trimPreview(){
+  const b=+$('boostTrim').value,f=+$('fuelTrim').value
+  $('boostVal').textContent=b+'%';$('fuelVal').textContent=f+'%'
+  $('risk').textContent='Heat '+Math.round(s.lab.heat)+'%  /  At 100% the engine blows. Let it idle between runs.'
+}
+$('boostTrim').oninput=$('fuelTrim').oninput=trimPreview
+$('neutral').onclick=()=>{$('boostTrim').value=$('fuelTrim').value=0;trimPreview()}
+$('labOpen').onclick=()=>{
+  const c=s.lab.cards[s.tune]
+  clearHeld();drag=null
+  $('labTitle').textContent=c.t.name+' / Tune lab'
+  $('boostTrim').value=c.boost;$('fuelTrim').value=c.fuel;$('profile').selectedIndex=s.lab.test
+  $('runLog').textContent=s.lab.history.join('\n')||'Run a test to compare peak power.'
+  lab.querySelector('[value=run]').disabled=!!s.lab.failure
+  trimPreview();lab.returnValue='';lab.showModal()
+}
+lab.onclose=()=>{
+  if(lab.returnValue!=='run'||s.lab.failure)return
+  wake();Dyno.tune(s.lab.cards[s.tune],+$('boostTrim').value,+$('fuelTrim').value)
+  s.lab.test=$('profile').selectedIndex;s.results[s.tune]=null;run(true)
+}
 function run(on){
   clearHeld()
   if(on&&s.crew)inspect(false)
-  s.pull=on?{time:0,hp:0,torque:0}:null
-  $('pull').textContent=on?'Stop pull':'Run dyno'
-  all('[data-tune],[data-hold=rev]').forEach(b=>b.disabled=on)
+  s.pull=on?Dyno.begin(s.lab,s.tune):null
+  $('pull').textContent=on?'Stop pull':s.lab.failure?'Rebuild':'Run dyno'
+  $('labOpen').disabled=on
+  all('[data-tune],[data-hold=rev]').forEach(b=>b.disabled=on||!!s.lab.failure)
   say('')
 }
-$('pull').onclick=()=>{wake();run(!s.pull)}
+$('pull').onclick=()=>{
+  wake()
+  if(s.lab.failure){
+    s.lab.failure=null;s.lab.heat=0;s.results[s.tune]=null;s.rpm=800
+    Dyno.tune(s.lab.cards[s.tune],0,0);s.lab.test=0;run(false);say('Fresh engine  /  Trims reset');return
+  }
+  run(!s.pull)
+}
+function activeTune(){
+  const c=s.lab.cards[s.tune]
+  return s.mode==='bay'?c.t:s.vehicle===0?c.road:c.base
+}
 function inspect(on){
   s.crew=false
   $('crew').setAttribute('aria-pressed','false')
@@ -11251,23 +11736,23 @@ function openStory(){
   else jobs.story()
 }
 function startStory(){
-  const delivery=s.world?.town.arrival
-  if(!delivery||delivery.count===15||s.queued){openStory();return}
-  wake();s.queued=true
-  $('titleCard').hidden=true
-  $('startStory').firstChild.nodeValue='Skip convoy '
+  // Story is an explicit choice. The convoy never chains into another scene.
+  openStory()
 }
 $('startStory').onclick=startStory
 $('storyMap').onclick=$('storyFlight').onclick=openStory
 function recoverCore(){
   s.core=true
-  if(s.awaitCore){s.awaitCore=false;openStory()}
+  if(s.awaitCore){s.awaitCore=false;say('Core recovered  /  Map 0 → Plug in at the shop',6)}
 }
 $('counter').onclick=$('shopJobs').onclick=()=>{
+  if(s.mode==='lot'&&s.briefed&&s.core&&!s.tenMil){startScrap('bench');return}
   wake();clearHeld();drag=null;say('');jobs.open()
 }
 function lotControls(){
   const spec=s.car.spec,{walk,craft}=s.world.town
+  $('footAction').hidden=!!craft
+  $('footAction').firstChild.nodeValue=walk?'Weapons ':'Exit car '
   $('pit').hidden=$('jump').hidden=!!(walk||craft)
   $('flip').hidden=!!walk||!craft&&!(spec.electric||spec.move||s.car.armoured)
   $('flip').firstChild.nodeValue=(spec.move||'Backflip')+' '
@@ -11277,7 +11762,7 @@ function lotControls(){
   $('pit').firstChild.nodeValue=s.pit?'Showroom ':spec.electric||spec.move?'Pit ':'Burnout pit '
   const action=spec.tracked?'Lift':spec.electric?'Hover':'Slide'
   document.querySelector('#lot [data-hold=hand] svg').nextSibling.nodeValue=action+' '
-  $('hint').textContent=(spec.move?spec.name+'  /  F '+spec.move:spec.electric?'Roadster  /  G rolls. F flips.':'WASD to drive')+'   •   Space '+action+'   •   V Garage   •   T Map'
+  $('hint').textContent=(spec.move?spec.name+'  /  F '+spec.move:spec.electric?'Roadster  /  G rolls. F flips.':'WASD drive • Z get out')+'   •   Space '+action+'   •   V Garage   •   T Map'
   if(s.car.armoured&&!walk&&!craft){
     $('flip').firstChild.nodeValue='Salvo '
     $('flip').title='Auto-target a patrol bot with guns and missiles'
@@ -11287,12 +11772,12 @@ function lotControls(){
   buttonText('gas',walk?'Walk':'Gas')
   buttonText('brake',walk?'Back':'Brake')
   if(craft||walk){
-    buttonText('hand',walk?'Run':craft.flying?'Rise':'Boost')
+    buttonText('hand',walk?'Jump':craft.flying?'Rise':'Boost')
     if(craft){
       $('flip').firstChild.nodeValue=({ski:'Boat',boat:'Jet ski',quad:'Goblin',board:'X4'})[craft.id]+' '
       $('flip').title='Switch ride at the launch point'
     }
-    $('hint').textContent=(walk?'WASD move   •   Space run':craft.flying?'WASD fly   •   Hold Space to climb':'WASD steer   •   Space boost   •   F swap')+'   •   E return   •   T map'
+    $('hint').textContent=(walk?'Space jump • Shift run • Z weapons':craft.flying?'WASD fly   •   Hold Space to climb':'WASD steer   •   Space boost   •   F swap')+'   •   E return   •   T map'
   }
   document.querySelector('.garageLabel').hidden=!!s.vehicle||!!craft||!!walk
 }
@@ -11334,12 +11819,12 @@ function reset(){
 }
 function finishDelivery(){
   if(!s.world?.town.arrival)return
-  s.world.town.arrival=null;s.queued=false
+  s.world.town.arrival=null
   $('arrival').hidden=true
   document.querySelector('.brand').setAttribute('aria-label','Dieselnet')
   s.load=0
   lotControls();showStrip(false);follow(false)
-  say('15 delivered  /  Stop beside a car to switch',2.6)
+  say('Drive now  /  P or Map for Story  •  E to walk',4)
 }
 $('driveNow').onclick=()=>{finishDelivery();wake()}
 function changeMode(mode){
@@ -11351,6 +11836,8 @@ function changeMode(mode){
   if(s.hunt)leaveHunt()
   run(false)
   s.mode=mode;s.pit=false;s.jump=false
+  if(mode==='bay'&&s.lab.failure)s.tune=s.lab.cards.indexOf(s.lab.failure.card)
+  all('[data-tune]').forEach((b,k)=>b.setAttribute('aria-pressed',String(k===s.tune)))
   inspect(false)
   $('shopJobs').hidden=mode!=='bay'
   $('crew').hidden=$('hood').hidden=mode!=='bay'||!stage
@@ -11365,7 +11852,7 @@ function changeMode(mode){
     lot:touch?'Stick up to drive, down to reverse.':'Drive with WASD or arrows. Space slides.',
     room:touch?'Move with the stick. Tap an attack.':'Move with A/D, punch with J, guard with K and kick with L.'
   })[mode]
-  if(mode!=='bay')$('hint').textContent=Motor.tunes[s.tune].name+'  /  '+Math.round(Motor.tunes[s.tune].power.hp)+' HP     •     '+$('hint').textContent
+  if(mode!=='bay')$('hint').textContent=Motor.tunes[s.tune].name+'  /  '+Math.round(activeTune().power.hp)+' HP     •     '+$('hint').textContent
   reset()
   document.querySelector('.garageLabel').hidden=mode==='lot'&&!!s.vehicle
 }
@@ -11526,6 +12013,7 @@ function visitShop(pos){
   }
   if(s.car.push){s.car.push=null;s.car.battery=1}
   s.car.vx=s.car.vy=s.car.speed=s.car.spin=s.car.effect=s.car.burn=0
+  m.patrol.fight=null
   m.walk={...pos,stride:0,speed:0,onFoot:true}
   s.orbit=m.walk.yaw-s.car.yaw
   District.step(s.world,s.car,0)
@@ -11587,11 +12075,28 @@ function board(id,repair=false){
 }
 $('rivalView').onclick=()=>{
   const r=s.world.town.race
-  r.close=!r.close;s.orbit=0
+  r.intro=0;r.close=!r.close;s.orbit=0
 }
 $('shift').onclick=shiftPress
 $('stripRetry').onclick=retry
 $('stripExit').onclick=leaveStrip
+function returnToCar(){
+  const m=s.world.town
+  m.walk=m.dialog=m.patrol.fight=null;s.orbit=0;clearHeld();lotControls()
+}
+function onFoot(tool){
+  const m=s.world.town
+  if(m.craft||m.tow||m.race||m.patrol.ticket||m.dance||s.hunt||s.garage||s.car.push||s.air.shot>=0||s.world.drift?.show)return
+  if(m.walk){
+    m.walk.armed=true;m.dialog=null
+    m.patrol.fight=Scrap.create('street',tool??s.tool??0,m.patrol.bots)
+    $('hint').textContent='J attack • F or 1–8 weapons • Space jump • Z holster • E drive'
+    scrapHud(m.patrol.fight)
+  }else if(Wreck.getOut(s.world)){
+    clearHeld();s.orbit=0;lotControls()
+  }else say('Slow down and find room beside the door.')
+}
+$('footAction').onclick=()=>onFoot()
 function interact(){
   if(s.air.shot>=0||s.car.push)return
   if(s.world.drift?.show){s.world.drift.show=null;return}
@@ -11615,9 +12120,8 @@ function interact(){
   if(m.walk&&m.near==='chief'){restore();return}
   if(m.swap){swapCar();return}
   if(m.near&&(m.walk||a.speed<=1&&!a.height&&!a.burn&&!a.rollout)){board(m.near);return}
-  if(m.walk){m.walk=null;s.orbit=0;clearHeld();lotControls();return}
-  if(!Wreck.getOut(s.world)){say('Stop in an open space to walk.');return}
-  clearHeld();s.orbit=0;lotControls()
+  if(m.walk){returnToCar();return}
+  onFoot()
 }
 $('target').onclick=interact
 $('skipTow').onclick=()=>towStep(Recovery.duration)
@@ -11647,7 +12151,7 @@ function towStep(dt){
 function swapCar(){
   const m=s.world.town,p=m.swap,a=s.car
   if(!p||a.speed>=3)return
-  const index=p.index,old={x:a.x,y:a.y,yaw:a.yaw,ground:a.ground,index:s.vehicle,damage:a.damage,dents:a.dents}
+  const index=p.index,old={vx:0,vy:0,spin:0,roll:0,x:a.x,y:a.y,yaw:a.yaw,ground:a.ground,index:s.vehicle,damage:a.damage,dents:a.dents}
   s.armoured=a.armoured=false;a.salvo=null;a.reload=0
   s.vehicle=index
   const c=Motor.park(index)
@@ -11804,6 +12308,7 @@ all('[data-end]').forEach((b,i)=>{
 })
 window.addEventListener('keydown',e=>{
   const key=e.key.toLowerCase()
+  if(lab.open)return
   if(e.altKey||e.ctrlKey||e.metaKey)return
   if($('workshop').open){jobs.key(e);return}
   const f=currentFight()
@@ -11843,7 +12348,7 @@ window.addEventListener('keydown',e=>{
   }
   if(s.world?.town.arrival&&key!=='m'&&key!=='q'){
     if((key==='enter'||key===' ')&&e.target.closest('button'))return
-    if(key==='enter'||key==='escape'||key===' '){e.preventDefault();$(s.queued?'startStory':'driveNow').click();return}
+    if(key==='enter'||key==='escape'||key===' '){e.preventDefault();$('driveNow').click();return}
     if(!/^(w|a|s|d|v|t|e|arrow.+|r|n|h|b|g)$/.test(key))return
     finishDelivery()
   }
@@ -11897,6 +12402,13 @@ window.addEventListener('keydown',e=>{
     else if(key==='m')$('audio').click()
     else shiftPress()
     return
+  }
+  if(s.mode==='lot'&&!e.repeat){
+    if(key==='z'){onFoot();return}
+    if(s.world.town.walk){
+      if(key==='shift'){press(key,'sprint');return}
+      if(key==='f'||/^[1-8]$/.test(key)){onFoot(key==='f'?undefined:+key-1);return}
+    }
   }
   if(s.mode==='lot'&&key==='t'&&!e.repeat){openMap();return}
   if(s.mode==='lot'&&key==='e'&&!e.repeat){interact();return}
@@ -12044,32 +12556,24 @@ function update(dt,input){
     const m=s.world.town,prev=m.arrival.time
     if(prev>=Delivery.duration)return
     m.arrival=Delivery.sample(prev+dt)
-    if(s.queued&&m.arrival.count===15){openStory();return}
     if(prev<3.57&&m.arrival.time>=3.57)engine.hit(.47,314,.23)
     s.rpm=850+Math.min(1,Math.abs(m.arrival.time-6)/6)*514
     s.load=.15
-    if(m.arrival.time>=Delivery.duration){s.load=0;s.rpm=800}
+    if(m.arrival.time>=Delivery.duration){s.load=0;s.rpm=800;if(location.hash!=='#ending')finishDelivery()}
     return
   }
   if(s.garage||s.atlas||s.mode==='lot'&&s.world.town.dance)return
   if(s.hunt){huntStep(dt,input);return}
-  const t=Motor.tunes[s.tune]
+  const t=activeTune()
   if(s.mode==='bay'){
-    s.load=input.rev||s.pull?1:0
-    if(s.pull){
-      const p=s.pull
-      p.time+=dt
-      s.rpm=800+(t.limit-800)*Math.min(1,p.time/4.8)
-      const m=Motor.read(t,s.rpm)
-      p.hp=Math.max(p.hp,m.hp);p.torque=Math.max(p.torque,m.torque)
-      if(p.time>=5){
-        s.results[s.tune]={hp:p.hp,torque:p.torque};run(false)
-        say(Math.round(p.hp)+' HP @ '+t.power.rpm+' RPM   //   '+Math.round(p.torque)+' LB-FT @ '+t.twist.rpm+' RPM',5)
-      }
-    }else{
-      s.rpm+=((input.rev?t.limit-45+Math.sin(clock*47)*44:800)-s.rpm)*(1-Math.exp(-dt*(input.rev?2.2:3.7)))
+    const p=Dyno.step(s,input.rev,dt)
+    if(p){
+      s.results[s.tune]=p;run(false)
+      if(p.failed){
+        engine.hit(1,82,.69);engine.hit(.8,293,.29)
+        say('Blown @ '+p.failed+' RPM  /  Peak '+Math.round(p.hp)+' HP  →  0 HP',7)
+      }else say(Math.round(p.hp)+' HP @ '+p.peak+' RPM   //   '+Math.round(p.torque)+' LB-FT',4)
     }
-    s.roll+=dt*(s.pull?s.rpm/140:0)
   }else if(s.mode==='lot'){
     const c=s.car
     if(s.world.town.tow){towStep(dt);return}
@@ -12169,7 +12673,7 @@ function update(dt,input){
       s.best=total
       $('best').textContent=String(total).padStart(6,'0')
     }
-    if(!c.height&&(c.dirt&&c.speed>7||c.burn||c.slip>.05||input.hand&&!c.spec.tracked&&!c.spec.electric&&c.speed>4)){
+    if(!walk&&!c.height&&(c.dirt&&c.speed>7||c.burn||c.slip>.05||input.hand&&!c.spec.tracked&&!c.spec.electric&&c.speed>4)){
       const cos=Math.cos(c.yaw),sin=Math.sin(c.yaw)
       const x=c.x-1.65*cos,y=c.y-1.65*sin
       const last=s.marks.at(-1)
@@ -12207,7 +12711,7 @@ function panel(id){
 }
 function graph(t){
   const {ctx:g,w,h}=panel('sheet')
-  const X=r=>6+(r-800)/3600*(w-18),Y=n=>h-21-n/1850*(h-28)
+  const X=r=>6+(r-800)/3600*(w-18),Y=n=>h-21-n/Math.max(1850,t.twist.torque*1.05)*(h-28)
   g.font='10px monospace';g.fillStyle='#a8b6c8';g.textAlign='center'
   for(let i=0;i<=9;i++){
     const rpm=800+i*400,x=X(rpm)
@@ -12234,8 +12738,9 @@ function graph(t){
       g.setLineDash([3,3]);line(Motor.tunes[0].series,c+'62',false);g.setLineDash([])
     }
     if(s.pull)line(t.series,c+'65',false)
-    line(s.pull?t.series.filter(m=>m.rpm<=s.rpm):t.series,c,true)
-    const m=s.pull?Motor.read(t,s.rpm):key==='hp'?t.power:t.twist
+    const trace=(s.pull||s.results[s.tune])?.trace
+    line(trace?.length?trace:t.series,c,true)
+    const m=trace?.length?trace.at(-1):key==='hp'?t.power:t.twist
     g.fillStyle=c;g.fillRect(X(m.rpm)-4,Y(m[key])-4,8,8)
     g.fillStyle='#fff';g.fillRect(X(m.rpm)-2,Y(m[key])-2,4,4)
   }
@@ -12274,6 +12779,7 @@ function hud(){
   scrapHud(f)
   if(f)return
   const walk=s.world?.town.walk
+  $('counter').firstChild.nodeValue=s.briefed&&s.core&&!s.tenMil?'Plug in ':'Shop jobs '
   $('counter').hidden=s.mode!=='lot'||!walk||Math.abs(walk.x+4.5)>5.6||Math.abs(walk.y+4.1)>4
   $('shopJobs').disabled=!!s.pull
   const citation=s.mode==='lot'&&s.world.town.patrol.ticket
@@ -12296,13 +12802,15 @@ function hud(){
   }
   if(s.garage||s.atlas)return
   if(s.hunt){huntHud();return}
-  const t=Motor.tunes[s.tune]
+  const t=activeTune()
   if(clock>=toastUntil)$('toast').textContent=''
   if(s.mode==='bay'){
     const data=s.pull||s.results[s.tune]
-    $('sheetState').textContent=s.pull?'PULLING':data?'MEASURED':'PREDICTED'
-    $('hp').textContent=Math.round(data?.hp??t.power.hp)
-    $('torque').textContent=Math.round(data?.torque??t.twist.torque)
+    $('sheetState').textContent=s.lab.failure?'BLOWN · 0 HP':s.pull?Dyno.tests[s.lab.test]+' · '+Math.floor(s.lab.heat)+'% heat':data?'MEASURED':'PREDICTED'
+    $('labOpen').textContent='Tune lab  /  '+Math.floor(s.lab.heat)+'% heat'
+    $('labOpen').classList.toggle('hot',s.lab.heat>75)
+    $('hp').textContent=s.lab.failure?0:Math.round(data?.hp??t.power.hp)
+    $('torque').textContent=s.lab.failure?0:Math.round(data?.torque??t.twist.torque)
     $('boost').textContent=Math.round(s.boost*t.boost)
     graph(t);meter(t)
   }
@@ -12349,6 +12857,7 @@ function hud(){
       near?'Tap '+(m.near==='quad'?'Fly X4':'Boat')+' or press E to board.':
       swap?'Switch to '+Motor.fleet[swap.index].name+'  /  Tap SWITCH or E':
       foot?District.distance(foot,District.chief)<13?'Chief’s office  /  Walk up to the glove.':'Walk to a blue pad to switch rides. Tap Drive or E to return.':
+      m.stops.some(c=>c.phase!=='pursuit'&&c.phase!=='escape'&&District.distance(car,c.lead)<70)?'Gold ring • Hit the patrol truck or the robot to free the driver.':
       car.hover?'Hover  /  '+car.height.toFixed(1)+' m   •   Release to land':
       car.airborne&&stunt.trick==='climb'?'Fan grip  /  Wall ride':
       car.airborne&&stunt.trick==='glide'?'Wings out  /  '+Math.round(stunt.distance)+' m':
@@ -12403,7 +12912,7 @@ function hud(){
     }
     else if(atGrid()){
       $('target').classList.add('swap','usable')
-      $('target').querySelector('small').textContent='Drag strip  /  E'
+      $('target').querySelector('small').textContent='Vin Diesel  /  E'
       $('total').textContent='RACE'
       $('driftTip').textContent='Tap Race or press E for a fresh quarter mile.'
     }
@@ -12450,6 +12959,7 @@ $('view').onpointermove=e=>{
 $('view').onlostpointercapture=()=>drag=null
 let last=0,pending=0
 function advance(elapsed){
+  if(lab.open)return
   if($('workshop').open){jobs.tick(elapsed);return}
   pending+=elapsed
   if(pending<1/120)return
