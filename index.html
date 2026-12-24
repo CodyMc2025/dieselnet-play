@@ -853,6 +853,83 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
   #scrapKeys{display:grid;grid-template-columns:auto auto;align-items:stretch}
 }
 
+/* Separate thumb targets leave the driving view available for camera drags. */
+#streetDock{
+  position:absolute;left:2%;bottom:4%;display:grid;grid-template-columns:repeat(2,auto);gap:6px;
+  pointer-events:none
+}
+#streetDock button{
+  min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:0 10px;font-size:12px;background:#090e1dc9;border:1px solid #9eb8d183;
+  box-shadow:0 3px 0 #0507129c;touch-action:manipulation
+}
+#streetDock svg{width:17px;height:17px;fill:var(--amber);pointer-events:none}
+#streetDock button:is(:hover,:active,[aria-pressed=true]){
+  border-color:var(--ice);background:#153947de;color:var(--ice)
+}
+#streetDock button[aria-pressed=true] svg{fill:var(--ice)}
+#lot.walking .stats{display:none}
+@media(min-width:821px) and (max-width:1060px){
+  #lot .details{width:48%}
+  #streetDock button,#scrapKeys button{padding:0 6px;font-size:11px}
+  #streetDock kbd{display:none}
+}
+@media(min-width:821px) and (pointer:fine){
+  #scrapHud:not(.huddle) #crewRadio{bottom:calc(5% + 106px)}
+}
+@media(any-pointer:coarse),(max-width:820px){
+  #streetDock{left:3%;bottom:calc(var(--edgeY) + var(--pad) + 10px);gap:5px}
+  #streetDock button{padding:0 6px;min-width:60px;font-size:10px;gap:3px;min-height:41px}
+  #streetDock kbd{display:none}
+  #lot.walking #streetDock #footAction{grid-column:1/-1;grid-row:1}
+  #lot.walking:has(#footAction:not([hidden])) .stick{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 145px)}
+  #streetDock svg{width:14px;height:14px}
+  #lot.walking #streetDock{bottom:max(12px,env(safe-area-inset-bottom))}
+  #lot.walking .stick{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 99px)}
+  #lot.walking #streetDock button{min-width:77px}
+  #lot.walking .details{display:contents}
+  #lot.walking #driftTip{bottom:calc(var(--pad) + 166px)}
+  #lot:has(#banter:not([hidden])) #driftTip{display:none}
+  #scrapHud:not(.huddle) #crewRadio{top:calc(4% + 56px);bottom:auto}
+}
+@media(any-pointer:coarse) and (orientation:portrait) and (min-height:741px){
+  #lot:not(.walking) #driftTip{bottom:calc(var(--edgeY) + var(--pad) + 54px)}
+}
+@media(any-pointer:coarse){
+  #streetDock #quickJump{display:none}
+}
+@media(orientation:landscape) and (any-pointer:coarse){
+  #lot.walking:has(#footAction:not([hidden])) .stick{bottom:var(--edgeY)}
+  #lot #streetDock{left:calc(5% + var(--pad) + 9px);bottom:var(--edgeY)}
+  #lot.walking .stick{bottom:var(--edgeY)}
+  #lot.walking #driftTip{bottom:3%;width:36%;display:none}
+  #lot .details{width:43%}
+  #lot:not(.walking) #streetDock{left:3%;bottom:calc(var(--edgeY) + var(--pad) + 7px)}
+  #scrapHud:not(.huddle) #crewRadio{top:4%;max-width:47%}
+}
+@media(orientation:landscape) and (max-width:666px){
+  #lot.walking #streetDock button{min-width:64px;padding-inline:4px}
+  #streetDock svg{display:none}
+  #scrapKeys button{padding:0 5px;font-size:10px}
+  #scrapKeys #smack{min-width:80px}
+  #lot .details{width:41%}
+}
+@media(max-width:820px) and (pointer:fine){
+  #lot #streetDock{bottom:4%}
+  #lot.walking #driftTip{display:none}
+  #lot:not(.walking) .details{width:50%}
+}
+@media(max-width:360px){
+  #streetDock svg{display:none}
+  #lot.walking #streetDock button{min-width:65px}
+}
+@media(max-width:660px) and (pointer:fine){
+  #lot:not(.walking) #streetDock{bottom:calc(5% + 75px)}
+  #lot.walking #streetDock{grid-template-columns:repeat(3,auto)}
+  #lot.walking #streetDock #footAction{grid-column:auto}
+  #lot.walking #streetDock button{min-width:54px;padding-inline:3px}
+}
+
 </style>
 </head>
 <body>
@@ -1030,8 +1107,16 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
  </div>
 </section>
 <section id="lot" class="other" hidden>
+  <div id="streetDock" role="group" aria-label="Street shortcuts" hidden>
+    <button id="quickRocket" title="Rocket launcher (4)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 12 17 2l5-1-1 5-10 10-4-4Zm-2 0-2-1 5-3m4 11 1 2 3-6M3 16l5-1-2 5-5 2z"/></svg>Rocket <kbd>4</kbd></button>
+    <button id="quickGrenade" title="Grenade launcher (6)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 2h8l6 6-2 2-5-5H8zM6 7h4v5H3zm6 0h3l4 5h-7zm-9 7h7v7H6zm9 0h7l-3 7h-4z"/></svg>Grenade <kbd>6</kbd></button>
+    <button id="footAction">Exit car <kbd>Z</kbd></button>
+    <button id="quickDrive">Drive <kbd>E</kbd></button>
+    <button id="quickMap">Map <kbd>T</kbd></button>
+    <button id="quickJump">Jump <kbd>Space</kbd></button>
+  </div>
   <div id="banter" role="status" hidden><b></b><span></span></div>
-  <div class="row"><button id="garageKey">Garage <kbd>V</kbd></button><button id="footAction">Exit car <kbd>Z</kbd></button><button id="counter" hidden>Shop jobs <kbd>J</kbd></button><button id="pit">Burnout pit <kbd>B</kbd></button><button id="jump">Roof jump <kbd>G</kbd></button><button id="flip" hidden>Backflip <kbd>F</kbd></button><button data-reset title="Repair and reset">Reset <kbd>R</kbd></button></div>
+  <div class="row"><button id="garageKey">Garage <kbd>V</kbd></button><button id="counter" hidden>Shop jobs <kbd>J</kbd></button><button id="pit">Burnout pit <kbd>B</kbd></button><button id="jump">Roof jump <kbd>G</kbd></button><button id="flip" hidden>Backflip <kbd>F</kbd></button><button data-reset title="Repair and reset">Reset <kbd>R</kbd></button></div>
   <div class="details">
     <div class="stats"><div><strong id="speed">0</strong> <em>KM/H</em></div><div><strong id="gear">1</strong> <em>GEAR</em></div><div><strong id="points">0</strong> <em>DRIFT</em></div><div><strong id="wreck">0</strong> <em id="bonusLabel">WRECK</em></div><div><strong id="damage">0%</strong> <em>DAMAGE</em></div></div>
     <p id="driftTip">Push up to drive. Steer and hold Slide to drift.</p>
@@ -1102,7 +1187,7 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
 // The lot uses metres. x and y are map coordinates, z is height.
 // A bay is one wall section or post, its upper frame and the roof it carries.
 const Structure=(()=>{
-  const limit=48
+  const limit=48,rubbleLimit=96
   function layout(buildings,props){
     const bases=[],parts=[],roofs=[]
     function part(data){
@@ -1164,7 +1249,7 @@ const Structure=(()=>{
     return {bases,parts,roofs,nearby}
   }
   function create(plan){
-    return {damaged:new Set(),loss:new Set(),wear:new Float32Array(plan.parts.length),chunks:[],dust:[],count:0}
+    return {plan,rubble:[],damaged:new Set(),loss:new Set(),wear:new Float32Array(plan.parts.length),chunks:[],dust:[],count:0}
   }
   function detach(w,p,a,delay=0){
     const site=w.site
@@ -1172,8 +1257,10 @@ const Structure=(()=>{
     site.loss.add(p.id)
     if(site.chunks.length===limit)site.chunks.shift()
     const across=p.w>p.d
-    const offset=across?(a.x-p.x)/p.w:(a.y-p.y)/p.d
-    site.chunks.push({part:p,x:p.x,y:p.y,z:p.z,vx:a.vx*.16,vy:a.vy*.16,vz:0,
+    const offset=Math.max(-1,Math.min(1,across?(a.x-p.x)/p.w:(a.y-p.y)/p.d))
+    // The beam carries the initial impulse. Roof sheets mostly fall in place.
+    const carry=p.kind==='roof'?.058:.16
+    site.chunks.push({part:p,x:p.x,y:p.y,z:p.z,vx:a.vx*carry,vy:a.vy*carry,vz:0,
       roll:0,pitch:0,yaw:0,spin:offset*2.4+(p.id%2?.28:-.28),
       delay,life:11,hit:false,rest:false})
     if(p.kind==='roof'||p.kind==='canopy')w.points+=65
@@ -1221,8 +1308,62 @@ const Structure=(()=>{
     if(site.dust.length>=12)site.dust.shift()
     site.dust.push({x,y,z,age:0})
   }
+  // Large pieces settle into a low rubble bed. Keep the last few
+  // collapses, even after fine particles and airborne dust are gone.
+  function fracture(site,b){
+    const p=b.part
+    for(let i=0;i<9;i++){
+      const u=i%3-1,v=Math.floor(i/3)-1
+      const angle=p.id*1.74+i*2.4
+      const beam=i===4||i===8
+      const h=beam?.16:.22+.22*Math.abs(Math.cos(angle))
+      const dx=(p.w*.36+.32)*u,dy=(p.d*.36+.32)*v
+      if(site.rubble.length===rubbleLimit)site.rubble.shift()
+      site.rubble.push({
+        x:b.x+dx*Math.cos(b.yaw)+dy*Math.sin(b.yaw),y:b.y+dy*Math.cos(b.yaw)-dx*Math.sin(b.yaw),
+        z:h/2,angle:beam?b.yaw+i*.13:angle,h,beam,
+        w:beam?2.2:1.05+.44*Math.sin(angle),d:beam?.25:.74+.26*Math.cos(angle*3),
+        vx:b.vx*.38+Math.cos(angle)*2,vy:b.vy*.38+Math.sin(angle)*2,vz:1.6+.85*Math.cos(angle),
+        spin:Math.sin(angle)*5,lock:.28,sleep:false,color:beam?0x414551:i%2?0xa29b92:0x7b818e
+      })
+    }
+  }
+  function signImpact(site){
+    for(const x of [-5,0,5]){
+      fracture(site,{part:{w:5,d:1.6,id:x+5},x,y:1.7,yaw:0,vx:x,vy:2})
+      for(let i=site.rubble.length-9;i<site.rubble.length;i++){
+        const p=site.rubble[i]
+        if(p.beam||i%2)p.color=0xb5192b
+      }
+      puff(site,x,1.7,.45)
+    }
+  }
+  function settle(site,car,dt){
+    const driving=!car.height&&car.speed>1.5&&site.rubble.length
+    const co=driving&&Math.cos(car.yaw),si=driving&&Math.sin(car.yaw)
+    for(const p of site.rubble){
+      if(p.lock>0)p.lock-=dt
+      if(driving&&p.lock<=0&&Math.abs(p.x-car.x)<3.5&&Math.abs(p.y-car.y)<3.5){
+        const x=p.x-car.x,y=p.y-car.y,side=y*co-x*si
+        if(Math.abs(side)<1.4&&Math.abs(x*co+y*si)<2.6){
+          const k=Math.min(6,car.speed*.4)
+          p.vx=car.vx*.39-si*side*k;p.vy=car.vy*.39+co*side*k
+          p.vz=k*.77;p.spin=side*k*1.7;p.lock=.36;p.sleep=false
+        }
+      }
+      if(p.sleep)continue
+      p.vz-=16*dt;p.z+=p.vz*dt
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.angle+=p.spin*dt
+      if(p.z<=p.h*.5){
+        p.z=p.h*.5;p.vz*=-.26;p.vx*=.55;p.vy*=.55;p.spin*=.45
+        if(p.vz<.18){p.sleep=true;p.vx=p.vy=p.vz=p.spin=0}
+      }
+    }
+  }
   function step(w,dt,scatter,damage){
-    const {chunks,dust}=w.site
+    const {chunks,dust,plan}=w.site
+    if(w.site.rubble.length)settle(w.site,w.bodies[0],dt)
+    let strikes
     for(let i=dust.length-1;i>=0;i--)if((dust[i].age+=dt)>1.15)dust.splice(i,1)
     for(let i=chunks.length-1;i>=0;i--){
       const b=chunks[i],p=b.part
@@ -1246,6 +1387,16 @@ const Structure=(()=>{
       // Box projection onto the vertical axis accounts for tumbling corners.
       const floor=(p.d*Math.abs(Math.sin(b.roll))+p.w*Math.abs(Math.sin(b.pitch))+
         p.h*Math.abs(Math.cos(b.roll)*Math.cos(b.pitch)))/2
+      // One edge strike per descending panel. Resolve after iteration so
+      // detaching another bay at the chunk limit can't invalidate indices.
+      if(p.kind==='roof'&&!b.struck&&b.vz<-3&&b.z-floor<=3.6){
+        b.struck=true
+        for(const q of plan.nearby(b)){
+          if(p.building!==q.building||w.site.loss.has(q.id)||!w.site.wear[q.id])continue
+          const gapX=Math.abs(b.x-q.x)-(p.w+q.w)/2,gapY=Math.abs(b.y-q.y)-(p.d+q.d)/2
+          if(gapX<.55&&gapY<.55)(strikes??=[]).push([q,b,Math.min(12,-b.vz*1.32)])
+        }
+      }
       let impact=false
       if(!b.hit&&b.z-floor<2.35&&b.vz<-3){
         for(const a of w.bodies){
@@ -1265,6 +1416,7 @@ const Structure=(()=>{
         const car=w.bodies[0]
         w.shake=Math.max(w.shake,Math.max(0,.48-Math.hypot(car.x-b.x,car.y-b.y)*.024))
         puff(w.site,b.x,b.y,.65)
+        fracture(w.site,b)
         scatter(w,b.x,b.y,b.z,b.vx,b.vy,0x8c8d94,24,'stone')
         // The first landing splits large sheets so the opening stays driveable.
         if(impact||p.kind!=='frame'){
@@ -1275,8 +1427,9 @@ const Structure=(()=>{
       b.vz*=-.26;b.vx*=.48;b.vy*=.48;b.spin*=.45
       if(b.vz<.65)b.rest=true
     }
+    if(strikes)for(const [q,b,force] of strikes)breach(w,plan,q,b,q,force,scatter)
   }
-  return {layout,create,release,breach,step,limit}
+  return {layout,create,release,breach,step,limit,rubbleLimit,signImpact}
 })()
 if(typeof module!=='undefined')module.exports=Structure
 
@@ -1450,6 +1603,11 @@ const EcoPatrol=(()=>{
   const rig=[[0,1.82,0,.17],[0,1.42,0,.22],[0,1.04,0,.15]]
   for(const side of [-1,1])rig.push([side*.339,1.365,0,.105],[side*.372,1.01,.078,.093],
     [side*.137,.751,0,.126],[side*.15,.329,0,.107],[side*.15,.087,.053,.08])
+  // A short-lived articulated chassis. The diagonal braces hold shoulder
+  // width and hip width while the elbows and knees can fold freely.
+  const links=[[1,0],[2,1],[1,3],[3,4],[2,5],[5,6],[6,7],
+    [1,8],[8,9],[2,10],[10,11],[11,12],[3,8],[5,10],[0,2],[2,3],[2,8]]
+    .map(([i,j])=>({i,j,length:Math.hypot(...rig[i].slice(0,3).map((v,n)=>v-rig[j][n]))}))
   function create(){
     return {armed:false,target:null,ticket:null,count:0,bots:zones.map(([x,y],id)=>({
       id,x,y,yaw:Math.PI,age:0,parts:[],pace:0,stride:0,hold:0
@@ -1474,11 +1632,34 @@ const EcoPatrol=(()=>{
         vx:ux*push-uy*side,vy:uy*push+ux*side,vh:2+h*1.55+Math.min(speed,32)*(.06+.09*Math.cos(phase)),
         rx:0,ry:Math.PI/2-b.yaw,rz:0,wx:side*2+4,wy:6*Math.sin(phase)+offset*6,wz:-push,lock:.32}
     })
+    b.joints=links.map(({i,j,length},n)=>({i,j,length,
+      life:(n===1?1.25:n>=12?.48:.55+((7*n+b.id)%9)*.065)*Math.max(.42,1-speed*.015)}))
+  }
+  function solve(b){
+    // Project length and relative velocity along the link, preserving the
+    // heavier torso's momentum. A second hit can tear an overloaded joint.
+    for(let pass=0;pass<3;pass++)for(let k=b.joints.length-1;k>=0;k--){
+      const joint=b.joints[k],a=b.parts[joint.i],d=b.parts[joint.j]
+      const x=d.x-a.x,y=d.y-a.y,z=d.h-a.h,sq=x*x+y*y+z*z
+      if(!sq)continue
+      const dist=Math.sqrt(sq)
+      if(b.age>=joint.life||dist>joint.length*1.59){
+        b.joints.splice(k,1)
+        continue
+      }
+      const u=d.r*d.r/(a.r*a.r+d.r*d.r),v=1-u
+      const off=(dist-joint.length)/dist
+      a.x+=x*u*off;a.y+=y*u*off;a.h=Math.max(a.r,a.h+z*u*off)
+      d.x-=x*v*off;d.y-=y*v*off;d.h=Math.max(d.r,d.h-z*v*off)
+      const impulse=((d.vx-a.vx)*x+(d.vy-a.vy)*y+(d.vh-a.vh)*z)/sq
+      a.vx+=x*u*impulse;a.vy+=y*u*impulse;a.vh+=z*u*impulse
+      d.vx-=x*v*impulse;d.vy-=y*v*impulse;d.vh-=z*v*impulse
+    }
   }
   // A grounded piece rolls to a stop. After clearing the bumper it can be punted again.
   function debris(b,dt,c){
     b.age+=dt
-    if(b.age>=6){b.parts=[];return}
+    if(b.age>=6){b.parts=[];b.joints=[];return}
     const co=c&&Math.cos(c.yaw),si=c&&Math.sin(c.yaw)
     let clank=0
     for(const p of b.parts){
@@ -1517,6 +1698,7 @@ const EcoPatrol=(()=>{
       a.vx-=x*impulse;a.vy-=y*impulse;a.vh-=z*impulse
       d.vx+=x*impulse;d.vy+=y*impulse;d.vh+=z*impulse
     }
+    if(b.joints?.length)solve(b)
     return clank
   }
   function step(s,dt){
@@ -2522,7 +2704,7 @@ const Wreck=(()=>{
       if(p.kind==='drum'&&p.y<-55&&p.x>7)broken.add(i)
     })
     player.onPad=pit
-    return {town:town.create(player.spec?garageIndex(player.spec):undefined),bodies,broken,tricks:new Set(),site:structure.create(plan),debris:[],events:[],points:0,fall:0,shake:0,
+    return {town:town.create(player.spec?garageIndex(player.spec):undefined),bodies,broken,tricks:new Set(),site:structure.create(plan),debris:[],events:[],points:0,fall:0,signDrop:0,shake:0,
       drift:pit?{arc:0,lamp:-1,laps:0,link:0,grace:0,bonus:0}:null,
       stunt:jump?{phase:'approach',time:0,peak:0,distance:0}:null}
   }
@@ -2703,7 +2885,23 @@ const Wreck=(()=>{
         q.h=.08;q.vz*=-.33;q.vx*=.75;q.vy*=.75;q.spin*=.64
       }
     }
-    if(pillars.some(i=>w.broken.has(i)))w.fall=Math.min(1,w.fall+dt*1.65)
+    const left=w.broken.has(pillars[0]),right=w.broken.has(pillars[1])
+    if(!left&&!right)return
+    if(!left||!right){
+      w.fall=Math.min(1,w.fall+dt*1.65)
+      w.tilt=left?1:-1
+    }else if(w.signDrop<1){
+      // A surviving post can hold the sign at an angle for as long as
+      // needed. Destroying it later starts the fall from the current tilt.
+      w.signDrop=Math.min(1,w.signDrop+dt*1.42)
+      if(w.signDrop===1){
+        for(let i=-3;i<=3;i++)scatter(w,i*2.1,1.7,1.15,i*2,-4,i%2?0xce2637:0x414652,7,'stone')
+        structure.signImpact(w.site)
+        w.events.push({kind:'collapse',force:12})
+        const a=w.bodies[0]
+        if(Math.abs(a.x)<8.5&&Math.abs(a.y-1.7)<2.6&&!a.height)damage(w,a,0,1.7,8)
+      }
+    }
   }
   function sail(w,input,dt){
     town.sail(w,input,dt,(c,x,y,force)=>{
@@ -2818,6 +3016,57 @@ const Wreck=(()=>{
   }
   // Parked cars sleep until hit. Use the same off-centre impulse as the trucks,
   // then roll on the wheels, scrub sideways, and pass a hit down the row.
+  // Only free-roam explosives use the wall trace. Find the first slab
+  // along the shot, including thin panes even on a slow display.
+  function trace(w,a,target){
+    const dx=target.x-a.x,dy=target.y-a.y
+    let t=1
+    function test(p){
+      const x=p.x-a.x,y=p.y-a.y,r=p.w*.5,s=p.d*.5
+      if(!dx&&Math.abs(x)>r||!dy&&Math.abs(y)>s)return
+      const tx=dx?x/dx:0,ty=dy?y/dy:0
+      const u=dx?r/Math.abs(dx):Infinity,v=dy?s/Math.abs(dy):Infinity
+      const enter=Math.max(0,tx-u,ty-v)
+      if(enter<t&&enter<=Math.min(tx+u,ty+v))t=enter
+    }
+    for(const p of plan.bases)if(!w.site.loss.has(p.id))test(p)
+    props.forEach((p,i)=>{if(p.h>1.25&&!w.broken.has(i))test(p)})
+    // Short, oriented proxies for the displayed vehicles, excluding the
+    // player's own parked ride so stepping out cannot block a shot.
+    function car(p){
+      const c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw))
+      test({x:p.x,y:p.y,w:c*4+s*1.8,d:s*4+c*1.8})
+    }
+    for(let i=1;i<w.bodies.length;i++)car(w.bodies[i])
+    for(const p of w.town.parking)car(p)
+    return t===1?target:{x:a.x+t*dx,y:a.y+t*dy}
+  }
+  function blast(w,from,{x,y,radius:r,tool}){
+    const peak=tool===3?24.5:tool===5?19:10,angle=Math.atan2(y-from.y,x-from.x)
+    const push={x,y,vx:Math.cos(angle)*peak*.68,vy:Math.sin(angle)*peak*.68}
+    const force=p=>peak*Math.max(0,1-Math.hypot(Math.max(0,Math.abs(p.x-x)-p.w*.5),
+      Math.max(0,Math.abs(p.y-y)-p.d*.5))/r)
+    for(const p of plan.nearby(push)){
+      const f=force(p)
+      if(f>=4)structure.breach(w,plan,p,push,push,f,scatter)
+    }
+    props.forEach((p,i)=>{
+      if(w.broken.has(i)||force(p)<p.threshold)return
+      w.broken.add(i);w.points+=p.value
+      scatter(w,p.x,p.y,p.h,push.vx,push.vy,p.color,p.kind==='glass'?28:12,p.kind)
+    })
+    structure.release(w,plan,push)
+    for(const p of [...w.bodies.slice(1),...w.town.parking]){
+      const dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy)
+      if(d>=r+1.6)continue
+      const kick=peak*(1-d/(r+1.6))
+      damage(w,p,x,y,kick)
+      p.vx+=kick*.61*(d?dx/d:Math.cos(angle))
+      p.vy+=kick*.61*(d?dy/d:Math.sin(angle))
+      p.spin+=Math.sin(p.yaw-angle)*kick*.13
+    }
+    w.shake=Math.max(w.shake,.55*Math.max(0,1-Math.hypot(x-from.x,y-from.y)/27))
+  }
   function parkedStep(w,dt){
     const slots=w.town.parking
     for(const p of slots){
@@ -3014,7 +3263,7 @@ const Wreck=(()=>{
     }
     town.surface(p)
   }
-  return {create,step,sail,streets,officeDoor,getOut,jumpFoot,walk,jetJump,pad,poles,ramp,pillars,props,buildings,outline,cap,scatter,animate,plan}
+  return {create,step,trace,blast,sail,streets,officeDoor,getOut,jumpFoot,walk,jetJump,pad,poles,ramp,pillars,props,buildings,outline,cap,scatter,animate,plan}
 })()
 if(typeof module!=='undefined')module.exports=Wreck
 
@@ -3836,6 +4085,8 @@ const Scrap=(()=>{
       event(f,'shield',tool);return
     }
     P.scatter(b,ux*(tools[tool]?.force||19),uy*(tools[tool]?.force||19),.35)
+    // A clean chip pops the helmet free even while the chassis tumbles.
+    if(tool===1)b.joints=b.joints.filter(l=>l.i!==0&&l.j!==0)
     for(const [i,d] of b.parts.entries()){
       if(tool===0){ // Bat sends the torso sideways, boots stay put.
         const side=(b.id%2?1:-1)*d.h*4.8
@@ -3876,7 +4127,10 @@ const Scrap=(()=>{
     shot.hit=true
     const {reach,radius}=tools[tool]
     shot.x=target.x;shot.y=target.y
-    if(radius)f.blast={x:shot.x,y:shot.y,age:0,radius}
+    if(radius){
+      f.blast={x:shot.x,y:shot.y,age:0,radius}
+      if(f.mode==='street')f.events.push({type:'blast',x:shot.x,y:shot.y,tool,radius})
+    }
     for(const b of f.bots){
       if(!live(b))continue
       const d=range(a,b),dot=((b.x-a.x)*ux+(b.y-a.y)*uy)/Math.max(.01,d)
@@ -3989,10 +4243,15 @@ const Scrap=(()=>{
     f.target=nearest(f,a)
     const tool=f.weapon,spec=tools[tool]
     let b=f.target
+    // Face a wall to aim at it even with a patrol unit behind you.
+    if(f.mode==='street'&&spec.radius&&b&&range(a,b)>3&&
+      (b.x-a.x)*Math.cos(a.yaw)+(b.y-a.y)*Math.sin(a.yaw)<.55*range(a,b))b=null
+    f.target=b
     if(attack&&f.mode==='street'&&(!b||range(a,b)>spec.reach)){
       b={x:a.x+Math.cos(a.yaw)*(spec.reach-.01),y:a.y+Math.sin(a.yaw)*(spec.reach-.01)}
     }
     if(b&&attack&&!f.cool&&!f.stun&&range(a,b)<=spec.reach){
+      if(spec.radius&&f.mode==='street'&&f.trace)b=f.trace(a,b)
       const yaw=Math.atan2(b.y-a.y,b.x-a.x)
       f.swing={target:b,tool,time:0,yaw,ux:Math.cos(yaw),uy:Math.sin(yaw),x:b.x,y:b.y}
       f.cool=spec.duration;event(f,'swing',tool)
@@ -4583,6 +4842,12 @@ const Art=(()=>{
       ctx.fillStyle=w.site.wear[p.id]?'#ff9845':'#bdc5d2'
       const width=Math.max(p.w,1.2),depth=Math.max(p.d,1.2)
       ctx.fillRect(p.x-width/2,p.y-depth/2,width,depth)
+    }
+    if(full)for(const p of w.site.rubble){
+      ctx.save();ctx.translate(p.x,p.y-p.z);ctx.rotate(-p.angle)
+      ctx.fillStyle=p.beam?'#485567':'#a49e93'
+      ctx.fillRect(-p.w/2,-p.d/2,p.w,p.d)
+      ctx.restore()
     }
     if(full)for(const b of w.site.chunks){
       ctx.save();ctx.translate(b.x,b.y);ctx.rotate(-b.yaw)
@@ -5891,6 +6156,7 @@ function drawHunt({ctx:c,w,h},g,webgl){
 // falling. Batch the opaque surfaces, lights and see-through foreground debris.
 function createShopShell(T,lot,block,decal,vapor){
   let surfaces=0,lights=0
+  const cracksByFace=new Map()
   const pieces=Wreck.plan.parts.map(p=>{
     const items=[]
     const side=p.face==='east'||p.face==='west'
@@ -5949,17 +6215,42 @@ function createShopShell(T,lot,block,decal,vapor){
             for(let i=0;i<2;i++)add(0xffbd39,sign*.46,i*.76-.42,d/2+.08,1.2,.18,.04,true,-sign*.62)
           }
         }
-        for(const face of [-1,1])for(let i=0;i<4;i++){
-          const y=i*.7-1.05,angle=i%2?.55:-.55
-          if(side)add(0xff9845,face*(w/2+.12),y,-.24,.04,.86,.073,true,angle,i+1)
-          else add(0xff9845,-.24,y,face*(d/2+.12),.073,.86,.04,true,angle,i+1)
+        // Both faces carry a dark split and a narrow exposed edge. Make
+        // neighbouring panels fracture in different directions.
+        const key=p.id%12+(side?12:0)
+        const reused=cracksByFace.get(key)
+        if(reused){
+          for(const item of reused){
+            items.push(item)
+            if(item.lit)lights++
+            else surfaces++
+          }
+          return items
         }
+        const start=items.length,dir=p.id%4?-1:1
+        let u=dir*.48
+        for(let i=0;i<4;i++){
+          const v=dir*([-.14,.12,-.53,-.28][i]+.14*Math.sin(p.id+i))
+          const y=i*.86-1.29,angle=Math.atan2(v-u,.86),len=Math.hypot(v-u,.86)+.06
+          for(const face of [-1,1]){
+            function split(x,y,len,a,width,lit=false){
+              const color=lit?0xe4864a:0x080912
+              if(side)add(color,face*(w/2+.12),y,x,.035,len,width,lit,a,i+1)
+              else add(color,x,y,face*(d/2+.12),width,len,.035,lit,-a,i+1)
+            }
+            split((u+v)/2,y,len,angle,.12)
+            split((u+v)/2+.069,y,len*.94,angle,.029,true)
+            if(i!==3)split(v+dir*.35,y+.57,.82,dir*1.17,.069)
+          }
+          u=v
+        }
+        cracksByFace.set(key,items.slice(start))
       }
     }
     return items
   })
-  function batch(count,material){
-    const mesh=new T.InstancedMesh(block,material,count)
+  function batch(count,material,geometry=block){
+    const mesh=new T.InstancedMesh(geometry,material,count)
     mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     lot.add(mesh)
@@ -5975,6 +6266,42 @@ function createShopShell(T,lot,block,decal,vapor){
     lot.add(o);return o
   })
   const pose=new T.Object3D(),matrix=new T.Matrix4()
+  // Contact shadows and the three debris materials cost a fixed number of draws.
+  const stone=batch(Structure.rubbleLimit,new T.MeshPhongMaterial({flatShading:true,shininess:3}),
+    new T.DodecahedronGeometry(.6,0))
+  const beams=batch(Structure.rubbleLimit,new T.MeshPhongMaterial({shininess:48}))
+  const pools=batch(Structure.rubbleLimit+Structure.limit,new T.MeshBasicMaterial({
+    map:vapor,transparent:true,depthWrite:false,opacity:.72,color:0x07070e
+  }),new T.PlaneGeometry())
+  const tint=new T.Color()
+  function shadow(x,y,w,d,angle){
+    pose.position.set(x,.056,y)
+    pose.rotation.set(-Math.PI/2,0,angle)
+    pose.scale.set(w*2.5,d*2.6,1)
+    pose.updateMatrix()
+    pools.setMatrixAt(pools.count++,pose.matrix)
+  }
+  function debris(site,cam){
+    stone.count=beams.count=pools.count=0
+    for(const p of site.rubble){
+      if(Math.abs(p.x-cam.position.x)>110||Math.abs(p.y-cam.position.z)>110)continue
+      const mesh=p.beam?beams:stone
+      pose.position.set(p.x,p.z+.035,p.y)
+      pose.rotation.set((p.z-p.h/2)*2,p.angle,p.beam?.045:.13)
+      pose.scale.set(p.w,p.h,p.d)
+      pose.updateMatrix()
+      mesh.setMatrixAt(mesh.count,pose.matrix)
+      mesh.setColorAt(mesh.count++,tint.setHex(p.color))
+      shadow(p.x,p.y,p.w,p.d,p.angle)
+    }
+    for(const b of site.chunks)if(b.delay<=0)shadow(b.x,b.y,b.part.w,b.part.d,b.yaw)
+    for(const mesh of [stone,beams,pools]){
+      mesh.visible=!!mesh.count
+      if(!mesh.visible)continue
+      mesh.instanceMatrix.needsUpdate=true
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+    }
+  }
   function draw(p,wear,b,fade){
     pose.position.set(b?b.x:p.x,b?b.z:p.z,b?b.y:p.y)
     pose.rotation.set(b?b.roll:0,b?b.yaw:0,b?b.pitch:0)
@@ -5982,7 +6309,7 @@ function createShopShell(T,lot,block,decal,vapor){
     pose.updateMatrix()
     const cracks=Math.ceil(wear*4)
     for(const item of pieces[p.id]){
-      if(item.crack>cracks)continue
+      if(item.crack>cracks||b?.hit&&item.lit)continue
       const mesh=fade?fading:item.lit?lamps:walls
       mesh.setMatrixAt(mesh.count,matrix.multiplyMatrices(pose.matrix,item.m))
       mesh.setColorAt(mesh.count++,item.color)
@@ -6003,6 +6330,7 @@ function createShopShell(T,lot,block,decal,vapor){
       const z=1.35+(a.height||0)+(cam.position.y-1.35-(a.height||0))*u
       return z>=at.z-p.h/2-1.7&&z<=at.z+p.h/2+1.7
     }
+    debris(site,cam)
     walls.count=lamps.count=fading.count=0
     mark.visible=true
     for(const p of Wreck.plan.parts){
@@ -6015,17 +6343,26 @@ function createShopShell(T,lot,block,decal,vapor){
       draw(p,site.wear[p.id])
     }
     for(const b of site.chunks)draw(b.part,0,b,blocksView(b.part,b))
+    // The buffers fit a fully demolished district. Upload only the
+    // transforms actually drawn, usually just the dealership.
     for(const mesh of [walls,lamps,fading]){
-      mesh.instanceMatrix.needsUpdate=true
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+      mesh.visible=mesh.count>0
+      if(!mesh.visible)continue
+      for(const attribute of [mesh.instanceMatrix,mesh.instanceColor]){
+        attribute.clearUpdateRanges()
+        attribute.addUpdateRange(0,mesh.count*attribute.itemSize)
+        attribute.needsUpdate=true
+      }
     }
     for(let i=0;i<dust.length;i++){
       const p=site.dust[i],o=dust[i]
       o.visible=!!p
       if(!p)continue
-      o.position.set(p.x,p.z+p.age*1.5,p.y)
-      o.scale.set(2+p.age*6,1+p.age*4,1)
-      o.material.opacity=.58*(1-p.age/1.15)
+      const u=p.age/1.15
+      o.position.set(p.x+u*(i%2?1.4:-1.2),p.z+u*(i%3?2.5:.8),p.y+u*Math.sin(i))
+      o.scale.set(2+8*Math.sqrt(u),1+u*(i%3?5:2),1)
+      o.material.rotation=i*1.97+u*(i%2?.57:-.57)
+      o.material.opacity=.67*(1-u*u)
     }
   }
 }
@@ -8992,6 +9329,8 @@ function createScrapView({T,lot,V,group,mesh,box,ball,cyl,mat,basic,ink,steel,ch
   const ring=new T.TorusGeometry(1,.032,6,36)
   const cursor=mesh(root,ring,mint,0,0,0,.73,.73,.73)
   cursor.rotation.x=Math.PI/2
+  const sight=mesh(root,ring,yellow,0,0,0,.32,.32,.32)
+  box(sight,yellow,0,0,0,.19,.19,.13)
   const crown=group(root)
   for(let i=-1;i<=1;i++)box(crown,yellow,i*.095,0,0,.065,.145,.062).rotation.z=-i*.32
   cyl(crown,yellow,0,-.064,0,.203,.054)
@@ -9080,7 +9419,19 @@ function createScrapView({T,lot,V,group,mesh,box,ball,cyl,mat,basic,ink,steel,ch
     const chief=f.bots.find(o=>o.armour&&Scrap.live(o))
     crown.visible=!!chief&&!chief.move
     if(chief)crown.position.set(chief.x,2.24,chief.y)
-    cursor.visible=!!b&&Scrap.live(b)
+    sight.visible=false
+    if(!sw&&f.mode==='street'&&f.trace&&Scrap.tools[idx].radius){
+      const reach=Scrap.tools[idx].reach
+      const end=b&&Scrap.range(a,b)<=reach?b:{x:a.x+Math.cos(a.yaw)*reach,y:a.y+Math.sin(a.yaw)*reach}
+      const point=f.trace(a,end)
+      if(point!==end){
+        const yaw=Math.atan2(point.y-a.y,point.x-a.x)
+        sight.visible=true
+        sight.position.set(point.x-.23*Math.cos(yaw),1.46+a.ground,point.y-.23*Math.sin(yaw))
+        sight.lookAt(cam.position)
+      }
+    }
+    cursor.visible=!!b&&!sight.visible&&Scrap.live(b)
     if(cursor.visible){
       cursor.position.set(b.x,District.ground(b.x,b.y)+.17,b.y)
       cursor.material=b.hold>.73?pink:Scrap.range(a,b)<=Scrap.tools[f.weapon].reach?mint:yellow
@@ -9221,6 +9572,7 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
     return o
   }
   const axis=V(),origin=V()
+  const vertical=new T.Vector3(0,1,0),linkDirection=new T.Vector3(),align=new T.Quaternion()
   function drawBot(b,t,ticket){
     const {body,rig,parts,lights,pools,shadow,sparks,flash,jets}=units[b.id]??=unit(b.id===8)
     const broken=b.parts.length>0,age=b.age,floor=District.ground(b.x,b.y)+(b.id===6?.04:.16)
@@ -9246,6 +9598,15 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
         const p=b.parts[i]
         o.position.set(p.x-b.x,p.h,p.y-b.y)
         o.rotation.set(p.rx,p.ry,p.rz);o.scale.setScalar(1-ease(age,5.3,6))
+        // Align each attached limb to its current neighbour. Ease into
+        // independent tumbling just before its connector lets go.
+        const j=b.joints?.find(l=>i<3?l.i<3&&l.j<3&&(l.i===i||l.j===i):l.i===i&&l.j===i+1||l.j===i&&l.i===i-1)
+        if(j){
+          const a=b.parts[j.i],d=b.parts[j.j],sign=j.i<3&&j.j<3?1:-1
+          linkDirection.set(d.x-a.x,d.h-a.h,d.y-a.y).normalize().multiplyScalar(sign)
+          align.setFromUnitVectors(vertical,linkDirection)
+          o.quaternion.slerp(align,Math.min(1,(j.life-age)*10))
+        }
         return
       }
       const [x,h,z]=EcoPatrol.rig[i],j=(i-3)%5,side=Math.sign(x)
@@ -10396,7 +10757,16 @@ function createShowroom(canvas) {
     steel,silver,ink,dark,bright,yellow,red})
   const door=createDoorView({T,lot,crew,group,V,mesh,box,ball,beam,cyl,mat,basic,batch,glow,
     steel,silver,ink,dark,bright,yellow,red,ice,paint})
-  const fragments=new T.InstancedMesh(block,mat(0xffffff,.1),Wreck.cap)
+  // Sheared triangular chips catch light on their broken faces.
+  const chip=new T.OctahedronGeometry(.72)
+  const verts=chip.attributes.position
+  for(let i=0;i<verts.count;i++){
+    const y=verts.getY(i),z=verts.getZ(i)
+    verts.setX(i,verts.getX(i)+.4*y-.26*z)
+    verts.setY(i,y+.17*z)
+  }
+  chip.computeVertexNormals()
+  const fragments=new T.InstancedMesh(chip,mat(0xffffff,.1),Wreck.cap)
   fragments.frustumCulled=false;scene.add(fragments)
   const tint=new T.Color()
   function wreckage(world){
@@ -10527,15 +10897,14 @@ function createShowroom(canvas) {
     }else if(lot.visible){
       const a=s.car,wreck=s.world
       if(lastRun!==wreck){lastRun=wreck;lotAngle=a.yaw}
-      const [l,r]=Wreck.pillars.map(i=>wreck.broken.has(i))
       scenery.forEach((o,i)=>{
         const p=Wreck.props[i]
         o.visible=!wreck.broken.has(i)&&!(wreck.town.walk&&p.kind==='glass'&&wreck.town.walk.y<=0&&Math.abs(wreck.town.walk.x-p.x)<9)
       })
-      const progress=wreck.fall*wreck.fall
-      lintel.rotation.z=(Number(l)-Number(r))*.29*progress
-      lintel.position.y=6.3-(l&&r?4.55:1.84)*progress
-      lintel.rotation.x=progress*.23
+      const progress=wreck.fall*wreck.fall,drop=wreck.signDrop**2
+      lintel.rotation.z=(wreck.tilt||0)*.29*progress*(1-drop)
+      lintel.position.y=6.3-1.84*progress*(1-drop)-5.1*drop
+      lintel.rotation.x=progress*.23+drop*.7
       for(let j=0;j<wreck.bodies.length;j++){
         if(!j&&!car.visible)continue
         const vehicle=j?displayTrucks[j-1]:truck,body=wreck.bodies[j]
@@ -10636,8 +11005,12 @@ function createShowroom(canvas) {
         }
         const angle=a.yaw+s.orbit
         const x=foot.x-5.2*Math.cos(angle),z=foot.y-5.2*Math.sin(angle)
-        cam.position.set(x,Math.max(foot.ground+3.17,District.ground(x,z)+1.8),z)
-        cam.lookAt(foot.x,foot.ground+(foot.lift||0)*.46+(shopTeam.visible?1.59:1.15),foot.y)
+        cam.position.set(x,Math.max(foot.ground+3.17,District.ground(x,z)+1.8)+shake*.62,z)
+        const f=wreck.town.patrol.fight
+        const aiming=f?.mode==='street'&&Scrap.tools[f.weapon].radius
+        // Leave room above the target for a falling roof on wide displays.
+        const eye=aiming?Math.min(2.39,1.57+aspect*.41):shopTeam.visible?1.59:1.15
+        cam.lookAt(foot.x,foot.ground+(foot.lift||0)*.46+eye,foot.y)
       }
       stripView(wreck.town.race,a,cam,t,aspect,s.orbit)
       if(wreck.town.tow)recoveryCamera(wreck.town.tow,cam,aspect)
@@ -10649,7 +11022,7 @@ function createShowroom(canvas) {
       fleet.dance(wreck.town,s.danceTime,cam,aspect,s.orbit)
       if(door.root.visible)door.render(s,cam,w,h)
       shop(wreck.site,foot||a,cam,s.air.shot>=0)
-      lintel.visible=s.air.shot>=0||Math.abs(a.x)>13||Math.min(a.y,cam.position.z)>1||Math.max(a.y,cam.position.z)<-1
+      lintel.visible=drop<1&&(s.air.shot>=0||Math.abs((foot||a).x)>13||Math.min((foot||a).y,cam.position.z)>1||Math.max((foot||a).y,cam.position.z)<-1)
       for(let i=0;i<mist.length;i++){
         const p=s.smoke[i],o=mist[i];o.visible=!!p
         if(!p)continue
@@ -11366,6 +11739,7 @@ function scrapStep(f,input,dt){
     Wreck.walk(s.world,input,-Math.PI/2,dt)
     a.x=clamp(a.x,-4.4,4.4);a.y=clamp(a.y,26.5,32)
   }
+  if(f.mode==='street')f.trace??=(from,to)=>Wreck.trace(s.world,from,to)
   Scrap.step(f,a,input.attack,dt)
   if(f.mode!=='street'){
     const v=f.truck
@@ -11373,6 +11747,10 @@ function scrapStep(f,input,dt){
     s.load=v?.8:0;s.rpm=v?3200:800
   }
   for(const e of f.events){
+    if(e.type==='blast'){
+      Wreck.blast(s.world,a,e)
+      engine.hit(.84,75,.42)
+    }
     if(e.type==='dodge'||e.type==='win')engine.speak(e.type)
     if(e.type==='truck'){if(f.mode!=='final'||f.time>11.6)engine.speak('truck');engine.hit(.24,97,.53)}
     if(e.type==='ring'){
@@ -11751,7 +12129,6 @@ $('counter').onclick=$('shopJobs').onclick=()=>{
 }
 function lotControls(){
   const spec=s.car.spec,{walk,craft}=s.world.town
-  $('footAction').hidden=!!craft
   $('footAction').firstChild.nodeValue=walk?'Weapons ':'Exit car '
   $('pit').hidden=$('jump').hidden=!!(walk||craft)
   $('flip').hidden=!!walk||!craft&&!(spec.electric||spec.move||s.car.armoured)
@@ -12097,6 +12474,35 @@ function onFoot(tool){
   }else say('Slow down and find room beside the door.')
 }
 $('footAction').onclick=()=>onFoot()
+$('quickMap').onclick=openMap
+$('quickDrive').onclick=returnToCar
+$('quickJump').onclick=()=>Wreck.jumpFoot(s.world.town.walk)
+for(const [button,index] of [['quickRocket',3],['quickGrenade',5]]){
+  $(button).onclick=()=>{
+    const f=currentFight()
+    if(f)Scrap.select(f,index)
+    else onFoot(index)
+  }
+}
+function streetDock(f){
+  const m=s.world?.town,walk=!!m?.walk,combat=f&&f.mode!=='street'
+  const hide=s.mode!=='lot'||!m||m.craft||m.tow||m.race||m.arrival||m.patrol.ticket||m.dance||
+    s.air.shot>=0||s.world.drift?.show||s.car.push||f&&(f.huddle||f.handoff||f.bench||f.call)
+  const dock=$('streetDock')
+  const key=[!!hide,walk,!!f,!!combat,f?.weapon].join('/')
+  if(dock.dataset.state===key)return
+  dock.dataset.state=key
+  dock.hidden=!!hide
+  $('lot').classList.toggle('walking',walk)
+  if(hide)return
+  $('quickDrive').hidden=!walk||!!combat
+  $('quickMap').hidden=!!combat
+  $('footAction').hidden=!!f
+  $('quickJump').hidden=!walk||!!f
+  $('quickRocket').hidden=$('quickGrenade').hidden=!walk
+  $('quickRocket').setAttribute('aria-pressed',f?.weapon===3)
+  $('quickGrenade').setAttribute('aria-pressed',f?.weapon===5)
+}
 function interact(){
   if(s.air.shot>=0||s.car.push)return
   if(s.world.drift?.show){s.world.drift.show=null;return}
@@ -12777,6 +13183,7 @@ function hud(){
   if($('workshop').open){$('scrapHud').hidden=true;return}
   const f=currentFight()
   scrapHud(f)
+  streetDock(f)
   if(f)return
   const walk=s.world?.town.walk
   $('counter').firstChild.nodeValue=s.briefed&&s.core&&!s.tenMil?'Plug in ':'Shop jobs '
