@@ -766,8 +766,35 @@ main:not([data-scene=bay]) .scene:after{content:"";position:absolute;inset:auto 
 #brief b{color:#ff84ba}
 #workshop:has(#timeline:not([hidden])) #workDesk{background:linear-gradient(155deg,#10131d55,#18132a99),radial-gradient(ellipse at top right,#1e3858,#10152800 70%)}
 @media(max-width:415px){#timeline{grid-template-columns:repeat(3,1fr)}#timeline li{padding:5px 0}}
-#ace{position:absolute;left:3%;bottom:6%;font-size:inherit}
-#ace[aria-pressed=true]{background:#581c37;border-color:#ff61a4}
+#huntModes,#gunRack,#loadGun{position:absolute;display:flex;align-items:center;gap:6px;bottom:5%;left:3%}
+#huntModes button,#gunRack button,#loadGun,#mission #rotorWatch,#mission #pulse{font-size:clamp(10px,1.06vw,16px);min-height:40px}
+#gunRack{left:50%;transform:translateX(-50%)}
+#gunRack button{position:relative;background:#101520ef;flex-direction:column;gap:4px;min-width:10em;padding:.55em .65em .55em 2em}
+#gunRack small{color:#bdc9d8;font:.8em var(--pixel)}
+#gunRack kbd{position:absolute;left:.6em;top:50%;transform:translateY(-50%)}
+#gunRack [aria-pressed=true],#huntModes [aria-pressed=true]{background:linear-gradient(#da2334,#8c1024);border-color:#ff6570}
+#gunRack [aria-pressed=true] small{color:#ffe0b5}
+#loadGun{color:var(--amber);background:#11141ee8;border-color:#c99d59}
+#mission #rotorWatch,#mission #pulse{bottom:5%;right:3%}
+@media(max-width:900px){
+  #mission kbd{display:none}
+  #gunRack button{min-width:7.8em;padding:.55em}
+  #huntModes button,#mission #rotorWatch,#loadGun,#mission #pulse{padding:0 7px}
+}
+@media(max-width:660px){
+  #huntModes{left:4%;bottom:4.5%}
+  #gunRack{bottom:calc(4.5% + 49px)}
+  #mission #rotorWatch{bottom:4.5%;right:4%}
+  #brief b{font-size:1.23em}
+}
+@media(max-height:510px) and (orientation:landscape){
+  #mission #brief{top:29%;padding:.35em .6em}
+  #gunRack{bottom:5%}
+  #huntModes button,#gunRack button,#mission #rotorWatch,#loadGun,#mission #pulse{padding:0 6px;min-height:33px;font-size:9px}
+  #gunRack small{display:none}
+  #gunRack button{min-width:6.5em}
+  #huntModes,#gunRack{gap:3px}
+}
 #airKeys{position:absolute;top:4%;left:2%;display:flex;gap:5px}
 #airKeys #flyby{position:static}
 #hunt{font-size:12px;min-height:38px;padding:0 10px;background:#101824dd}
@@ -1074,12 +1101,20 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
   <div id="mission" hidden>
     <canvas id="sight" aria-label="Drone Hunt. Click or tap the camera drones before they photograph Chief. Arrows aim and Space fires."></canvas>
     <button id="leaveHunt">Truck view <kbd>Esc</kbd></button>
-    <button id="ace" aria-pressed="false">Ace hunt <kbd>Z</kbd></button>
+    <div id="huntModes" role="group" aria-label="Drone hunt challenge">
+      <button id="ace" aria-pressed="false">Ace hunt <kbd>Z</kbd></button>
+      <button id="fuse" aria-pressed="false">Fuse Run <kbd>C</kbd></button>
+    </div>
+    <div id="gunRack" role="group" aria-label="Choose shotgun">
+      <button id="pumpGun" aria-pressed="true"><kbd>1</kbd>Pump <small>5 shells</small></button>
+      <button id="twinGun" aria-pressed="false"><kbd>2</kbd>Double <small>2 shells</small></button>
+    </div>
+    <button id="loadGun" hidden title="Reload shotgun (F)"><span></span><kbd>F</kbd></button>
     <button id="rotorWatch">Rotor pass</button>
     <div id="rotorScene" hidden><strong id="rotorLine"></strong><button id="rotorSkip">Skip <kbd>Enter</kbd></button></div>
     <button id="pulse" hidden>Jam <kbd>E</kbd></button>
     <div id="huntScore"><span id="huntDown"></span><b id="huntPoints"></b><span id="leaks"></span></div>
-    <div id="brief"><b>GNWO &nbsp; / &nbsp; Skywatch</b><span id="briefText"></span></div>
+    <div id="brief"><b id="huntBrief">Drone hunt</b><span id="briefText"></span></div>
     <div id="verdict" hidden role="status">
       <figure id="scoop" hidden><canvas id="papShot" width="224" height="224" aria-label="Snapshot of Chief in the game"></canvas><figcaption>EXCLUSIVE</figcaption></figure>
       <div><b id="huntTitle"></b><p id="huntDetail"></p>
@@ -2115,6 +2150,13 @@ const District=(()=>{
   // are offsets from local ground, so every gate remains reachable.
   const buoys=[[397,139],[437,105],[505,142],[484,196],[462,246],[407,222],[362,188],[399,174]]
     .map(([x,y])=>({x,y}))
+  // Crates sit on the approaches, outside the buoy triggers. A clean lap
+  // still counts if the driver skirts every box or collects them out of order.
+  const crates=buoys.map((p,i)=>{
+    if(!i)return {x:389,y:131}
+    const prev=buoys[i-1],k=17/distance(prev,p)
+    return {x:p.x+(prev.x-p.x)*k,y:p.y+(prev.y-p.y)*k}
+  })
   const rings=[[27,-26,28],[122,-142,48],[264,-76,32],[355,46,40],[435,177,24]]
     .map(([x,y,h])=>({x,y,h:ground(x,y)+h}))
   // Shared with the GPU surface. Frequencies are radians per metre / second.
@@ -2149,10 +2191,35 @@ const District=(()=>{
     if(m.craft)m.wear[m.craft.id]={damage:m.craft.damage,dents:m.craft.dents}
     if(repair)delete m.wear[id]
     m.craft={...start,id,flying,vh:0,roll:0,pitch:0,damage:0,dents:[0,0,0,0],...m.wear[id],
+      crates:new Set(),combo:0,comboTime:0,
       wake:[],shock:0,next:0,time:0,lap:0,speed:0,forward:0,spin:0,vx:0,vy:0,lean:0,
       name:id==='board'?'Goblin':flying?'Diesel N X4':id==='ski'?'Jet ski':'Speedboat',h:flying?3:lake.h,outer:true}
   }
-  function sail(w,input,dt,hit){
+  function crateRun(w,c,dt,scatter){
+    c.comboTime=Math.max(0,c.comboTime-dt)
+    if(!c.comboTime)c.combo=0
+    if(w.town.call||c.speed<=7||c.crates.size===crates.length)return
+    const co=Math.cos(c.yaw),si=Math.sin(c.yaw),ski=c.id==='ski'
+    for(let i=0;i<crates.length;i++){
+      if(c.crates.has(i))continue
+      const p=crates[i],dx=p.x-c.x,dy=p.y-c.y
+      // Circle against the moving hull in its own axes. At 120 Hz even a
+      // boosted boat advances less than half a metre between contacts.
+      const along=Math.max(0,Math.abs(dx*co+dy*si)-(ski?1.29:2.45))
+      const side=Math.max(0,Math.abs(dy*co-dx*si)-(ski?.49:.991))
+      if(along*along+side*side>1.2**2)continue
+      c.crates.add(i)
+      c.splash={x:p.x,y:p.y,time:w.town.time}
+      c.combo=Math.min(4,c.combo+1);c.comboTime=6
+      const points=100+50*(c.combo-1),clear=c.crates.size===crates.length
+      w.points+=points+(clear?500:0)
+      w.town.notice=clear?'All 8 crates  +'+points+'  /  Bonus +500':
+        'Crate '+c.crates.size+'/8  •  Chain '+c.combo+'  +'+points
+      scatter(w,p.x,p.y,1.35,c.vx,c.vy,0xc48342,14,'crate')
+      break
+    }
+  }
+  function sail(w,input,dt,hit,scatter){
     const m=w.town,c=m.craft,fly=c.flying,ski=c.id==='ski'
     const steer=+input.right-input.left,gas=+input.gas-input.brake
     const boost=input.hand&&!fly
@@ -2201,6 +2268,7 @@ const District=(()=>{
       }
     }else{
       floatHull(c,m.time,dt)
+      crateRun(w,c,dt,scatter)
       // Resolve the dock in its local axes. A hard landing can buckle a hull.
       const dx=c.x-365,dy=c.y-107,along=(dx+dy)*Math.SQRT1_2,side=(dy-dx)*Math.SQRT1_2
       const l=10+(ski?1.3:3.35),b=2.5+(ski?.71:1.31)
@@ -2223,7 +2291,7 @@ const District=(()=>{
         c.lap++;w.points+=fly?1800:1250
         m.notice=(fly?'Flight':'Slalom')+'  /  '+c.time.toFixed(1)+' s  +'+(fly?1800:1250)
         c.next=0;c.time=0
-      }else m.notice=(fly?'Ring ':'Buoy ')+c.next+' / '+course.length
+      }else if(fly||c.comboTime<5.25)m.notice=(fly?'Ring ':'Buoy ')+c.next+' / '+course.length
     }
   }
   // Traffic follows the boulevard in opposite lanes. Corners have a radius
@@ -2347,7 +2415,7 @@ const District=(()=>{
       }
     }
   }
-  return {dance,turnout,clearing,rocks,office,chief,waves,water,lake,shore,port,dock,spur,buoys,rings,board,sail,N,side,heights,spacing,ground,trailY,limit,open,blocks,roads,gates,nodes,length,trail,peak,
+  return {dance,turnout,clearing,rocks,office,chief,waves,water,lake,shore,port,dock,spur,buoys,crates,rings,board,sail,N,side,heights,spacing,ground,trailY,limit,open,blocks,roads,gates,nodes,length,trail,peak,
     places,parking,depot,delivery,create,step,surface,distance,onRing,heading,radius}
 })()
 if(typeof module!=='undefined')module.exports=District
@@ -2577,7 +2645,7 @@ const Recovery=(()=>{
     a.x=t.x+t.dx*pull;a.y=t.y+t.dy*pull
     D.surface(a)
     if(t.time<duration)return false
-    Object.assign(a,D.places[0],{damage:0,dents:[0,0,0,0],shock:0,hit:0,kick:0,bounce:0,gear:1,
+    Object.assign(a,D.places[0],{damage:0,dents:[0,0,0,0],fascia:null,shock:0,hit:0,kick:0,bounce:0,gear:1,
       chain:0,slide:0,lean:0,steer:0,pitch:0,reverse:false,launch:0,rollout:0,rpm:800})
     w.stunt=null;m.tow=null
     D.step(w,a,0)
@@ -2688,7 +2756,7 @@ const Wreck=(()=>{
   const officeDoor=plan.bases.find(p=>p.building===3&&p.face==='south'&&p.x===town.chief.x)
   function chassis(car,x,y,yaw,tune){
     return Object.assign(car,{x,y,yaw,tune,height:0,airborne:false,pitch:0,lean:0,bounce:0,vx:0,vy:0,spin:0,hit:0,roll:0,
-      dents:[0,0,0,0],damage:0,kick:0,shock:0,chain:0})
+      dents:[0,0,0,0],fascia:null,damage:0,kick:0,shock:0,chain:0})
   }
   const pad={x:-45,y:-25,r:15}
   const poles=[-1,1].map(d=>({x:pad.x+d*6,y:pad.y-1,w:.75,d:.75,
@@ -2910,7 +2978,68 @@ const Wreck=(()=>{
       w.shake=Math.min(1,force/23)
       alert(w,c.flying?'rotor':'hull',force)
       scatter(w,x,y,.38,c.vx,c.vy,c.flying?0xbdefff:0x3daeff,8,'steel')
-    })
+    },scatter)
+  }
+  // Each pickup bumper has two brackets. Corners are ordered by model-space
+  // Z, opposite the lateral offset in the simulation. Keep this wear with the
+  // vehicle through swaps, independent of the four broad mechanical zones.
+  const lampLimit=.28
+  function cornerHit(w,a,u,v,amount){
+    const end=u>0?0:1,dir=end?-1:1,co=Math.cos(a.yaw),si=Math.sin(a.yaw)
+    const panels=a.fascia??=[]
+    const p=panels[end]??={wear:[0,0],loose:0,angle:0,rate:0,delay:0,cool:0}
+    const bias=clamp(-v/.92,-1,1)
+    for(let i=0;i<2;i++){
+      const sign=i*2-1,old=p.wear[i]
+      p.wear[i]=Math.min(1,old+amount*(1+.9*bias*sign))
+      if(old<lampLimit&&p.wear[i]>=lampLimit){
+        scatter(w,a.x+co*dir*2.78+si*sign*.85,a.y+si*dir*2.78-co*sign*.85,
+          1.25,a.vx,a.vy,end?0xff3422:0xffeda1,5,'glass')
+      }
+    }
+    if(p.gone||p.delay)return
+    const [minus,plus]=p.wear
+    if(minus>=.38&&plus>=.38||p.loose&&amount>.19){
+      p.gone=true
+      const x=a.x+co*dir*2.7,y=a.y+si*dir*2.7
+      if(w.debris.length===cap)w.debris.shift()
+      w.debris.push({bumper:true,x,y,h:.84+lift(a)-Math.sin(p.angle),base:town.ground(x,y),
+        vx:a.vx*.62+co*dir*3,vy:a.vy*.62+si*dir*3,vz:2.4,
+        rot:Math.PI/2-a.yaw,spin:bias*6+dir*2,life:4.5,w:2,d:.32,b:.19,color:0xc0cedc})
+    }else if(!p.loose&&Math.max(minus,plus)>=.38){
+      p.loose=plus>minus?1:-1
+      p.rate=1.35;p.delay=.18
+    }
+  }
+  function lift(a){return a.tune===2?.29:a.tune===1?.1:0}
+  function dragBumper(w,a,dt){
+    for(let end=0;end<2;end++){
+      const p=a.fascia[end]
+      if(!p?.loose||p.gone)continue
+      p.delay=Math.max(0,p.delay-dt)
+      p.cool=Math.max(0,p.cool-dt)
+      // Gravity about the surviving bracket. The road limits the free end
+      // at its current ride height, pitch and roll. Rebound dissipates energy.
+      const f=end?-2.67:2.76,l=p.loose
+      const clearance=.72+lift(a)+a.height+f*a.pitch-l*a.lean
+      const limit=Math.asin(clamp(clearance*.5,.04,.92))
+      p.rate+=(6.8*Math.cos(p.angle)-p.rate*1.6)*dt
+      p.angle+=p.rate*dt
+      if(p.angle<limit)continue
+      p.angle=limit;p.rate*=-.44
+      const speed=Math.hypot(a.vx,a.vy)
+      if(speed<2.5||a.height||p.cool)continue
+      p.cool=.07
+      const co=Math.cos(a.yaw),si=Math.sin(a.yaw),z=l*(2*Math.cos(limit)-1)
+      const x=a.x+co*f+si*z,y=a.y+si*f-co*z
+      for(let j=0;j<3;j++){
+        if(w.debris.length===cap)w.debris.shift()
+        w.debris.push({spark:true,x,y,base:town.ground(x,y),h:.12,
+          vx:a.vx*.36+si*l*j,vy:a.vy*.36-co*l*j,vz:1.1+j*.76,
+          life:.16+j*.049,rot:-Math.atan2(a.vy,a.vx),spin:0,
+          color:j?0xffaa31:0xfff5be,w:Math.min(.65,.17+speed*.017),b:.04,d:.04})
+      }
+    }
   }
   function damage(w,a,x,y,force){
     if(a.armoured)force*=.45
@@ -2925,8 +3054,10 @@ const Wreck=(()=>{
     a.shock=.26;a.kick=(u>0?1:-1)*amount
     a.hit=.26;a.chain=0
     if(a===w.bodies[0])w.shake=Math.min(1,force/22)
+    const pickup=a.spec?.id==='pickup'||!a.spec&&w.bodies.includes(a)
+    if(pickup&&(side<2||Math.abs(u)>1.28))cornerHit(w,a,u,v,side<2?amount:amount*.72)
     if(before<.54&&after>=.54){
-      scatter(w,x,y,.9,a.vx||0,a.vy||0,0xa1aabb,8,side<2?'bumper':'steel')
+      scatter(w,x,y,.9,a.vx||0,a.vy||0,0xa1aabb,8,!pickup&&side<2?'bumper':'steel')
       w.points+=120
     }
   }
@@ -2971,6 +3102,11 @@ const Wreck=(()=>{
       damage(w,a,x,y,normal*(glass?.21:pillar?.82:resistance))
       const drag=resistance/Math.max(1,a.spec?.mass||1)
       a.vx+=nx*normal*drag;a.vy+=ny*normal*drag
+      // A clipped post tugs the struck corner around even when it breaks.
+      if(pillar||obj.kind==='rail'){
+        const arm=(x-a.x)*ny-(y-a.y)*nx
+        a.spin+=clamp(arm*normal*drag*.21,-1.6,1.6)
+      }
       return
     }
     a.x+=nx*depth;a.y+=ny*depth
@@ -3009,6 +3145,13 @@ const Wreck=(()=>{
     damage(w,a,x,y,impulse*ia);damage(w,b,x,y,impulse*ib)
     a.vx+=nx*impulse*ia;a.vy+=ny*impulse*ia;a.spin+=spinA*impulse*.26*ia
     b.vx-=nx*impulse*ib;b.vy-=ny*impulse*ib;b.spin-=spinB*impulse*.26*ib
+    // Scrub along the tangent at the same contact patch. Bound friction by
+    // the normal impulse so a glancing hit cannot glue two vehicles together.
+    const ta=(x-a.x)*nx+(y-a.y)*ny,tb=(x-b.x)*nx+(y-b.y)*ny
+    const slide=(b.vy-a.vy)*nx-(b.vx-a.vx)*ny+b.spin*tb-a.spin*ta
+    const friction=clamp(slide/(ia+ib+.26*(ia*ta**2+ib*tb**2)),-.24*impulse,.24*impulse)
+    a.vx-=ny*friction*ia;a.vy+=nx*friction*ia;a.spin+=ta*friction*.26*ia
+    b.vx+=ny*friction*ib;b.vy-=nx*friction*ib;b.spin-=tb*friction*.26*ib
     if(normal>4){
       scatter(w,x,y,1,nx*normal,ny*normal,0xffb228,6,'steel')
       alert(w,'truck',normal)
@@ -3197,6 +3340,7 @@ const Wreck=(()=>{
         }
         town.step(w,a,dt)
       }
+      if(a.fascia)dragBumper(w,a,dt)
       a.speed=Math.hypot(a.vx,a.vy)
       if(!i&&w.drift)driftStep(w,a,dt)
     }
@@ -3263,7 +3407,7 @@ const Wreck=(()=>{
     }
     town.surface(p)
   }
-  return {create,step,trace,blast,sail,streets,officeDoor,getOut,jumpFoot,walk,jetJump,pad,poles,ramp,pillars,props,buildings,outline,cap,scatter,animate,plan}
+  return {create,step,trace,blast,sail,streets,officeDoor,getOut,jumpFoot,walk,jetJump,pad,poles,ramp,pillars,props,buildings,outline,cap,scatter,animate,plan,lampLimit}
 })()
 if(typeof module!=='undefined')module.exports=Wreck
 
@@ -3403,7 +3547,11 @@ const Motor = (() => {
       car.launch=gas&&!brake?Math.max(0,car.launch-dt*1.5):0
     }
     if(car.dirt&&!car.hop){
-      forward-=Math.sin(car.slope)*dt*8
+      // Hold a stopped truck on a moderate grade until the driver pulls
+      // away. Otherwise it rolls past the dock while the player reads "Boat".
+      const parked=!gas&&!brake&&!active&&Math.abs(forward)<.08&&Math.abs(side)<.08&&Math.abs(car.slope)<.29
+      if(parked)forward=0
+      else forward-=Math.sin(car.slope)*dt*8
       forward*=Math.exp(-dt*(rough?(offroad?.18:.61):.084))
     }
     forward=Math.max(-9,forward)
@@ -3661,6 +3809,7 @@ class DieselSound {
     const samples=noise.getChannelData(0)
     for(let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1
     this.noise=noise
+    this.huntSounds=new Map()
     this.block=layer(loop(cycle),'lowpass',1500,.6)
     this.sub=layer(ctx.createOscillator(),'lowpass',220,.8)
     this.sub.source.type='triangle'
@@ -3764,6 +3913,83 @@ class DieselSound {
     env.gain.exponentialRampToValueAtTime(.001,t+duration)
     src.connect(filter).connect(env).connect(this.master)
     src.start();src.stop(t+duration)
+  }
+  shotgun(weapon,event='fire'){
+    if(!this.enabled)return
+    const ctx=this.ctx,key=weapon+'-'+event
+    if(event==='empty'){
+      if(ctx.currentTime<this.nextClick)return
+      this.nextClick=ctx.currentTime+.16
+    }
+    if(!this.huntSounds.has(key))this.huntSounds.set(key,this.huntClip(weapon==='double',event))
+    const source=ctx.createBufferSource()
+    source.buffer=this.huntSounds.get(key)
+    source.playbackRate.value=.98+.04*Math.random()
+    source.connect(this.master)
+    source.start()
+  }
+  // One short mono buffer per cue. The clacks follow the action even when
+  // a frame stalls. A last shot and its automatic reload start together.
+  huntClip(double,event){
+    const rate=this.ctx.sampleRate,noise=this.noise.getChannelData(0)
+    const length=event==='load'?(double?1:.86):event==='fire'?.52:.09
+    const clip=this.ctx.createBuffer(1,Math.ceil(rate*length),rate),pcm=clip.getChannelData(0)
+    const tau=2*Math.PI
+    let offset=0
+    // Band-limited noise with a short attack and exponential decay.
+    function burst(start,volume,low,high,decay){
+      const a=1-Math.exp(-tau*low/rate),b=1-Math.exp(-tau*high/rate)
+      let body=0,air=0
+      const at=Math.round(start*rate),end=Math.min(pcm.length,at+7*decay*rate)
+      for(let i=at;i<end;i++){
+        const t=(i-at)/rate
+        air+=b*(noise[offset++%noise.length]-air)
+        body+=a*(air-body)
+        pcm[i]+=volume*(air-body)*Math.min(1,t*1300)*Math.exp(-t/decay)
+      }
+    }
+    function strike(start,gain,hz){
+      burst(start,gain,340,7600,.009)
+      const at=Math.round(start*rate),end=Math.min(pcm.length,at+rate*.072)
+      for(let i=at;i<end;i++){
+        const t=(i-at)/rate,p=t*tau*hz
+        pcm[i]+=gain*.31*(Math.sin(p)+.47*Math.sin(2.73*p))*Math.exp(-t*86)
+      }
+    }
+    if(event==='fire'){
+      // Sharp report, falling low end and a diffuse return off the shop.
+      burst(0,.81,540,8100,.016)
+      burst(.003,1.5,85,double?1450:1920,double?.064:.047)
+      burst(.071,.52,160,1200,.061)
+      const hz=double?66:86
+      for(let i=0;i<rate*.36;i++){
+        const t=i/rate,p=tau*(hz*t+1.9*(1-Math.exp(-t*68)))
+        pcm[i]+=.48*(Math.sin(p)+.3*Math.sin(2.1*p))*Math.exp(-t*(double?18:24))
+      }
+      if(!double){
+        burst(.165,.38,780,4900,.038)
+        strike(.212,.56,735)
+        burst(.264,.42,550,3900,.034)
+        strike(.325,.65,472)
+        strike(.338,.31,1470)
+      }
+    }else if(event==='load'){
+      if(double){
+        strike(.212,.49,470)
+        strike(.274,.24,2100)
+        strike(.492,.34,1410)
+        strike(.566,.32,1220)
+        strike(.844,.61,366)
+        strike(.855,.42,820)
+      }else{
+        burst(.404,.34,550,3500,.033)
+        strike(.476,.39,1100)
+        burst(.602,.38,530,3200,.04)
+        strike(.727,.52,640)
+      }
+    }else strike(0,.4,double?754:1120)
+    for(let i=0;i<pcm.length;i++)pcm[i]=.79*Math.tanh(pcm[i])
+    return clip
   }
   mix(rpm,load,boost,stage,slide,lot,fight,air,car,angle,town){
     if(!this.enabled)return
@@ -4411,10 +4637,23 @@ function drawStreetPlan(g,s,scale,full){
   for(const [p,color] of [[dest,'#64ffb5'],[D.peak,'#ffb42a'],[D.gates[m.next],'#7be7ff']]){
     dot(p,color,Math.max(6,10/scale));dot(p,'#0f2030',Math.max(3,5/scale))
   }
-  if(m.craft){
+  if(m.craft&&!m.call){
     const course=m.craft.flying?D.rings:D.buoys
     for(const p of course)dot(p,'#e7efff',Math.max(2.4,4/scale))
     dot(course[m.craft.next],'#ffbd21',Math.max(5,10/scale))
+    if(!m.craft.flying)D.crates.forEach((p,i)=>{
+      if(m.craft.crates.has(i))return
+      const r=Math.max(1.35,3.8/scale)
+      g.fillStyle='#ff7f24';g.fillRect(p.x-r,p.y-r,2*r,2*r)
+      line([{x:p.x-r,y:p.y-r},{x:p.x+r,y:p.y+r}],'#50281d',r*.48)
+      line([{x:p.x-r,y:p.y+r},{x:p.x+r,y:p.y-r}],'#50281d',r*.48)
+    })
+  }
+  if(m.call?.goal){
+    const color=m.call.hooked?'#54ffb8':'#ffbe42'
+    dot(m.call.goal,color,Math.max(6,10/scale))
+    dot(m.call.goal,'#152331',Math.max(3,5/scale))
+    if(m.call.hooked)line([m.craft||s.car,m.call.load],color,2/scale)
   }
   if(scale<=2){
     g.fillStyle='#e93e50';g.fillRect(-25,-45,42,45)
@@ -4460,7 +4699,7 @@ function drawAtlas(g,full){
     g.fillStyle='#32c8ff';g.fillText('● SWAP',452,h-32)
     g.fillStyle='#64ffb5';g.fillText(m.job?'● DROP OFF':'● PARTS',765,h-32)
   }else{
-    const target=m.craft?(m.craft.flying?District.rings:District.buoys)[m.craft.next]:m.job?District.delivery:a.track?District.gates[m.next]:a.dirt?District.peak:null
+    const target=m.call?.goal||(m.craft?(m.craft.flying?District.rings:District.buoys)[m.craft.next]:m.job?District.delivery:a.track?District.gates[m.next]:a.dirt?District.peak:null)
     if(target&&District.distance(a,target)*k>104){
       g.translate(w/2,h/2);g.rotate(Math.atan2(target.y-a.y,target.x-a.x))
       g.beginPath();g.moveTo(94,-11);g.lineTo(107,0);g.lineTo(94,11)
@@ -4969,7 +5208,20 @@ const Art=(()=>{
         ctx.fillRect(-2.8,-1.15,5.6,2.3)
         ctx.fillStyle=a.damage?'#c4422b':'#1b1e27'
         ctx.fillRect(.39,-1,.95,2)
-        if(full){ctx.fillStyle='#fff6b4';ctx.fillRect(2.8,-1,1.3,2)}
+        if(full)for(let end=0;end<2;end++){
+          const panel=a.fascia?.[end],dir=end?-1:1
+          for(let j=0;j<2;j++){
+            const wear=panel?.wear[j]||0
+            ctx.fillStyle=wear>=Wreck.lampLimit?'#231e23':end?'#ff3626':'#fff6b4'
+            ctx.fillRect(dir*(2.55-wear*.46),j?-1:.51,end?-.43:1.06,.5)
+          }
+          if(!panel?.gone){
+            ctx.save();ctx.translate(dir*2.78,0)
+            ctx.rotate(-dir*(panel?.loose||0)*(panel?.angle||0))
+            ctx.fillStyle='#cbd3df';ctx.fillRect(-.14,-1.12,.28,2.24)
+            ctx.restore()
+          }
+        }
       }
       ctx.restore()
     })
@@ -5807,25 +6059,46 @@ function createCrew({group,box,ball,cyl,beam,V,mat,basic,batch,ink,steel,dark,br
 // Camera-space positions are fractions of the door view. Input, both renderers
 // and the shutter clock share the same targets, even across a screen rotation.
 const Hunt=(()=>{
-  const total=12
-  function create(ace=false){
-    return {ace,total:ace?24:total,loss:ace?2:3,charge:0,pulse:0,time:0,phase:'ready',next:0,down:0,photos:0,score:0,streak:0,shots:0,
-      x:.5,y:.5,targets:[{id:0,x:.5,y:.5,age:0,limit:ace?2.3:4.5,bank:0,ace}],effects:[],cool:0,flash:0}
+  const total=12,roundTime=30
+  const guns={
+    pump:{capacity:5,cycle:.38,reloadTime:.88,cone:.73,pellets:9},
+    double:{capacity:2,cycle:.17,reloadTime:1.02,cone:1.39,pellets:15}
+  }
+  function create(ace=false,weapon='pump',rush=false){
+    const gun=guns[weapon]
+    const g={ace:ace&&!rush,rush,weapon,capacity:gun.capacity,ammo:gun.capacity,cycle:gun.cycle,reloadTime:gun.reloadTime,reload:0,
+      total:ace?24:total,loss:ace?2:3,charge:0,pulse:0,time:0,phase:'ready',next:0,down:0,photos:0,score:0,streak:0,shots:0,
+      x:.5,y:.5,targets:[{id:0,x:.5,y:.5,age:0,limit:ace?2.3:4.5,bank:0,ace}],effects:[],cool:0,flash:0,
+      volleys:0,chains:0,remaining:roundTime}
+    if(rush)formation(g)
+    return g
+  }
+  function spread(g,w,h){return size(w,h)*guns[g.weapon].cone}
+  function reload(g){
+    if(g.phase!=='play'||g.cool>0||g.reload>0||g.ammo===g.capacity)return false
+    g.reload=g.reloadTime
+    return true
   }
   function size(w,h){
     return Math.max(22,Math.min(68,Math.min(w,h)*.091))
   }
   function ended(g){return g.phase==='won'||g.phase==='lost'}
-  function resolve(g,d,photo){
+  function resolve(g,d,photo,arc){
     g.targets.splice(g.targets.indexOf(d),1)
     let points=0
     if(photo){
       g.streak=0;g.photos++;g.flash=.24
     }else{
       points=100+25*Math.min(4,g.streak++)
-      g.down++;g.score+=points;g.charge=Math.min(3,g.charge+1)
+      if(arc)points+=75
+      g.down++;g.score+=points
+      if(!g.rush)g.charge=Math.min(3,g.charge+1)
     }
-    g.effects.push({x:d.x,y:d.y,photo,points,age:0})
+    g.effects.push({x:d.x,y:d.y,photo,points,age:0,arc,drift:(d.x-g.x)*9+(d.bank||0)*4})
+    if(g.rush){
+      if(!g.targets.length)g.next=g.time+.43
+      return
+    }
     if(g.photos>=g.loss)g.phase='lost'
     else if(g.photos+g.down===g.total){
       g.phase='won'
@@ -5839,44 +6112,106 @@ const Hunt=(()=>{
     if(g.phase!=='play'||g.charge<3||g.pulse>0)return false
     g.pulse=g.ace?1.22:2.45;g.charge=0;return true
   }
+  // A tight mechanical pattern and a wider second barrel. The reticle and
+  // simulation use the same CSS radius on portrait and landscape displays.
   function fire(g,w,h){
-    if(ended(g)||g.cool>0)return
+    if(ended(g)||g.intro||g.cool>0||g.reload>0||w<=0||h<=0)return
     if(g.phase==='ready'){g.phase='play';g.next=1.1}
-    g.cool=.16
+    g.cool=g.cycle
     g.shots++
-    let best=1,hit
-    for(const d of g.targets){
-      const r=radius(d,w,h)
-      const error=Math.hypot((g.x-d.x)*w/(r*1.14),(g.y-d.y)*h/Math.max(23,r*.85))
-      if(error<best){best=error;hit=d}
+    if(--g.ammo===0)g.reload=g.reloadTime
+    const pellets=[],hits=new Map(),count=guns[g.weapon].pellets,cone=spread(g,w,h)
+    for(let i=0;i<count;i++){
+      const a=2.4*i+g.shots*.58,r=cone*Math.sqrt(i/(count-1))
+      const x=g.x+r*Math.cos(a)/w,y=g.y+r*Math.sin(a)/h
+      pellets.push({x,y})
+      let best=1,hit
+      for(const d of g.targets){
+        const b=radius(d,w,h)
+        const error=Math.hypot((x-d.x)*w/(b*1.07),(y-d.y)*h/Math.max(17,b*.75))
+        if(error<best){best=error;hit=d}
+      }
+      if(hit)hits.set(hit,(hits.get(hit)||0)+1)
     }
-    g.shot={x:g.x,y:g.y,hit:!!hit}
-    if(hit?.shield>0&&!g.pulse&&(g.ace||g.charge<3)){
-      hit.shield--
-      g.effects.push({x:hit.x,y:hit.y,shield:true,age:0})
-    }else if(hit){
-      g.shot.pierce=!!hit.boss
-      resolve(g,hit,false)
+    const shot=g.shot={x:g.x,y:g.y,hit:!!hits.size,pellets,down:0}
+    const before=g.down
+    // Resolve the capacitor first. A wingman struck by the same blast can
+    // only be counted once, even when both tethers are live.
+    for(const [d,n] of hits){
+      if(!d.fuse||!d.live||n<2)continue
+      resolve(g,d,false)
+      for(const wing of [...g.targets])resolve(g,wing,false,{x:d.x,y:d.y})
+      if(g.down-before>1)g.chains++
+      break
     }
-    else g.streak=0
-    return g.shot
+    for(const [d,n] of hits){
+      if(!g.targets.includes(d))continue
+      if(n<2&&!d.clipped){
+        d.clipped=true;d.knock=d.x>=g.x?1:-1
+        g.effects.push({x:d.x,y:d.y,clip:true,age:0})
+      }else if(d.shield>0&&!g.pulse&&(g.ace||g.charge<3)){
+        d.shield--
+        g.effects.push({x:d.x,y:d.y,shield:true,age:0})
+      }else{
+        if(d.boss)shot.pierce=true
+        resolve(g,d,false)
+      }
+    }
+    if(!hits.size)g.streak=0
+    shot.down=g.down-before
+    return shot
+  }
+  // Fuse Run is an independent score attack. Wait for the pair to link,
+  // or pick them off early while the centre target still holds steady.
+  function formation(g){
+    const wave=g.volleys++,limit=Math.max(1.65,3.2-wave*.105)
+    g.targets=[0,-1,1].map((side,i)=>({id:wave*3+i,side,wave,age:0,limit,fuse:!side}))
+    for(const d of g.targets)positionWing(d)
+  }
+  function positionWing(d){
+    const u=d.age/d.limit,t=d.wave*2.37+u*3.9
+    const join=d.wave===0?1:Math.min(1,Math.max(0,(u-.07)*3))
+    d.live=join===1
+    d.x=.5+.198*Math.sin(t)+d.side*(.245-.092*join)
+    d.y=.5+.11*Math.sin(t*1.52)+d.side*(.18-.08*join)*Math.cos(t*.49)+.051*Math.abs(d.side)
+    d.bank=.31*Math.cos(t)*d.side
+  }
+  function knockback(d,dt){
+    if(!d.clipped)return
+    d.x+=.048*d.knock;d.y+=.019*Math.sin(d.age*19)
+    d.bank+=.45*d.knock
+    d.knock*=Math.exp(-dt*3)
   }
   function step(g,dt){
     g.cool=Math.max(0,g.cool-dt)
+    if(g.reload>0){
+      g.reload=Math.max(0,g.reload-dt)
+      if(!g.reload)g.ammo=g.capacity
+    }
     g.flash=Math.max(0,g.flash-dt)
     for(let i=g.effects.length-1;i>=0;i--)if((g.effects[i].age+=dt)>.65)g.effects.splice(i,1)
     if(g.phase!=='play')return
     g.pulse=Math.max(0,g.pulse-dt)
     if(g.pulse>0)dt*=.22
     g.time+=dt
+    if(g.rush){
+      g.remaining=Math.max(0,roundTime-g.time)
+      if(!g.remaining){g.phase='won';return}
+      if(!g.targets.length&&g.time>=g.next)formation(g)
+      for(const d of g.targets){d.age+=dt;positionWing(d);knockback(d,dt)}
+      if(g.targets.length&&g.targets[0].age>=g.targets[0].limit){
+        g.streak=0;g.targets.length=0;g.next=g.time+.2
+      }
+      return
+    }
     const id=g.down+g.photos+g.targets.length
     if(id<g.total&&g.time>=g.next&&g.targets.length<3){
       const wave=Math.floor(id/4)
       const boss=id===g.total-1
-      const limit=g.ace?(boss?2.35:2.32-wave*.18):(boss?4.4:4.1-wave*.58)
+      const limit=g.ace?(boss?3.85:2.32-wave*.106):(boss?4.4:4.1-wave*.58)
       const shield=boss?(g.ace?4:2):g.ace&&id>=12&&id%3===0?1:0
       g.targets.push({id,boss,shield,age:0,limit,ace:g.ace})
-      g.next=g.time+(g.ace?.79-wave*.077:1.55-wave*.36)
+      g.next=g.time+(g.ace?.79-wave*.036:1.55-wave*.36)
     }
     for(let i=g.targets.length-1;i>=0;i--){
       const d=g.targets[i],id=d.id,u=(d.age+=dt)/d.limit
@@ -5899,18 +6234,32 @@ const Hunt=(()=>{
         d.x+=.094*feint;d.y=Math.max(.19,Math.min(.79,d.y+.087*Math.cos(17*u+id)))
         d.bank+=feint*.45
       }
+      knockback(d,dt)
       if(u>=1)resolve(g,d,true)
       if(ended(g))break
     }
   }
-  return {total,create,size,radius,step,fire,jam,ended}
+  return {total,create,size,radius,spread,step,fire,reload,jam,ended}
 })()
 if(typeof module!=='undefined')module.exports=Hunt
 
 </script>
 <script>
+// Both views use the firing clock, even when the jammer slows the drones.
+function huntMotion(g){
+  const twin=g.weapon==='double',age=g.cool>0?g.cycle-g.cool:Infinity
+  const load=g.reload>0?1-g.reload/g.reloadTime:0
+  const kick=Math.max(0,1-age/.17)**2
+  const rack=twin?0:Math.sin(Math.PI*Math.min(1,Math.max(0,(age-.08)/.28)))**2
+  const open=Math.sin(Math.PI*Math.max(0,(load-.11)/.89))
+  const aim=age<.075?g.shot:g
+  // Dip the stock for a low pass directly over the player's right shoulder.
+  const tuck=Math.max(0,Math.min(1,(aim.y-.49)*4.3))*Math.max(0,1-Math.abs(aim.x-.75)*3.6)
+  return {twin,kick,rack,open,age,load,aim,tuck}
+}
+
 // In the door camera, a metre at depth one spans the height of the image.
-// Mount the pilot and launcher to that camera while the lot moves below.
+// Mount the pilot and shotgun to that camera while the lot moves below.
 function createDoorView({T,lot,crew,group,V,mesh,box,ball,beam,cyl,mat,basic,batch,glow,
   steel,silver,ink,dark,bright,yellow,red,ice,paint}){
   const root=group(lot),mount=group(root),gun=group(root)
@@ -5922,22 +6271,92 @@ function createDoorView({T,lot,crew,group,V,mesh,box,ball,beam,cyl,mat,basic,bat
   box(mount,ink,.39,.32,-.14,.083,.164,.072)
   box(mount,dark,.51,.084,-.018,.168,.231,.583)
   for(let i=0;i<5;i++)box(mount,i%2?ice:red,.462,.21,-.26+i*.099,.04,.018,.046)
-  // Short red arcade launcher with a vented cowling and luminous muzzle.
-  function barrel(parent,m,z,r,len){
-    const piece=cyl(parent,m,0,0,z,r,len,r,24)
+  function barrel(parent,m,z,r,len,x=0,y=0,r2=r){
+    const piece=cyl(parent,m,x,y,z,r,len,r2,20)
     piece.rotation.x=Math.PI/2
     return piece
   }
-  barrel(gun,ink,.16,.086,.424)
-  barrel(gun,paint,.053,.097,.228)
-  for(const z of [.001,.124,.212,.251,.291,.32])barrel(gun,dark,z,.09,.016)
-  barrel(gun,steel,.335,.078,.045)
-  barrel(gun,ice,.364,.076,.012)
-  barrel(gun,ink,.385,.073,.033)
-  box(gun,ink,0,.089,.061,.064,.039,.2)
-  for(let j=0;j<4;j++)box(gun,j===3?yellow:ice,0,.111,j*.032,.039,.006,.018)
-  const muzzle=glow(gun,0,.034,.421,0x80efff,.49,.88)
-  batch(gun)
+  const blueSteel=mat(0x314053,.32),brass=mat(0xd49439,.17)
+  const walnut=mat(0x8d4021,.08),leather=mat(0x4d2218),copper=mat(0xd56b31,.09)
+  const pump=group(gun),slide=group(pump),coach=group(gun),hinge=group(coach,0,-.054,.112)
+  // Raised rib, luminous front bead and interrupted highlights along blued steel.
+  function sights(parent,y,end,metal){
+    box(parent,metal,0,y,end/2,.015,.008,end)
+    for(let i=0;i<10;i++)box(parent,metal,0,y-.009,(i+.5)*end/10,.013,.012,.022)
+    box(parent,ink,0,y+.011,end-.043,.018,.019,.042)
+    ball(parent,yellow,0,y+.022,end-.056,.007,.006,.013)
+  }
+  // The pump's receiver has a rounded crown, machined rails and a shell saddle.
+  barrel(pump,ink,-.34,.061,.45,0,-.039,.071)
+  barrel(pump,blueSteel,-.003,.051,.266)
+  box(pump,ink,0,-.048,-.003,.102,.092,.26)
+  box(pump,paint,0,.051,.003,.032,.009,.244)
+  for(let i=0;i<9;i++)box(pump,dark,0,.062,i*.023-.111,.063,.013,.015)
+  for(const sign of [-1,1]){
+    box(pump,steel,sign*.042,.028,-.01,.007,.008,.233)
+    box(pump,paint,sign*.025,.076,-.089,.012,.027,.027)
+    box(pump,bright,sign*.025,.078,-.104,.006,.006,.003)
+  }
+  for(let i=0;i<4;i++){
+    const z=i*.045-.082
+    cyl(pump,paint,.069,-.023,z,.019,.111)
+    cyl(pump,brass,.069,.024,z,.02,.027)
+    cyl(pump,yellow,.069,.038,z,.021,.004)
+    cyl(pump,ink,.069,.041,z,.007,.003)
+  }
+  box(pump,dark,.084,-.027,-.013,.017,.033,.19)
+  barrel(pump,blueSteel,.443,.025,.634,0,0,.032)
+  barrel(pump,steel,.327,.022,.405,0,-.059)
+  for(const z of [.509,.523,.537])barrel(pump,ink,z,.027,.01,0,-.059)
+  box(pump,dark,0,-.031,.508,.041,.036,.025)
+  barrel(pump,dark,.726,.029,.078)
+  for(const z of [.699,.751])barrel(pump,paint,z,.03,.011)
+  sights(pump,.039,.756,dark)
+  barrel(slide,paint,0,.05,.199,0,-.058)
+  for(let i=-5;i<=5;i++)barrel(slide,ink,i*.019,.055,.013,0,-.058)
+  for(const z of [-.106,.106])barrel(slide,dark,z,.062,.017,0,-.058)
+  // A short side-by-side with a hinged breech, brass inlay and walnut furniture.
+  barrel(coach,walnut,-.282,.066,.543,0,-.031,.05)
+  barrel(coach,brass,-.052,.063,.012,0,-.021)
+  barrel(coach,silver,-.001,.062,.092,0,-.018)
+  box(coach,steel,0,-.051,.052,.123,.054,.126)
+  box(coach,dark,0,.045,-.055,.029,.014,.126).rotation.y=.18
+  cyl(coach,brass,0,.055,-.014,.012,.006)
+  const chambers=[]
+  for(const side of [-1,1]){
+    const x=side*.032
+    barrel(hinge,blueSteel,.259,.027,.63,x,.054,.034)
+    for(const z of [-.047,.042,.547])barrel(hinge,brass,z,z>.5?.028:.035,.009,x,.054)
+    barrel(hinge,ink,-.057,.028,.006,x,.054)
+    const shell=group(hinge,x,.054,-.061)
+    barrel(shell,brass,0,.023,.006)
+    barrel(shell,ink,-.004,.007,.003)
+    chambers.push(shell)
+    box(hinge,steel,x,.084,.097,.004,.002,.273)
+    box(coach,brass,x,.032,-.012,.019,.013,.019).rotation.y=.785
+    cyl(coach,brass,side*.064,-.051,.084,.018,.008).rotation.z=Math.PI/2
+  }
+  barrel(hinge,walnut,.152,.046,.296,0,.012,.059)
+  for(let i=0;i<14;i++)barrel(hinge,i%4?leather:copper,.042+i*.016,.058-i*.0007,.005,0,.012)
+  barrel(hinge,brass,.301,.047,.013,0,.012)
+  sights(hinge,.091,.565,brass)
+  // Gloved support hand follows the moving fore-end. Keep the knuckles below the sight.
+  function glove(parent,y,z){
+    ball(parent,ink,.017,y,z,.073,.052,.077)
+    for(let i=0;i<4;i++){
+      ball(parent,dark,-.046,y+.034,z+.05-i*.032,.029,.052,.019)
+    }
+    ball(parent,dark,.059,y+.05,z,.027,.032,.071).rotation.x=-.34
+    box(parent,paint,.081,y+.05,z,.014,.025,.049).rotation.x=-.34
+    const sleeve=barrel(parent,ink,z-.169,.071,.85,.247,y-.33,.111)
+    sleeve.quaternion.setFromUnitVectors(V(0,1,0),V(-.55,.82,.4).normalize())
+    const cuff=barrel(parent,steel,z-.027,.077,.022,.052,y-.038)
+    cuff.quaternion.copy(sleeve.quaternion)
+  }
+  glove(slide,-.119,-.018)
+  glove(hinge,-.048,.144)
+  for(const part of [slide,pump,hinge,coach])batch(part)
+  const muzzle=glow(gun,0,0,.779,0xff902c,.46,0)
   const amber=basic(0xffbf35),ceramic=mat(0xe3e9f0,.24),carbon=mat(0x1b2333,.22)
   const pink=basic(0xff199b),blue=basic(0x238bff)
   const fleet=Array.from({length:3},()=>{
@@ -5981,32 +6400,40 @@ function createDoorView({T,lot,crew,group,V,mesh,box,ball,beam,cyl,mat,basic,bat
     batch(body);batch(lens)
     return {frame,fans,flash,boss,lights,shield}
   })
-  const tip=V()
+  const tip=V(),up=V(0,1,0),orientation=new T.Matrix4()
   return {root,render(s,cam,w,h){
     const g=s.hunt,t=s.air.time,angle=.31*Math.sin(.46*t)+g.time*.112
     cam.fov=Math.atan(.5)*360/Math.PI
     cam.position.set(38*Math.sin(angle),14+3.9*Math.sin(g.time*.61)+.58*Math.sin(t*1.3),37*Math.cos(angle))
     cam.lookAt(0,4.1,0)
-    cam.rotateZ(.027*Math.sin(t*1.69)+.097*Math.sin(g.time*.77)+.034*(g.cool/.16)**3)
+    const {twin,kick,rack,open,age,load,aim,tuck}=huntMotion(g)
+    cam.rotateZ(.027*Math.sin(t*1.69)+.097*Math.sin(g.time*.77)+.018*kick)
     root.position.copy(cam.position);root.quaternion.copy(cam.quaternion)
-    const aspect=w/h,k=Math.min(1,aspect/1.4)
+    const aspect=w/h,k=Math.min(1,.43+aspect*.44)
     const rig=Math.min(.58,aspect*.52)
     mount.scale.setScalar(rig)
     mount.position.set(-aspect*.397,-.222-rig*.68,-1.02)
     pilot.head.rotation.y=-.18-.28*Math.cos(t*1.53)-g.flash
     pilot.head.rotation.x=.06*Math.sin(t*2)
     pilot.hands[0].rotation.x=.055*Math.sin(t*2.7)
-    const kick=g.cool/.16
-    gun.scale.setScalar(.88*k)
-    gun.position.set(aspect*.265,-.442,-1+kick*.04)
-    const target=g.cool>.055?g.shot:g
-    tip.set((target.x-.5)*aspect*5,(.5-target.y)*5,-5)
-    gun.lookAt(root.localToWorld(tip))
+    pump.visible=!twin;coach.visible=twin
+    slide.position.z=.362-.114*rack
+    hinge.rotation.x=.51*open
+    chambers[0].visible=g.ammo>0||load<.31||load>.68
+    chambers[1].visible=load<.31||load>.6
+    gun.scale.setScalar(k)
+    gun.position.set(aspect*(.218+.043*(aim.x-.5)),-.352+.047*open+.003*Math.sin(t*2)-.14*tuck,-.865+.064*kick)
+    // Aim in the camera's own space. Keep the action on screen even at the corners.
+    tip.set((aim.x-.5)*aspect*1.82,(.5-aim.y)*1.66,-2.84)
+    gun.quaternion.setFromRotationMatrix(orientation.lookAt(tip,gun.position,up))
+    gun.rotateX(-.136*kick-.085*open+.03*rack+.17*tuck)
+    gun.rotateZ((twin?-.39:.07)+(twin?-.15:.4)*open-.053*rack+.014*Math.sin(t*1.36))
+    muzzle.position.set(twin?(g.ammo?.032:-.032):0,0,twin?.696:.778)
     gun.updateMatrix()
     tip.copy(muzzle.position).applyMatrix4(gun.matrix)
     g.mx=.5-tip.x/(aspect*tip.z)
     g.my=.5+tip.y/tip.z
-    muzzle.material.opacity=kick**4
+    muzzle.material.opacity=Math.max(0,1-age/.104)
     fleet.forEach(({frame,fans,flash,boss,lights,shield},i)=>{
       const d=g.targets[i]
       frame.visible=!!d&&!Hunt.ended(g)
@@ -6027,6 +6454,7 @@ function createDoorView({T,lot,crew,group,V,mesh,box,ball,beam,cyl,mat,basic,bat
 // scene keeps the challenge playable on devices without a WebGL context.
 function drawHunt({ctx:c,w,h},g,webgl){
   const r=Hunt.size(w,h),dark='#10131c',gold='#ffc64c',cyan='#72f4ff'
+  const {twin,kick,rack,open,age,load,aim,tuck}=huntMotion(g)
   function rect(color,x,y,a,b){c.fillStyle=color;c.fillRect(x,y,a,b)}
   function circle(color,x,y,r){
     c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()
@@ -6050,7 +6478,35 @@ function drawHunt({ctx:c,w,h},g,webgl){
     circle(dark,w*.09,h*.79,r*1.61);circle('#d78657',w*.09,h*.7,r*.76)
     rect(dark,w*.09-r*.8,h*.7-r*.8,r*1.81,r*.57)
     circle(gold,w*.09-r*.48,h*.7,r*.4)
-    line(dark,r*.76,w*.8,h,w*.69,h*.8);line('#c62436',r*.52,w*.8,h,w*.69,h*.8)
+    // Local -Y follows the sight line. Scale the stock separately from the muzzle.
+    const bx=(.76+.05*(aim.x-.5))*w,by=(.924-.074*open+.16*tuck)*h
+    g.mx=.595+.28*(aim.x-.5);g.my=.654+.25*(aim.y-.5)-kick*.061+open*(twin?.155:-.016)+.17*tuck
+    const dx=w*g.mx-bx,dy=h*g.my-by,L=Math.hypot(dx,dy),s=Math.min(w*.099,h*.076)
+    c.save();c.translate(bx,by);c.rotate(Math.atan2(dx,-dy))
+    const metal=c.createLinearGradient(-s,0,s,0)
+    for(const [p,color] of [[0,'#151a26'],[.34,'#55667d'],[.46,'#c2d4e1'],[.56,'#65758a'],[1,'#101623']])metal.addColorStop(p,color)
+    const grip=-L*(.44-.18*rack)
+    line(dark,s*1.8,-s*.28,grip,-s*1.4,h*.26)
+    for(const side of twin?[-1,1]:[0]){
+      const x=side*s*.38
+      line(dark,s*.78,x,-L,x,0)
+      line(metal,s*.62,x,-L,x,0)
+      line('#99a4b6',s*.044,x-s*.14,-L,x-s*.14,0)
+    }
+    rect(twin?'#974725':dark,-s*.95,grip-L*.15,s*1.9,L*.30)
+    for(let i=-3;i<=3;i++)rect(twin?'#582812':'#d33331',-s*.93,grip+L*i*.042,s*1.86,s*.07)
+    line('#303645',s*.69,-s*1.06,grip,-s*.84,grip-L*.119)
+    rect(twin?'#d39849':'#161922',-s*.092,-L,s*.184,L)
+    circle(gold,0,-L+s*.13,s*.098)
+    rect(twin?'#76381e':dark,-s*.92,-L*.175,s*1.84,h*.25)
+    rect(metal,-s*.87,-L*.153,s*1.74,L*.327)
+    if(twin){
+      for(const i of [-1,1]){
+        circle(dark,i*s*.39,-L*.119,s*.373)
+        circle(gold,i*s*.39,-L*.119,s*(.265-.183*open))
+      }
+    }else for(let i=0;i<5;i++)rect(dark,-s*.51,-L*.122+i*s*.184,s*1.02,s*.122)
+    c.restore()
   }
   // Painted door jambs, gasket, rivets and the lower sill.
   const edge=Math.max(9,Math.min(w,h)*.036)
@@ -6067,25 +6523,41 @@ function drawHunt({ctx:c,w,h},g,webgl){
   rect('#c7242e',0,h-edge*1.48,w,edge*.26)
   rect('#2e3340',0,h-edge*.39,w,edge*.34)
   const px=w*.121
-  text('CHIEF',px,h*.89,gold,Math.min(20,Math.max(11,w*.017)))
-  if(Hunt.ended(g))return
+  if(g.phase==='ready'&&w>660)text('CHIEF',px,h*.84,gold,Math.min(20,Math.max(11,w*.017)))
+  // Let the last impact finish behind the result card.
+  if(Hunt.ended(g)&&!g.effects.length)return
   if(g.flash)rect('rgba(255,237,204,'+g.flash*1.6+')',0,0,w,h)
   const pink='#ff58af',blue='#58caff'
   if(g.phase==='play'){
     const wave=Math.floor(Math.max(0,g.down+g.photos+g.targets.length-1)/4)
-    const phase=['01  SCOUTS','02  DIVE TEAM','03  RELAY'][wave]
-    const title=g.pulse?'JAMMED '+g.pulse.toFixed(1)+' s':phase+'   /   '+g.streak+' CHAIN'
-    text(title,w*.5,h*.901,g.pulse?'#6cffb9':cyan,Math.max(10,Math.min(18,w*.026)))
-    for(let i=0;i<3;i++)rect(i<g.charge?'#6effba':'#56637a',w*.5-45+i*31,h*.921,28,3)
+    const phase=['SCOUTS','DIVE TEAM',g.ace?'PURSUIT':'RELAY','ARMOUR','ESCORT','RELAY'][wave]
+    const title=g.rush?g.chains+(g.chains===1?' FUSE':' FUSES'):g.pulse?'JAMMED '+g.pulse.toFixed(1)+' s':phase+'  /  x'+g.streak
+    text(title,w*.5,h*.901,g.pulse?'#6cffb9':cyan,Math.max(8,Math.min(17,w*.021)))
+    if(!g.rush)for(let i=0;i<3;i++)rect(i<g.charge?'#6effba':'#56637a',w*.5-39+i*27,h*.921,24,3)
     if(g.pulse){
       c.save();c.strokeStyle='#6cfff285';c.lineWidth=3
-      c.beginPath();c.arc(w*.5,h*.5,Math.hypot(w,h)*(2.45-g.pulse),0,Math.PI*2);c.stroke()
+      c.beginPath();c.arc(w*.5,h*.5,Math.hypot(w,h)*((g.ace?1.22:2.45)-g.pulse),0,Math.PI*2);c.stroke()
       rect('#35f8d70f',0,0,w,h);c.restore()
     }
   }
-  for(const d of g.targets){
+  const fuse=g.rush&&!Hunt.ended(g)&&g.targets.find(d=>d.fuse)
+  if(fuse)for(const wing of g.targets)if(wing!==fuse){
+    const coords=[fuse.x*w,fuse.y*h,wing.x*w,wing.y*h]
+    c.save()
+    if(!fuse.live){c.setLineDash([5,7]);c.lineDashOffset=-g.time*60}
+    line(dark,5,...coords);line(fuse.live?gold:'#bbcfe0',2.5,...coords)
+    c.restore()
+  }
+  if(!Hunt.ended(g))for(const d of g.targets){
     const r=Hunt.radius(d,w,h)
-    const x=d.x*w,y=d.y*h,late=d.age>d.limit-1,accent=late?pink:g.pulse?'#61ffb0':d.boss?gold:blue
+    const x=d.x*w,y=d.y*h,late=!g.rush&&d.age>d.limit-1,accent=late?pink:g.pulse?'#61ffb0':d.boss||d.fuse?gold:blue
+    if(d.fuse)text(d.live?'FIRE!':'FUSE',x,y-r*1.03,gold,Math.max(11,Math.min(18,r*.4)))
+    if(d.clipped){
+      for(let i=0;i<5;i++){
+        const t=(d.age*3+i*.2)%1
+        circle('#302d3e91',x+r*(.56+.22*Math.sin(i+t)),y-r*(.1+t),r*(.06+t*.1))
+      }
+    }
     if(!webgl){
       rect(dark,x-r,y-r*.15,r*2,r*.21)
       for(const side of [-1,1])rect('#e9f6ff',x+r*side*.72-r*.32,y-r*.36,r*.64,r*.13)
@@ -6098,7 +6570,7 @@ function drawHunt({ctx:c,w,h},g,webgl){
       line('#ff489ca1',2,x,y+r*.48,w*.11,h*.71);c.restore()
     }
     if(d.boss&&!late){
-      text(g.charge===3||g.pulse?'RELAY / PIERCE':'RELAY / '+(d.shield+1)+' HITS',x,y-r*.91,gold,Math.max(11,Math.min(17,r*.34)))
+      text(!g.ace&&g.charge===3||g.pulse?'RELAY / PIERCE':'RELAY / '+(d.shield+1)+' HITS',x,y-r*.91,gold,Math.max(11,Math.min(17,r*.34)))
     }
     const v=r*1.06
     for(const j of [-1,1])for(const k of [-1,1]){
@@ -6110,27 +6582,67 @@ function drawHunt({ctx:c,w,h},g,webgl){
     if(late)text('SNAP!',x,y-r*.92,'#ff8871',14)
   }
   const shot=g.shot
-  if(shot&&g.cool>.055){
-    c.save();c.globalAlpha=g.cool/.16
+  if(shot&&age<.107){
+    c.save();c.globalAlpha=1-age/.107
     const mx=(g.mx??.69)*w,my=(g.my??.8)*h
-    line('#32d5f878',6,mx,my,shot.x*w,shot.y*h)
-    line('#f3ffff',2,mx,my,shot.x*w,shot.y*h)
+    for(const p of shot.pellets){
+      const dx=p.x*w-mx,dy=p.y*h-my,u=age*5
+      line('#ffdfa1a6',1.5,mx+dx*u,my+dy*u,p.x*w,p.y*h)
+      circle('#fff6d5',p.x*w,p.y*h,1.6)
+    }
+    c.translate(mx,my)
+    const flash=r*(twin?1.3:1.1)*(1-age/.107)
+    for(let i=0;i<9;i++){
+      c.rotate(.698)
+      c.fillStyle=i%2?'#fff3ab':'#ff9d2a'
+      c.beginPath();c.moveTo(-flash*.23,0);c.lineTo(0,flash*(i%3?.73:1.19));c.lineTo(flash*.23,0);c.fill()
+    }
+    circle('#fffde0',0,0,flash*.37)
     c.restore()
+  }
+  // Empty hulls leave the receiver on the backstroke or when the breech opens.
+  const toss=twin?(load-.31)/.395:(age-.134)/.244
+  if(toss>=0&&toss<1){
+    for(let i=0;i<(twin&&g.ammo===0?2:1);i++){
+      const x=(.765+.28*toss*(i?-.73:1))*w,y=(.834-(.98+i*.24)*toss+1.4*toss*toss)*h
+      const size=r*(.25+.17*toss)
+      c.save();c.translate(x,y);c.rotate((i?-1:1)*(toss*11+.49));c.scale(size,size)
+      rect('#791829',-.5,-1.25,1,2.5);rect('#e63932',-.39,-1.25,.66,2.5)
+      rect('#ff9371',-.22,-1.25,.12,2.5);rect('#b97021',-.51,.77,1.02,.51)
+      rect(gold,-.41,.77,.62,.51);rect('#ffe399',-.56,1.22,1.12,.11)
+      c.restore()
+    }
   }
   for(const fx of g.effects){
     c.save()
     const x=fx.x*w,y=fx.y*h,t=fx.age
     c.globalAlpha=Math.min(1,(.65-t)*4)
-    if(!fx.photo){
+    if(fx.arc&&t<.26){
+      const pts=[]
+      for(let i=0;i<=9;i++){
+        const u=i/9
+        pts.push(fx.arc.x*w*(1-u)+x*u,fx.arc.y*h*(1-u)+y*u+Math.sin(u*Math.PI)*Math.sin(i*6.97+t*80)*r*.37)
+      }
+      line('#ff9029aa',8,...pts);line('#fffde2',2.5,...pts)
+    }
+    if(!fx.photo&&!fx.clip){
       const radius=r*(.33+2.7*t)
       c.strokeStyle=fx.shield?gold:blue;c.lineWidth=4*(1-t)
       c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.stroke()
       for(let i=0;i<8;i++){
         const a=i*2.4,spread=r*(i%4+2)*t
-        c.save();c.translate(x+Math.cos(a)*spread,y+Math.sin(a)*spread+r*3*t*t)
+        c.save();c.translate(x+Math.cos(a)*spread+(fx.drift||0)*r*t,y+Math.sin(a)*spread+r*5*t*t)
         c.rotate(a+t*(i-4)*6)
-        rect(dark,-r*.18,-r*.08,r*.36,r*.16)
-        rect(i%2?pink:blue,-r*.16,-r*.06,r*.32,r*.044);c.restore()
+        if(i<4&&!fx.shield){
+          c.scale(1,.28+.56*Math.abs(Math.cos(i+t*9)))
+          c.beginPath();c.arc(0,0,r*.25,0,Math.PI*2);c.lineWidth=3;c.strokeStyle='#d4d7e1';c.stroke()
+          rect(dark,-r*.23,-r*.05,r*.46,r*.1)
+          circle(i%2?pink:blue,0,0,r*.076)
+        }else{
+          rect(dark,-r*.18,-r*.08,r*.36,r*.16)
+          rect(i%2?pink:blue,-r*.16,-r*.06,r*.32,r*.044)
+        }
+        c.restore()
       }
     }
     if(!fx.photo)for(let i=0;i<18;i++){
@@ -6138,16 +6650,26 @@ function drawHunt({ctx:c,w,h},g,webgl){
       const u=x+Math.sin(a)*b,v=y+Math.cos(a)*b+t*t*r*2
       line(i%2?gold:'#eefcff',3,u,v,u+Math.sin(a)*r*.23,v+Math.cos(a)*r*.23)
     }
-    text(fx.photo?'PHOTO LEAKED':fx.shield?'SHIELD HIT':'+'+fx.points,x,y-t*r*1.75,fx.photo?'#ff9b84':cyan,Math.min(25,r*.55))
+    text(fx.photo?'PHOTO LEAKED':fx.clip?'CLIPPED':fx.shield?'SHIELD HIT':'+'+fx.points,x,y-t*r*1.75,fx.photo?'#ff9b84':fx.arc?gold:cyan,Math.min(25,r*.55))
     c.restore()
   }
-  const x=g.x*w,y=g.y*h
+  if(Hunt.ended(g))return
+  const x=g.x*w,y=g.y*h,spread=Hunt.spread(g,w,h),color=age<.15&&shot.hit?gold:g.reload?'#ff9863':cyan
+  c.save()
   for(let i=0;i<4;i++){
-    const a=i*1.571,dx=Math.cos(a),dy=Math.sin(a)
-    const stroke=[x+dx*6,y+dy*6,x+dx*15,y+dy*15]
-    line(dark,4,...stroke);line(cyan,2,...stroke)
+    const a=i*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a)
+    const stroke=[x+dx*(spread-4),y+dy*(spread-4),x+dx*(spread+5),y+dy*(spread+5)]
+    line(dark,4,...stroke);line(color,2,...stroke)
+    c.beginPath();c.arc(x,y,spread,a-.47,a+.47)
+    c.lineWidth=3;c.strokeStyle='#121420b0';c.stroke()
+    c.lineWidth=1.3;c.strokeStyle=color;c.stroke()
   }
-  circle('#fff',x,y,2)
+  if(g.reload){
+    c.beginPath();c.arc(x,y,spread+7,-Math.PI/2,Math.PI*(load*2-.5))
+    c.lineWidth=3;c.strokeStyle=gold;c.stroke()
+  }
+  circle(dark,x,y,3);circle('#fff',x,y,1.7)
+  c.restore()
 }
 
 </script>
@@ -6395,45 +6917,119 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
   const field=new T.DataTexture(channels,128,128)
   field.wrapS=field.wrapT=T.RepeatWrapping
   field.magFilter=field.minFilter=T.LinearFilter;field.needsUpdate=true
+  // Sample the same bed as the wheels and the same waves as the hull.
+  // Extend the edge past the calm shoreline so a crest can run up the sand.
+  const surface=new T.RingGeometry(.002,L.r+2.1,224,92)
+  const vertices=surface.attributes.position,bed=new Float32Array(vertices.count)
+  for(let i=0;i<bed.length;i++)bed[i]=D.ground(L.x+vertices.getX(i),L.y-vertices.getY(i))-.062
+  surface.setAttribute('bed',new T.BufferAttribute(bed,1))
+  // Encode the surrounding hills once. Sample their silhouettes in reflected
+  // directions instead of drawing the district a second time for a mirror.
+  const hills=new Uint8Array(D.heights.length*4)
+  for(let i=0;i<D.heights.length;i++)hills[4*i]=Math.min(255,Math.round(D.heights[i]))
+  const terrain=new T.DataTexture(hills,D.side,D.side)
+  terrain.minFilter=terrain.magFilter=T.LinearFilter
+  terrain.needsUpdate=true
   const water=new T.ShaderMaterial({
-    uniforms:{time:{value:0},field:{value:field},waves:{value:new Float32Array(D.waves.flat())}},vertexShader:`
+    transparent:true,depthWrite:false,
+    uniforms:{time:{value:0},field:{value:field},waves:{value:new Float32Array(D.waves.flat())},
+      terrain:{value:terrain},span:{value:D.spacing*D.side},boat:{value:new T.Vector4()},splash:{value:V()}},vertexShader:`
       uniform vec4 waves[3];
       uniform float time;
-      varying float h;
-      varying vec2 p;
+      attribute float bed;
+      varying float depth;
+      varying vec3 point;
+      varying vec2 slope;
       void main(){
-        p=position.xy;
-        h=0.;
+        vec2 p=position.xy;
+        float h=0.;
+        slope=vec2(0.);
         for(int i=0;i<3;i++){
           vec4 w=waves[i];
-          h+=w.x*sin(dot(p*vec2(1.,-1.),w.yz)-time*w.w);
+          float a=dot(p*vec2(1.,-1.),w.yz)-time*w.w;
+          h+=w.x*sin(a);
+          slope+=w.x*w.yz*cos(a);
         }
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,h,1.);
+        point=(modelMatrix*vec4(p,h,1.)).xyz;
+        depth=point.y-bed;
+        gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
       }`,fragmentShader:`
-      uniform sampler2D field;
-      varying float h;
-      varying vec2 p;
-      uniform float time;
+      uniform sampler2D field,terrain;
+      uniform float time,span;
+      uniform vec4 boat;
+      uniform vec3 splash;
+      varying float depth;
+      varying vec2 slope;
+      varying vec3 point;
       void main(){
-        float r=length(p);
-        vec2 uv=p*.049;
-        vec2 v=texture2D(field,uv*.75+vec2(.01,-.029)*time).rg;
-        vec2 f=texture2D(field,uv+v*.087+vec2(-.048,.021)*time).rg;
-        float w=sin(p.y*3.1+time*1.7+sin(p.x*.7-time)+v.r*3.)+.6*sin(p.x*.52+p.y*4.8-time*1.5);
-        float ripple=sin(p.y*.49+time*.76+sin(p.x*.7)+w*.54);
-        vec3 sea=mix(vec3(.009,.09,.165),vec3(.025,.39,.44),smoothstep(28.,108.,r));
-        sea+=.016*ripple+.012*w+.16*h+.07*(f.r-.4);
-        sea+=vec3(.41,.71,.73)*f.g*(.085+smoothstep(.153,.3,h)+smoothstep(92.,106.,r));
-        sea+=vec3(.55,.49,.29)*smoothstep(1.33,1.62,w)*(.55+.45*ripple);
-        sea+=vec3(.16,.26,.22)*smoothstep(101.,107.,r+w);
-        gl_FragColor=vec4(sea,1.);
+        if(depth<=0.)discard;
+        vec2 p=point.xz;
+        float dist=distance(cameraPosition,point);
+        vec3 eye=normalize(cameraPosition-point);
+        vec2 drift=texture2D(field,p*vec2(.021,.039)+time*vec2(.011,-.021)).rg;
+        vec2 grain=texture2D(field,p*vec2(.067,.121)+.11*drift-time*vec2(.03,-.015)).rg;
+        vec2 ripples=vec2(drift.x,grain.x)-.5;
+        float closeUp=1.-smoothstep(38.,150.,dist);
+        vec2 fleck=texture2D(field,p*vec2(.135,.28)-.08*grain+time*vec2(-.041,.015)).rg;
+        vec2 tilt=slope*.75+ripples*(.065+.135*closeUp)+closeUp*.106*(vec2(fleck.x,fleck.y)-.5);
+        vec3 normal=normalize(vec3(-tilt.x,1.,-tilt.y));
+        vec3 ray=reflect(-eye,normal);
+        float horizon=-80.;
+        for(int i=1;i<=7;i++){
+          float path=42.*float(i);
+          float ground=texture2D(terrain,.5+(p+ray.xz*path)/span).r*255.;
+          horizon=max(horizon,ground-point.y-ray.y*path);
+        }
+        vec3 sky=mix(vec3(.99,.578,.366),vec3(.208,.376,.65),smoothstep(.06,.41,ray.y));
+        vec3 reflected=mix(sky,vec3(.135,.18,.23),smoothstep(-6.,13.,horizon));
+        float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
+        vec3 lake=mix(vec3(.22,.84,.68),vec3(.013,.50,.51),smoothstep(.05,1.34,depth));
+        lake=mix(lake,vec3(.006,.163,.258),smoothstep(1.2,4.2,depth));
+        // Narrow threads of refracted light track the shallows.
+        vec2 caustic=p*2.82+2.5*ripples+slope*3.;
+        float lines=sin(caustic.x+.56*time+sin(caustic.y))+.79*cos(caustic.y-.81*time);
+        lake+=vec3(.25,.44,.32)*(1.-smoothstep(.02,.16,abs(lines)))*closeUp*(1.-smoothstep(.7,3.5,depth));
+        vec3 sea=mix(lake,reflected,.075+.76*grazing);
+        float sun=pow(max(0.,dot(ray,normalize(vec3(.79,.27,.55)))),310.);
+        sea+=vec3(1.,.73,.37)*sun*1.8;
+        float wash=1.-smoothstep(.01,.14,abs(depth-.11-drift.x*.12));
+        float foam=wash*(.37+.63*grain.g);
+        if(splash.z<1.6){
+          float front=distance(p,splash.xy)+ripples.x*.45-splash.z*5.2;
+          float ripple=1.-smoothstep(.06,.62,abs(front-.95));
+          float washback=1.-smoothstep(.0,.31,abs(front+.16));
+          foam+=(ripple+washback*.7)*(1.-splash.z*.625)*(.64+fleck.x);
+        }
+        if(dot(boat.zw,boat.zw)>.001){
+          vec2 delta=p-boat.xy;
+          float speed=length(boat.zw);
+          vec2 fwd=boat.zw/speed;
+          float back=-dot(delta,fwd);
+          float width=abs(dot(delta,vec2(fwd.y,-fwd.x)));
+          float front=abs(length(vec2(width,back*1.36))-.95+.21*grain.x);
+          float trail=smoothstep(-.6,.3,back)*(1.-smoothstep(1.,10.,back));
+          foam+=speed*((1.-smoothstep(.04,.36,front))+(1.-smoothstep(.18,1.3,width))*trail*(.32+fleck.x));
+        }
+        sea=mix(sea,vec3(.83,1.,.96),clamp(foam,0.,1.));
+        float opacity=.20+.49*smoothstep(.03,3.9,depth)+.43*grazing+.55*foam;
+        sea=mix(sea,vec3(.6,.36,.33),smoothstep(100.,610.,dist));
+        gl_FragColor=vec4(sea,min(1.,opacity)*smoothstep(.0,.058,depth));
         #include <colorspace_fragment>
       }`})
-  mesh(lot,new T.RingGeometry(.002,L.r,256,110),water,L.x,L.h,L.y).rotation.x=-Math.PI/2
+  const lakeSurface=mesh(lot,surface,water,L.x,L.h,L.y)
+  lakeSurface.rotation.x=-Math.PI/2
+  lakeSurface.renderOrder=-1
   const pier=group(lot,358,L.h,100);pier.rotation.y=-Math.PI/4
   const wood=mat(0x995d44)
   for(let i=0;i<20;i++){
-    box(pier,wood,i,.45,0,.975,.21,5)
+    box(pier,wood,i,.45,0,.953,.21,5)
+    for(const d of [-1,1]){
+      cyl(pier,steel,i,.56,d*1.94,.043,.016,.043,6)
+      if(i%4===2){
+        box(pier,steel,i,.62,d*2.17,.16,.126,.17)
+        box(pier,steel,i,.70,d*2.17,.62,.093,.128)
+      }
+    }
     if(i%4===0)for(const d of [-1,1]){
       cyl(pier,ink,i,.15,d*2.3,.18,2.4)
       cyl(pier,bright,i,1.44,d*2.3,.173,.24)
@@ -6555,6 +7151,18 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
   shell(boat,blue,[[-3.45,1.074,-.44,.669],[-1.92,1.268,-.55,.78],[.4,1.29,-.55,.79],[2.182,1.026,-.28,.86],[3.86,.029,.588,1.077]])
   shell(boat,bright,[[-3.46,1.072,.47,.739],[-1.84,1.28,.61,.832],[.38,1.312,.61,.827],[2.18,1.033,.662,.925],[3.882,.028,.91,1.106]])
   box(boat,ink,-.957,.835,0,3.782,.109,2.078)
+  // Raised engine hatch, vents and contrasting rails read in chase view.
+  box(boat,blue,-2.35,.907,0,1.63,.17,2.09)
+  for(const side of [-1,1]){
+    box(boat,bright,-2.35,.997,.29*side,1.59,.012,.26)
+    box(boat,coral,-2.35,1.001,.477*side,1.60,.018,.061)
+    for(let i=0;i<7;i++)box(boat,graphite,-2.78+.142*i,1.009,.76*side,.069,.041,.24)
+    beam(boat,steel,V(-3.04,1.025,side*.984),V(-1.63,1.025,side*.984),.043)
+    for(const x of [-3,-1.7])box(boat,steel,x,.934,side*.984,.045,.172,.046)
+    beam(boat,steel,V(.39,1.37,.728*side),V(1.19,.85,.829*side),.035)
+    beam(boat,steel,V(.39,.804,.748*side),V(.39,1.367,.728*side),.039)
+  }
+  beam(boat,steel,V(.39,1.367,-.728),V(.39,1.367,.728),.036)
   shell(boat,glass,[[.389,1.092,.765,1.367],[1.191,.928,.75,.842]])
   shell(ski,graphite,[[-1.689,.445,-.181,.33],[-.164,.67,-.231,.401],[1.11,.614,.038,.568],[1.86,.089,.447,.81]])
   shell(ski,coral,[[-1.384,.463,.193,.41],[.31,.637,.324,.697],[1.23,.521,.41,.897],[1.831,.105,.604,.886]])
@@ -6575,9 +7183,15 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
         beam(p,ink,V(-.35,.764,s*.124),V(.024,.649,s*.374),.146)
         beam(p,ink,V(.024,.649,s*.374),V(-.202,.289,s*.42),.142)
       }else{
+        box(p,blue,-1.21,1.093,s*.525,.104,.625,.657)
+        box(p,bright,-1.273,1.116,s*.525,.025,.562,.098)
+        box(p,coral,-1.282,1.21,s*.525,.024,.055,.598)
         box(p,graphite,-1.14,1.085,s*.525,.209,.682,.686).rotation.z=.154
         box(p,coral,-1.106,1.11,s*.525,.214,.611,.136).rotation.z=.154
         box(p,graphite,-3.62,.386,s*.509,.644,1.166,.634)
+        box(p,ink,-3.62,.97,s*.509,.64,.074,.607)
+        box(p,blue,-3.961,.57,s*.51,.052,.125,.612)
+        for(let i=0;i<4;i++)box(p,steel,-3.975,.64-.054*i,s*.51,.045,.017,.38)
         box(p,ice,-3.959,.731,s*.51,.047,.077,.561)
         beam(p,red,V(-3.34,.47,s*1.09),V(.32,.585,s*1.298),.073)
       }
@@ -6602,22 +7216,76 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
   hoopMark.rotation.x=Math.PI/2
   const arrow=cyl(beacon,gold,0,5,0,1.25,2,0)
   // Trail vertices stay in world space as the hull turns away from its wake.
-  const foam=new T.MeshBasicMaterial({color:0xd3f5ff,side:T.DoubleSide,transparent:true,opacity:.52,depthWrite:false})
+  // Break each crest into filaments. Advect the noise with the recorded
+  // trail, tapering both its inside and outside edge as the foam dissipates.
+  const foam=new T.ShaderMaterial({
+    side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{field:{value:field}},
+    vertexShader:`
+      varying vec2 wake;
+      varying vec2 surface;
+      void main(){
+        wake=uv;
+        surface=position.xz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D field;
+      varying vec2 wake;
+      varying vec2 surface;
+      void main(){
+        vec2 swirls=texture2D(field,.19*surface+.074*wake.y).rg;
+        vec2 bubbles=texture2D(field,.52*surface+.11*swirls).rg;
+        float side=abs(wake.x-.52+.32*(swirls.x-.5));
+        float crest=1.-smoothstep(.035,.49,side);
+        float strength=(1.-wake.y)*(.5+.77*bubbles.x+.44*swirls.g);
+        float opacity=smoothstep(.05,.67,crest*strength-.19*bubbles.g);
+        gl_FragColor=vec4(mix(vec3(.19,.63,.72),vec3(.92,.99,1.),bubbles.x),opacity*.9);
+        #include <colorspace_fragment>
+      }`})
   const ribbons=[-1,1].map(side=>{
     const g=new T.BufferGeometry(),a=new T.BufferAttribute(new Float32Array(3*2*42),3)
+    const uv=new T.BufferAttribute(new Float32Array(2*2*42),2)
     const indices=[]
     for(let i=0;i<82;i+=2)indices.push(i,i+1,i+2,i+2,i+1,i+3)
-    g.setAttribute('position',a);g.setIndex(indices)
+    g.setAttribute('position',a);g.setAttribute('uv',uv);g.setIndex(indices)
     const o=mesh(lot,g,foam,0,0,0);o.frustumCulled=false
-    return {side,g,a}
+    return {side,g,a,uv}
   })
-  const spray=Array.from({length:32},()=>glow(lot,0,0,0,0xbbeaff,.73,.51))
+  const spray=Array.from({length:32},()=>{
+    const mist=glow(lot,0,0,0,0xebffff,.73,.51)
+    mist.material.blending=T.NormalBlending
+    return mist
+  })
   const buoys=D.buoys.map(({x,y})=>{
     const p=group(lot,x,L.h,y)
     cyl(p,coral,0,.52,0,.56,1,.88,16)
     cyl(p,bright,0,.785,0,.69,.211)
     hoop(p,ice,0,.11,0,.87,.09)
     return p
+  })
+  // Build one timber salvage crate, then share its geometry across the lake.
+  const cargo=group(lot),plank=mat(0xd18447),strap=basic(0xff7f24)
+  box(cargo,wood,0,.53,0,2.28,1.55,2.28)
+  for(const side of [-1,1]){
+    for(let j=0;j<5;j++){
+      box(cargo,plank,(j-2)*.443,.58,side*1.15,.41,1.39,.055)
+      box(cargo,plank,side*1.15,.58,(j-2)*.443,.055,1.39,.41)
+    }
+    for(const cross of [-1,1]){
+      beam(cargo,strap,V(-1.06,.58-cross*.61,side*1.2),V(1.06,.58+cross*.61,side*1.2),.14)
+      beam(cargo,strap,V(side*1.2,.58-cross*.61,-1.06),V(side*1.2,.58+cross*.61,1.06),.14)
+    }
+    for(const edge of [-1,1])box(cargo,ink,side*1.12,.55,edge*1.12,.16,1.59,.16)
+    box(cargo,strap,side*.74,1.35,0,.16,.07,2.34)
+  }
+  box(cargo,ink,0,.07,0,2.41,.19,2.41)
+  box(cargo,gold,0,1.24,0,2.4,.09,2.4)
+  batch(cargo)
+  const salvage=D.crates.map(({x,y},i)=>{
+    const crate=i?cargo.clone():cargo
+    if(i)lot.add(crate)
+    crate.position.set(x,L.h,y)
+    return crate
   })
   const next=group(lot)
   hoop(next,gold,0,0,0,9,.18)
@@ -6654,6 +7322,14 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
       }
     }
     water.uniforms.time.value=surf
+    const splash=wet&&!q&&c.splash
+    if(splash)water.uniforms.splash.value.set(splash.x,splash.y,surf-splash.time)
+    else water.uniforms.splash.value.z=2
+    if(wet){
+      const dx=Math.cos(c.yaw),dy=Math.sin(c.yaw),reach=c.id==='ski'?1.25:2.96
+      const power=Math.min(1,c.speed/17)
+      water.uniforms.boat.value.set(c.x-dx*reach,c.y-dy*reach,dx*power,dy*power)
+    }else water.uniforms.boat.value.set(0,0,0,0)
     board.visible=!!boarding;quad.visible=!boarding
     for(const [p,id] of [[board,'board'],[quad,'quad'],[boat,'boat'],[ski,'ski']]){
       const state=c?.id===id?c:m.wear[id]
@@ -6678,6 +7354,13 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
       b.visible=q?.id!=='lake'
       b.position.y=D.water(b.position.x,b.position.z,surf)
     }
+    salvage.forEach((crate,i)=>{
+      crate.visible=!!wet&&!q&&!c.crates.has(i)
+      if(!crate.visible)return
+      const {x,z}=crate.position
+      crate.position.y=D.water(x,z,surf)
+      crate.rotation.set(.09*Math.sin(2.31*surf+i),i*.73-.53+.14*Math.sin(.8*surf),.08*Math.cos(2*surf+i))
+    })
     if(c){
       const p=fly?boarding?board:quad:c.id==='ski'?ski:boat
       const tilt=boarding?-.034:-.09
@@ -6685,35 +7368,37 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
       p.rotation.set(c.lean+c.roll,-c.yaw,fly?tilt*c.forward/37+.017*Math.cos(t*4):c.pitch,'YXZ')
       skater.chest.rotation.z=c.lean*.71
       skater.head.rotation.y=-c.spin*.135
-      const q=c.yaw+orbit,dx=Math.cos(q),dz=Math.sin(q)
-      const back=(q?.hooked?19:boarding?6.04:fly?12.46:p===boat?10.65:7.72)+Math.max(0,1-aspect)*6+c.speed*.054
+      const heading=c.yaw+orbit,dx=Math.cos(heading),dz=Math.sin(heading)
+      const back=(q?.hooked?22:boarding?6.04:fly?12.46:p===boat?10.65:7.72)+Math.max(0,1-aspect)*6+c.speed*.054
       const x=c.x-back*dx,z=c.y-back*dz
       cam.position.set(x,Math.max(D.ground(x,z)+2,c.h+(q?.hooked?8:boarding?3.31:fly?5.7:p===ski?3.16:4.21)+Math.sin(84*t)*c.shock),z)
-      cam.lookAt(c.x+dx*3,c.h+(boarding?.78:fly?-1.88:.53),c.y+dz*3)
+      if(q?.hooked)cam.lookAt((c.x+q.load.x)/2,c.h+.41,(c.y+q.load.y)/2)
+      else cam.lookAt(c.x+dx*3,c.h+(boarding?.78:fly?-1.88:.53),c.y+dz*3)
     }
     const {x,y,z}=(boarding?board:quad).position
     shadow.position.set(x,D.shore(x,z)<0?L.h+.1:D.ground(x,z)+.13,z)
     shadow.material.opacity=Math.max(.1,.9-y*.015)
-    for(const {side,g,a} of ribbons){
+    for(const {side,g,a,uv} of ribbons){
       const path=wet?c.wake:[]
       g.setDrawRange(0,Math.max(0,path.length-1)*6)
       path.forEach((q,i)=>{
         const age=surf-q.t,s=age/1.72
         for(let j=0;j<2;j++){
-          const d=side*(.35+age*3.3*q.power+j*(1-s)*q.power*(1.69+.326*Math.sin(i*2)))
+          const d=side*(.08+age*3.3*q.power+j*(1-s)*q.power*(2.15+.21*Math.sin(q.t*34)))
           const x=q.x-d*q.dy,y=q.y+d*q.dx
           a.setXYZ(i*2+j,x,D.water(x,y,surf)+.062,y)
+          uv.setXY(i*2+j,j,s)
         }
       })
-      a.needsUpdate=true
+      a.needsUpdate=uv.needsUpdate=true
     }
     spray.forEach((o,i)=>{
       o.visible=wet&&c.speed>2
       if(!o.visible)return
       const u=(i*.319+t*2.04)%1,sign=i%2?1:-1,amp=Math.min(1,c.speed/27)
-      const d=(c.id==='ski'?1.3:3.37)+u*amp*4.21,b=sign*(.327+u*1.4)
-      o.position.set(c.x-d*Math.cos(c.yaw)-b*Math.sin(c.yaw),L.h+.14+amp*Math.sin(u*Math.PI)*(.26+i%4*.23),c.y-d*Math.sin(c.yaw)+b*Math.cos(c.yaw))
-      o.scale.setScalar((1.036+.95*u)*amp);o.material.opacity=.75*(1-u)
+      const d=(c.id==='ski'?1.3:3.37)+u*amp*3.68,b=sign*(.45+u*(1.02+.17*(i%7)))
+      o.position.set(c.x-d*Math.cos(c.yaw)-b*Math.sin(c.yaw),c.h+.12+amp*Math.sin(u*Math.PI)*(.16+i%5*.14),c.y-d*Math.sin(c.yaw)+b*Math.cos(c.yaw))
+      o.scale.setScalar((.14+.09*(i%4)+.55*u)*amp);o.material.opacity=.83*(1-u)
     })
   }
 }
@@ -6737,44 +7422,105 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     mesh(p,plane,face,x,y,z,w,h).rotation.y=angle
     mesh(p,plane,face,x,y,z,w,h).rotation.y=angle+Math.PI
   }
-  // Vertex colours supply altitude bands and patches of shale. The same
-  // diagonal split is used for driving in District.ground.
-  const colors=[],points=[],idx=[],N=D.side
+  // Keep the exact driving triangles. Shared vertices give the tiles matching
+  // normals along seams, but a chase camera can discard whole hills behind it.
+  const N=D.side,tile=(N-1)/4
+  const patches=Array.from({length:16},()=>({faces:[],trees:[],bounds:new T.Box3()}))
+  const patchAt=(i,j)=>patches[Math.floor(i/tile)+4*Math.floor(j/tile)]
+  const ground=new T.BufferGeometry(),points=[],colors=[],faces=[]
+  const ochre=new T.Color(0x977249),meadow=new T.Color(0x6e733e)
+  const sand=new T.Color(0xe6bd82),shallows=new T.Color(0x6dc6b2),deep=new T.Color(0x226981)
+  const ramp=(a,b,v)=>T.MathUtils.smoothstep(v,a,b)
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){
     const k=j*N+i,x=(i-D.N)*D.spacing,z=(j-D.N)*D.spacing,h=D.heights[k]
     const r=Math.hypot(x,z),q=Math.atan2(z,x)
     const spread=r-D.radius(q)
-    const ridge=Math.sin(x*.11+z*.056)+Math.cos(z*.08-x*.07)
-    const snow=h+ridge*8>84
-    const color=new T.Color(snow?0xc8c9da:h>56?0x605762:h>26?0x67604c:spread>12?0x8b7750:0x625145)
-    if(x>255&&x<625&&Math.abs(z-D.trailY(x))<7)color.setHex(0xa87a4b)
-    color.multiplyScalar(.89+.19*random()+ridge*.066)
-    colors.push(color.r,color.g,color.b);points.push(x,h-.062,z)
-    if(i&&j)idx.push(k-N-1,k-1,k-N,k-N,k-1,k)
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.setIndex(idx);geo.computeVertexNormals()
-  mesh(scene,geo,new T.MeshLambertMaterial({vertexColors:true}),0,0,0)
-  // Broken ridgeline behind the driveable zone.
-  const far=[],farColors=[]
-  for(let i=0;i<180;i++){
-    const q=i*Math.PI/90,peak=290+random()*155+Math.cos(q*7)*65
-    for(const [a,r,y,c] of [[q,719,15,0x60586d],[q+.013,757,peak*.69,0x807283],[q,785,peak,0xd7c9d5]]){
-      far.push(r*Math.cos(a),y,r*Math.sin(a))
-      const m=new T.Color(c).multiplyScalar(.72+random()*.36)
-      farColors.push(m.r,m.g,m.b)
+    const grass=Math.sin(x*.066+z*.04)+Math.cos(z*.107-x*.034)
+    const color=new T.Color(0x625145).lerp(ochre,ramp(9,21,spread))
+    color.lerp(meadow,ramp(18,62,spread)*(.68+.14*grass))
+    if(x>255&&x<625)color.lerp(ochre,1-ramp(5,11,Math.abs(z-D.trailY(x))))
+    const bank=D.shore(x,z)
+    if(bank<14){
+      color.lerp(sand,1-ramp(1,14,bank))
+      color.lerp(shallows,ramp(0,2,D.lake.h-h))
+      color.lerp(deep,ramp(1.8,4,D.lake.h-h))
+    }
+    color.multiplyScalar(.84+.24*random()+grass*.067)
+    colors.push(color.r,color.g,color.b)
+    points.push(x,h-.062,z)
+    if(i&&j){
+      const p=patchAt(i-1,j-1)
+      // Each pair of triangles follows the diagonal in District.ground.
+      p.faces.push(k-N-1,k-1,k-N,k-N,k-1,k)
+      p.bounds.min.y=Math.min(p.bounds.min.y,h,D.heights[k-1],D.heights[k-N],D.heights[k-N-1])
+      p.bounds.max.y=Math.max(p.bounds.max.y,h,D.heights[k-1],D.heights[k-N],D.heights[k-N-1])
     }
   }
-  const alpine=new T.BufferGeometry(),tri=[]
-  for(let i=0;i<540;i+=3)for(let j=0;j<2;j++){
-    const a=i+j,b=(i+3)%540+j
-    tri.push(a,a+1,b,b,a+1,b+1)
+  // Distant cirques share the same shader. Vary the face and overhang of
+  // each buttress, with a ledge at the foot of the steeper summit wall.
+  const segments=384,levels=10,first=points.length/3
+  for(let i=0;i<segments;i++){
+    const q=i*2*Math.PI/segments
+    const ridge=42*Math.cos(7*q)+37*Math.sin(12*q+.4)+21*Math.cos(23*q)
+    const gully=28*Math.abs(Math.sin(35*q+Math.cos(q*8)))+16*Math.sin(71*q)
+    const crest=355+ridge+gully+random()*22
+    for(let j=0;j<=levels;j++){
+      const u=j/levels,a=q+.034*u*Math.cos(5*q)
+      const r=681+173*u+gully*.79+13*Math.sin(7*u)+random()*7
+      const y=58+(crest-58)*u+14*Math.sin(u*10)+random()*8
+      points.push(r*Math.cos(a),y,r*Math.sin(a))
+      colors.push(.16,.138,.155)
+      if(j){
+        const k=first+i*(levels+1)+j,n=first+(i+1)%segments*(levels+1)+j
+        faces.push(k-1,n-1,k,k,n-1,n)
+      }
+    }
   }
-  alpine.setAttribute('position',new T.Float32BufferAttribute(far,3))
-  alpine.setAttribute('color',new T.Float32BufferAttribute(farColors,3));alpine.setIndex(tri)
-  mesh(scene,alpine,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),0,0,0)
+  // A single repeating field supplies metre-scale scree, cracks and grit.
+  const grain=new Uint8Array(128*128*4)
+  for(let i=0;i<grain.length;i++)grain[i]=random()*256
+  const grit=new T.DataTexture(grain,128,128)
+  grit.wrapS=grit.wrapT=T.RepeatWrapping;grit.generateMipmaps=true
+  grit.minFilter=T.LinearMipmapLinearFilter;grit.magFilter=T.LinearFilter;grit.needsUpdate=true
+  const stone=new T.ShaderMaterial({
+    vertexColors:true,extensions:{derivatives:true},uniforms:{grit:{value:grit}},
+    vertexShader:`
+      varying vec3 p,land,n;
+      void main(){
+        p=position;land=color;n=normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D grit;
+      varying vec3 p,land,n;
+      void main(){
+        vec3 face=normalize(n);
+        vec2 uv=p.xz+vec2(.34,-.16)*p.y;
+        vec3 strata=texture2D(grit,uv*.00088).rgb-.5;
+        vec3 chip=texture2D(grit,uv*.0057).rgb-.5;
+        float dust=texture2D(grit,uv*.104).r-.5;
+        float sun=dot(face,vec3(-.74,.38,.55));
+        float grade=1.-clamp(face.y,0.,1.);
+        float altitude=p.y+strata.r*19.+chip.b*6.;
+        float rock=max(smoothstep(53.,82.,altitude),smoothstep(.1,.45,grade));
+        // Sloping limestone beds meet across the gullies. Reduce sharp
+        // fissures at distance so they don't flicker in the rear camera.
+        float bed=.14*p.y+.035*p.x-.057*p.z+.38*strata.g+.11*chip.r;
+        float line=min(fract(bed),1.-fract(bed));
+        float seam=1.-smoothstep(.012,.083+fwidth(bed),line);
+        vec3 shale=mix(vec3(.073,.069,.094),vec3(.34,.284,.265),smoothstep(-.38,.81,sun+.28*strata.b));
+        shale*=.96+.22*strata.g+.26*chip.g-.35*seam/(1.+fwidth(bed)*6.);
+        float snowline=mix(96.,263.,smoothstep(641.,806.,length(p.xz)));
+        float snow=smoothstep(snowline-11.,snowline+13.,altitude-18.*strata.b)
+                  *smoothstep(.22,.75,face.y+.37*strata.b+.18*chip.g);
+        vec3 ice=mix(vec3(.35,.418,.65),vec3(1.,.79,.62),smoothstep(-.32,.69,sun));
+        vec3 surface=land*(.87+.42*sun+.24*strata.r+.24*chip.r);
+        surface=mix(mix(surface,shale,rock),ice,snow)*(1.+.3*dust);
+        float dist=distance(cameraPosition,p);
+        vec3 haze=mix(vec3(.44,.299,.324),vec3(.69,.404,.31),smoothstep(90.,480.,p.y));
+        gl_FragColor=vec4(mix(surface,haze,1.-exp(-.0000012*dist*dist)),1.);
+        #include <colorspace_fragment>
+      }`})
   // Road ribbon with continuous edge paint and striped kerbs.
   function strip(path,side,width,h,m,closed=true,skip=()=>false){
     const verts=[],ind=[]
@@ -6803,24 +7549,79 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     strip(D.trail,s*2,1.57,.13,mat(0x815936),false)
     strip(D.spur,s*2,1.57,.17,mat(0x815936),false)
   }
-  const tree=new T.InstancedMesh(new T.ConeGeometry(1,1,7),new T.MeshLambertMaterial(),3600)
-  const dummy=new T.Object3D()
-  let count=0
-  for(let i=0;i<1200;i++){
-    const q=random()*Math.PI*2,r=D.radius(q)+26+random()*409
-    const x=Math.cos(q)*r,z=Math.sin(q)*r,y=D.ground(x,z)
-    if(Math.abs(x-DragRace.center)<45&&z> -363&&z<255||x< -210&&x> -330&&Math.abs(z+40)<12)continue
-    if(D.distance({x,y:z},D.dance)<15)continue
-    if(Math.hypot(x-298,z-36)<13||Math.hypot(x-509,z+51)<13)continue
-    if(D.shore(x,z)<8||Math.abs(x-348)<14&&z>32&&z<116||y>110||x>211&&Math.abs(z-D.trailY(x))<16||x>205&&Math.abs(z-14)<18||Math.abs(x+10)<16&&z<263)continue
-    const size=3+random()*7
-    for(let k=0;k<3;k++){
-      dummy.position.set(x,y+size*(.22+k*.26),z);dummy.scale.setScalar(size*(.33-.044*k));dummy.scale.y=size*.68
-      dummy.updateMatrix();tree.setMatrixAt(count,dummy.matrix)
-      tree.setColorAt(count++,new T.Color(y>72&&k>0?0xbcc8d2:k===0?0x192c31:k===1?0x233b39:0x2e4641))
+  // Five offset, drooping crowns and a narrow trunk. Keep one shared
+  // silhouette per grove and vary girth, height, rotation and needle colour.
+  const spruce=new T.BufferGeometry(),needles=[],tints=[]
+  function fan(y,h,width,tint,branches){
+    const sides=branches?10:5
+    function rim(i){
+      const q=i*Math.PI*2/sides+11*y,r=width*(branches&&i%2?.58:1)
+      return [r*Math.cos(q),branches&&i%2?y+.09:y,r*Math.sin(q)]
+    }
+    for(let i=0;i<sides;i++){
+      needles.push(...rim(i),0,h,0,...rim(i+1))
+      const base=new T.Color(tint).multiplyScalar(.75+.25*random())
+      for(const k of [.63,1.48,.63])tints.push(base.r*k,base.g*k,base.b*k)
     }
   }
-  tree.count=count;scene.add(tree)
+  fan(-.09,.61,.038,0x503630,false)
+  for(let k=0;k<5;k++)fan(.12+.162*k,.55+.12*k,.274-.042*k,[0x1b3031,0x203c39,0x29504b,0x35584e,0x48644e][k],true)
+  spruce.setAttribute('position',new T.Float32BufferAttribute(needles,3))
+  spruce.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+  spruce.computeVertexNormals()
+  const bark=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  function plant(x,z){
+    const y=D.ground(x,z)
+    if(Math.abs(x-DragRace.center)<45&&z> -363&&z<255||x< -210&&x> -330&&Math.abs(z+40)<12)return
+    if(D.distance({x,y:z},D.dance)<15)return
+    if(Math.hypot(x-298,z-36)<13||Math.hypot(x-509,z+51)<13)return
+    if(D.shore(x,z)<8||Math.abs(x-348)<14&&z>32&&z<116||y>110||x>211&&Math.abs(z-D.trailY(x))<16||x>205&&Math.abs(z-14)<18||Math.abs(x+10)<16&&z<263)return
+    if(Math.hypot(x,z)-D.radius(Math.atan2(z,x))<21)return
+    const u=x/D.spacing+D.N,v=z/D.spacing+D.N
+    const size=3.2+random()*8
+    patchAt(u,v).trees.push({x,y,z,size})
+    // Shade the ground below the crown without individual shadow draws.
+    for(let j=Math.floor(v);j<=Math.ceil(v);j++)for(let i=Math.floor(u);i<=Math.ceil(u);i++){
+      const shade=1-(1-Math.abs(i-u))*(1-Math.abs(j-v))*.071*size
+      for(let c=0;c<3;c++)colors[(j*N+i)*3+c]*=shade
+    }
+  }
+  for(let i=0;i<1170;i++){
+    const q=random()*Math.PI*2,r=D.radius(q)+26+random()*409
+    plant(Math.cos(q)*r,Math.sin(q)*r)
+  }
+  // Clusters break up the sandy bank without closing the approach to the dock.
+  for(let i=0;i<53;i++){
+    const a=i*2.4,r=D.lake.r+12+random()*36
+    for(let k=0;k<6;k++)plant(D.lake.x+r*Math.cos(a)+random()*21-11,D.lake.y+r*Math.sin(a)+random()*21-11)
+  }
+  ground.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  ground.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  ground.setIndex(faces.concat(...patches.map(p=>p.faces)))
+  ground.computeVertexNormals()
+  ground.setIndex(faces)
+  mesh(scene,ground,stone,0,0,0)
+  const dummy=new T.Object3D()
+  for(const [i,{faces,trees,bounds}] of patches.entries()){
+    const geo=new T.BufferGeometry()
+    for(const [key,attr] of Object.entries(ground.attributes))geo.setAttribute(key,attr)
+    geo.setIndex(faces)
+    bounds.min.x=(i%4-2)*tile*D.spacing
+    bounds.min.z=(Math.floor(i/4)-2)*tile*D.spacing
+    bounds.max.x=bounds.min.x+tile*D.spacing
+    bounds.max.z=bounds.min.z+tile*D.spacing
+    geo.boundingSphere=bounds.expandByScalar(.1).getBoundingSphere(new T.Sphere())
+    mesh(scene,geo,stone,0,0,0)
+    if(!trees.length)continue
+    const grove=new T.InstancedMesh(spruce,bark,trees.length)
+    for(const [index,{x,y,z,size}] of trees.entries()){
+      const width=size*(.63+random()*.38)
+      dummy.position.set(x,y,z);dummy.scale.set(width,size,width);dummy.rotation.y=random()*6.28
+      dummy.updateMatrix();grove.setMatrixAt(index,dummy.matrix)
+      grove.setColorAt(index,new T.Color(1,.94+random()*.1,.8+random()*.36).multiplyScalar(.62+random()*.71))
+    }
+    scene.add(grove)
+  }
   for(let i=0;i<D.trail.length;i+=5){
     const {x,y}=D.trail[i],s=i%2?1:-1,z=y+s*8.3
     const h=D.ground(x,z)
@@ -10073,7 +10874,7 @@ function createShowroom(canvas) {
   function pickup(parent){
     const base=group(parent),frame=group(base),body=group(frame),hood=group(body,-1.01,1.56,0)
     const panels=mat(0xe6e0d3,.24),wheels=[],stacks=[],redLamps=[],lamps=[]
-    const front=group(body),rear=group(body)
+    const front=group(body,-2.756,.856,0),rear=group(body,2.669,.834,0)
     const shadows=group(base)
     pool(shadows,0,0,7.4,3.1,0,.99,.046)
     pool(shadows,0,0,6,2.5,0,.95,.048)
@@ -10180,6 +10981,7 @@ function createShowroom(canvas) {
         const arch=mesh(body,new T.TorusGeometry(.612,.058,8,22,Math.PI),panels,pos,.69,d*.976)
         arch.scale.y=.922
       }
+      box(body,ink,2.739,1.26,d*.889,.096,.5,.194)
       box(body,red,2.751,1.26,d*.889,.094,.485,.18)
       box(body,bright,2.805,1.206,d*.9,.012,.068,.16)
       box(body,ink,-2.813,1.292,d*.79,.12,.46,.4)
@@ -10196,10 +10998,17 @@ function createShowroom(canvas) {
     for(let j=0;j<11;j++)box(body,dark,-2.911,1.296,-.54+j*.108,.015,.60,.032)
     box(body,ink,-2.966,1.303,0,.054,.16,.42)
     for(let j=-1;j<=1;j++)box(body,yellow,-3.001,1.307,j*.079,.009,.102,.048).rotation.x=-.38
-    box(front,silver,-2.756,.856,0,.38,.225,2.01)
-    box(front,ink,-2.96,.85,0,.034,.14,1)
-    box(front,ink,-2.704,.707,0,.31,.08,1.93)
-    box(rear,silver,2.669,.834,0,.35,.157,2.004)
+    box(front,silver,0,0,0,.38,.225,2.01)
+    box(front,ink,-.204,-.006,0,.034,.14,1)
+    box(front,ink,.052,-.149,0,.31,.08,1.93)
+    box(rear,silver,0,0,0,.35,.157,2.004)
+    box(rear,ink,0,.08,0,.29,.039,1.91)
+    box(rear,ink,.11,-.103,0,.13,.12,.16)
+    for(const d of [-1,1]){
+      box(rear,ink,.163,0,.85*d,.04,.135,.29)
+      box(rear,silver,.188,0,.85*d,.017,.085,.21)
+    }
+    batch(front);batch(rear)
     box(body,ink,2.703,1.446,0,.099,.079,.318)
     // Batch these three faces into the deformable shell so the wrap follows dents.
     const livery=new T.MeshBasicMaterial({map:decal,alphaTest:.35})
@@ -10215,24 +11024,48 @@ function createShowroom(canvas) {
       .map(mesh=>{
         if(mesh.geometry===block||mesh.geometry===sphere)return null
         const position=mesh.geometry.attributes.position
-        return {position,rest:position.array.slice()}
+        return {position,rest:position.array.slice(),lens:[bright,yellow,red].includes(mesh.material)}
       }).filter(Boolean)
+    // A surviving mount stays fixed as the opposite corner swings down.
+    function bumper(part,dir,x,y,p){
+      part.visible=!p?.gone
+      if(!part.visible)return
+      const [minus,plus]=p?.wear||[0,0]
+      const angle=p?.angle||0,side=p?.loose||0
+      const skew=dir*(plus-minus)*.24
+      part.position.set(x+dir*(plus+minus)*.23,y-Math.sin(angle),side*(Math.cos(angle)-1))
+      part.rotation.set(side*angle,skew,0,'YXZ')
+    }
     let last=''
     function crush(a){
-      const dents=a?.dents||[0,0,0,0],key=dents.join('/')
-      const [nose,tail,left,right]=dents
+      const dents=a?.dents||[0,0,0,0],frontHit=a?.fascia?.[0],backHit=a?.fascia?.[1]
+      const key=dents.join('/')+'|'+(frontHit?.wear||'')+'|'+(backHit?.wear||'')
+      const [,,left,right]=dents
       body.rotation.z=a?.shock?a.kick*a.shock*.31*Math.sin(a.shock*37):0
+      bumper(front,1,-2.756,.856,frontHit)
+      bumper(rear,-1,2.669,.834,backHit)
       if(key===last)return
       last=key
-      front.visible=nose<.54;rear.visible=tail<.54
-      front.position.x=nose*.56;rear.position.x=-tail*.53
-      front.rotation.z=nose*.125;rear.rotation.z=-tail*.13
-      lamps.forEach(l=>l.visible=nose<.45)
-      redLamps.forEach(l=>l.visible=tail<.45)
-      for(const {position,rest} of shell){
+      lamps.forEach((l,i)=>{
+        const wear=frontHit?.wear[i]||0
+        l.visible=wear<Wreck.lampLimit;l.position.x=-2.94+.49*wear
+      })
+      redLamps.forEach((l,i)=>{
+        const wear=backHit?.wear[i]||0
+        l.visible=wear<Wreck.lampLimit;l.position.x=2.79-.45*wear
+      })
+      for(const {position,rest,lens} of shell){
         for(let j=0;j<rest.length;j+=3){
           const x=rest[j],y=rest[j+1],z=rest[j+2]
-          const end=x<0?nose:tail
+          const wear=(x<0?frontHit:backHit)?.wear
+          // Hide only the cracked lens in the existing batch, exposing its
+          // dark housing. No separate mesh or second pass per broken light.
+          if(lens&&Math.abs(x)>2.67&&Math.abs(z)>.61&&wear?.[z<0?0:1]>=Wreck.lampLimit){
+            position.array[j]=position.array[j+1]=position.array[j+2]=0
+            continue
+          }
+          const zMix=Math.max(0,Math.min(1,.5+z*.55))
+          const end=wear?wear[0]*(1-zMix)+wear[1]*zMix:0
           const fold=Math.max(0,Math.abs(x)-1.76)*end
           const indent=(z<0?left:right)*Math.max(0,1-Math.abs(x)/1.52)*Math.max(0,Math.abs(z)-.43)
           position.array[j]=x-Math.sign(x)*fold*.43
@@ -10768,19 +11601,27 @@ function createShowroom(canvas) {
   chip.computeVertexNormals()
   const fragments=new T.InstancedMesh(chip,mat(0xffffff,.1),Wreck.cap)
   fragments.frustumCulled=false;scene.add(fragments)
+  const slivers=new T.InstancedMesh(block,basic(0xffffff),Wreck.cap)
+  slivers.frustumCulled=false;scene.add(slivers)
   const tint=new T.Color()
   function wreckage(world){
-    fragments.count=world?.debris.length||0
+    fragments.count=slivers.count=0
     if(!world)return
-    world.debris.forEach((p,i)=>{
+    world.debris.forEach(p=>{
+      const parts=p.spark||p.bumper?slivers:fragments
+      const i=parts.count++
       scratch.position.set(p.x,p.h+(p.base||0),p.y)
-      scratch.rotation.set(p.rot,p.rot*.6,p.rot*.84)
-      scratch.scale.set(p.w,p.b,p.d).multiplyScalar(Math.min(1,p.life*2))
-      scratch.updateMatrix();fragments.setMatrixAt(i,scratch.matrix)
-      fragments.setColorAt(i,tint.setHex(p.color).multiplyScalar(p.glass?1.9:1.22))
+      if(p.spark)scratch.rotation.set(0,p.rot,p.vz*.13,'YXZ')
+      else if(p.bumper)scratch.rotation.set(p.rot,p.rot,.47*Math.min(1,p.h),'YXZ')
+      else scratch.rotation.set(p.rot,p.rot*.6,p.rot*.84,'XYZ')
+      scratch.scale.set(p.w,p.b,p.d).multiplyScalar(Math.min(1,p.life*(p.spark?9:2)))
+      scratch.updateMatrix();parts.setMatrixAt(i,scratch.matrix)
+      parts.setColorAt(i,tint.setHex(p.color).multiplyScalar(parts===slivers?1:p.glass?1.9:1.22))
     })
-    fragments.instanceMatrix.needsUpdate=true
-    if(fragments.instanceColor)fragments.instanceColor.needsUpdate=true
+    for(const parts of [fragments,slivers])if(parts.count){
+      parts.instanceMatrix.needsUpdate=true
+      parts.instanceColor.needsUpdate=true
+    }
   }
   const vapor=texture(128,128,c=>{
     for(let j=0;j<85;j++){
@@ -12098,7 +12939,7 @@ const jobs=createWorkshop(s,engine,()=>{
   $('workshop').close()
   tune(index)
   if(s.mode==='lot'){
-    Object.assign(s.car,{tune:index,dents:[0,0,0,0],damage:0,hit:0,shock:0,bounce:0})
+    Object.assign(s.car,{tune:index,dents:[0,0,0,0],fascia:null,damage:0,hit:0,shock:0,bounce:0})
     lotControls()
   }
   say('Service complete  /  '+Motor.tunes[index].name)
@@ -12557,11 +13398,11 @@ function towStep(dt){
 function swapCar(){
   const m=s.world.town,p=m.swap,a=s.car
   if(!p||a.speed>=3)return
-  const index=p.index,old={vx:0,vy:0,spin:0,roll:0,x:a.x,y:a.y,yaw:a.yaw,ground:a.ground,index:s.vehicle,damage:a.damage,dents:a.dents}
+  const index=p.index,old={vx:0,vy:0,spin:0,roll:0,x:a.x,y:a.y,yaw:a.yaw,ground:a.ground,index:s.vehicle,damage:a.damage,dents:a.dents,fascia:a.fascia}
   s.armoured=a.armoured=false;a.salvo=null;a.reload=0
   s.vehicle=index
   const c=Motor.park(index)
-  Object.assign(a,c,{points:a.points,damage:p.damage||0,dents:p.dents||[0,0,0,0],height:0,roll:0,wheelie:0,barrel:0,flip:0})
+  Object.assign(a,c,{points:a.points,damage:p.damage||0,dents:p.dents||[0,0,0,0],fascia:p.fascia||null,height:0,roll:0,wheelie:0,barrel:0,flip:0})
   a.x=p.x;a.y=p.y;a.yaw=p.yaw??0
   Object.assign(p,old)
   District.surface(a)
@@ -12579,7 +13420,7 @@ function follow(on){
 $('flyby').onclick=()=>{if(s.air){wake();say('');follow(s.air.shot<0)}}
 function beginPass(){
   s.hunt.intro=EcoPatrol.flyover()
-  $('sight').hidden=$('ace').hidden=true
+  $('sight').hidden=$('huntModes').hidden=$('gunRack').hidden=$('rotorWatch').hidden=true
   $('brief').hidden=$('huntScore').hidden=true
   $('rotorScene').hidden=false
 }
@@ -12590,20 +13431,29 @@ function endPass(){
 }
 $('rotorSkip').onclick=endPass
 $('rotorWatch').onclick=beginPass
-function startHunt(ace=false){
+function startHunt(ace=false,rush=false,weapon=s.hunt?.weapon||s.shotgun||'pump'){
   if(s.mode!=='lot'||s.world.town.patrol.ticket)return
   wake();clearHeld();say('');drag=null
   engine.quietCrowd()
   if(!s.hunt)s.lotHint=$('hint').textContent
-  s.hunt=Hunt.create(ace)
+  s.shotgun=weapon
+  s.hunt=Hunt.create(ace,weapon,rush)
   $('ace').setAttribute('aria-pressed',String(ace))
   $('ace').firstChild.nodeValue=ace?'Standard ':'Ace hunt '
+  $('fuse').setAttribute('aria-pressed',String(rush))
+  $('fuse').firstChild.nodeValue=rush?'Standard ':'Fuse Run '
+  $('pumpGun').setAttribute('aria-pressed',String(weapon==='pump'))
+  $('twinGun').setAttribute('aria-pressed',String(weapon==='double'))
   follow(true)
   $('lot').hidden=$('flyby').hidden=$('verdict').hidden=true
   $('mission').hidden=$('brief').hidden=false
   const touch=matchMedia('(any-pointer:coarse)').matches
-  $('briefText').textContent=ace?'Ace • 24 drones. Two photos lose. Jam shields or hit them repeatedly.':(touch?'Tap':'Click')+' drones to protect Chief. Three photos lose. Three hits charge a jammer.'
-  $('hint').textContent='Click a drone to fire or aim with WASD / arrows and press Space. R retries.'
+  $('huntBrief').textContent=(rush?'Fuse Run':ace?'Ace hunt':'Drone Hunt')+'  /  '+(weapon==='pump'?'Pump action':'Double barrel')
+  const fire=touch?'Tap':'Click'
+  $('briefText').textContent=rush?fire+' the centre drone when the links turn gold. Drop all three in one shot.':
+    ace?fire+' to fire. Stop 24 drones before two photos leak. Jam to cut through shields.':
+    fire+' drones to protect Chief. Three photos lose. '+(weapon==='pump'?'Tight spread, five shots.':'Wide spread, two quick shots.')
+  $('hint').textContent='Aim with mouse or arrows  •  Click or Space to fire  •  F reload  •  R retry'
   huntHud()
 }
 function leaveHunt(){
@@ -12618,12 +13468,16 @@ function leaveHunt(){
 function shoot(){
   const el=$('sight'),g=s.hunt
   const shot=Hunt.fire(g,el.clientWidth,el.clientHeight)
-  if(!shot)return
-  engine.beep(shot.pierce?1140:760,shot.pierce?57:145,.15)
-  engine.hit(.41,245,.14)
+  if(!shot){
+    if(g.phase==='play'&&g.reload&&!g.cool)engine.shotgun(g.weapon,'empty')
+    return
+  }
+  engine.shotgun(g.weapon)
+  if(g.reload)engine.shotgun(g.weapon,'load')
   if(shot.hit){
     engine.hit(.29,1230,.28)
-    engine.beep(890,1380,.11)
+    engine.beep(890,shot.down>1?2180:shot.pierce?1700:1380,shot.down>1?.27:.11)
+    if(shot.down>1)engine.hit(.47,230,.33)
   }
 }
 function aim(e){
@@ -12640,8 +13494,14 @@ $('sight').onpointerdown=e=>{
 }
 $('sight').oncontextmenu=e=>e.preventDefault()
 $('hunt').onclick=()=>startHunt()
-$('retryHunt').onclick=()=>startHunt(s.hunt.ace)
+$('retryHunt').onclick=()=>startHunt(s.hunt.ace,s.hunt.rush)
 $('ace').onclick=()=>{$('ace').blur();startHunt(!s.hunt.ace)}
+$('fuse').onclick=()=>startHunt(false,!s.hunt.rush)
+$('pumpGun').onclick=()=>startHunt(s.hunt.ace,s.hunt.rush,'pump')
+$('twinGun').onclick=()=>startHunt(s.hunt.ace,s.hunt.rush,'double')
+$('loadGun').onclick=()=>{
+  if(s.hunt&&Hunt.reload(s.hunt))engine.shotgun(s.hunt.weapon,'load')
+}
 $('leaveHunt').onclick=leaveHunt
 $('pulse').onclick=()=>{
   if(s.hunt&&Hunt.jam(s.hunt)){engine.beep(1600,86,.64);engine.hit(.34,340,.45)}
@@ -12649,24 +13509,35 @@ $('pulse').onclick=()=>{
 function huntHud(){
   const g=s.hunt
   if(g.intro){
-    $('ace').hidden=$('rotorWatch').hidden=true
+    $('huntModes').hidden=$('gunRack').hidden=$('rotorWatch').hidden=true
     $('rotorLine').textContent=g.intro.time<1?'Chief  /  Units on the left.':g.intro.time<3.52?(s.tenMil?'Ten Mil  /  Those are my cousins.':'Dispatch  /  Those are under warranty.'):'Chief  /  Were.'
     return
   }
-  $('ace').hidden=$('rotorWatch').hidden=g.phase!=='ready'
+  $('huntModes').hidden=$('gunRack').hidden=$('rotorWatch').hidden=g.phase!=='ready'
+  $('loadGun').hidden=g.phase!=='play'
+  const shells=$('loadGun').firstElementChild
+  const label=g.reload?'Reloading':g.ammo+'/'+g.capacity+'  Reload'
+  if(shells.textContent!==label)shells.textContent=label
   drawHunt(panel('sight'),g,!!stage)
   $('brief').hidden=g.phase!=='ready'
   $('pulse').hidden=g.phase!=='play'||g.charge<3
   $('pulse').firstChild.nodeValue=s.tenMil?'Ten Mil jam ':'Jam '
-  $('huntDown').textContent=g.down+'/'+g.total+' HIT'
+  $('huntDown').textContent=g.down+(g.rush?'':'/'+g.total)+' HIT'
   $('huntPoints').textContent=g.score+' PTS'
-  $('leaks').textContent=g.photos+'/'+g.loss+' PICS'
-  if(g.phase==='won')s.airClear=true
+  $('leaks').textContent=g.rush?Math.ceil(g.remaining)+' SEC':g.photos+'/'+g.loss+' PICS'
+  if(g.phase==='won'&&!g.rush)s.airClear=true
   if(!Hunt.ended(g)||!$('verdict').hidden)return
-  const best=g.ace?'aceBest':'huntBest'
+  const best=g.rush?'fuseBest':g.ace?'aceBest':'huntBest'
   s[best]=Math.max(s[best]||0,g.score)
   $('verdict').hidden=false
   $('scoop').hidden=g.phase!=='lost'
+  const tally=g.down+' down in '+g.shots+(g.shots===1?' shot':' shots')
+  const result=g.score+' points • Best '+s[best]
+  if(g.rush){
+    $('huntTitle').textContent=g.chains>=8?'Grid blackout!':g.chains>=4?'Power surge!':'Time’s up!'
+    $('huntDetail').textContent=tally+' • '+g.chains+(g.chains===1?' linked hit':' linked hits')+' • '+result
+    return
+  }
   if(g.phase==='lost'){
     // Capture only the in-game pilot, while the current frame is still available.
     const source=stage?$('view'):$('sight'),w=source.width,h=source.height
@@ -12675,7 +13546,7 @@ function huntHud(){
     $('papShot').getContext('2d').drawImage(source,left,h*.71-size/2,size,size,0,0,224,224)
   }
   $('huntTitle').textContent=g.phase==='lost'?'Chief went viral!':g.photos?'Chief got away!':'Relay down! +500'
-  $('huntDetail').textContent=g.down+(g.down===1?' drone':' drones')+' down • '+g.score+' points • Best '+s[best]+(g.phase==='won'?' • Airspace clear. Continue Story 2030.':'')
+  $('huntDetail').textContent=tally+' • '+result+(g.phase==='won'?' • Airspace clear. Continue Story 2030.':'')
 }
 function huntStep(dt,input){
   const g=s.hunt,before=g.photos
@@ -12695,8 +13566,9 @@ function huntStep(dt,input){
     engine.beep(520,260,.19)
   }
   if(g.phase==='won'&&!g.celebrated){
-    g.celebrated=true;s.airClear=true
-    engine.applaud()
+    g.celebrated=true
+    if(!g.rush)s.airClear=true
+    if(!g.rush||g.down)engine.applaud()
   }
 }
 function finish(i){
@@ -12770,12 +13642,16 @@ window.addEventListener('keydown',e=>{
   }
   if(s.hunt){
     if(s.hunt.intro&&['enter',' ','r','e'].includes(key)){e.preventDefault();if(!e.repeat)endPass();return}
-    if(key==='z'&&!e.repeat&&!s.hunt.intro&&s.hunt.phase==='ready'){$('ace').click();return}
+    if(!e.repeat&&!s.hunt.intro&&s.hunt.phase==='ready'){
+      const choice={z:'ace',c:'fuse',1:'pumpGun',2:'twinGun'}[key]
+      if(choice){$(choice).click();return}
+    }
     if(map[key]||key==='escape')e.preventDefault()
     if(e.repeat)return
     if(key==='m')$('audio').click()
     if(key==='escape'||key==='n'||key==='h')leaveHunt()
-    else if(key==='r')startHunt(s.hunt.ace)
+    else if(key==='r')startHunt(s.hunt.ace,s.hunt.rush)
+    else if(key==='f')$('loadGun').click()
     else if(key==='e')$('pulse').click()
     else if(key===' ')shoot()
     else if(map[key])press(key,map[key])
@@ -13024,7 +13900,15 @@ function update(dt,input){
     if(c.tip&&Recovery.request(s.world,true)){
       engine.hit(1.3,106,.52);startTow();return
     }
-    if(craft)Wreck.sail(s.world,input,dt)
+    if(craft){
+      const boxes=craft.crates.size
+      Wreck.sail(s.world,input,dt)
+      if(craft.crates.size>boxes){
+        engine.hit(.42,680,.2)
+        engine.beep(430,850+craft.combo*170,.12)
+        if(craft.crates.size===District.crates.length)engine.applaud()
+      }
+    }
     if(before==='air'&&!c.airborne){
       engine.hit(1.4,95,.43)
       say((stunt.trick==='climb'?'Wall ride':stunt.trick==='glide'?'Glide':stunt.trick==='flip'?'Backflip':stunt.trick?'Barrel roll':stunt.clean?'Clean landing':'Roof cleared')+'  //  '+Math.round(stunt.distance)+' m'+(stunt.reward?'  +'+stunt.reward:''),3)
@@ -13223,7 +14107,11 @@ function hud(){
   }
   if(s.mode==='lot'){
     const car=s.car
+    const sea=s.world.town.craft
+    const salvage=sea&&!sea.flying&&!s.world.town.call
     $('points').textContent=Math.floor(car.points)
+    $('points').nextElementSibling.textContent=salvage?'CRATES':'DRIFT'
+    if(salvage)$('points').textContent=sea.crates.size+'/8'
     $('speed').textContent=Math.round(car.speed*3.6)
     $('gear').nextElementSibling.textContent='GEAR'
     $('gear').textContent=car.burn?'B':car.reverse?'R':car.spec.tracked?'L':car.spec.electric?car.hover?'H':'D':car.gear
@@ -13258,7 +14146,8 @@ function hud(){
     }else $('bonusLabel').textContent=s.jump||s.pit?'BONUS':'WRECK'
     $('driftTip').textContent=s.air.shot>=0?'Chief’s flyby  /  Drive to return':
       craft?craft.flying?'Ring '+(craft.next+1)+'/5  •  '+Math.round(craft.h)+' m  •  Hold Rise to climb. Release to descend.':
-        'Buoy '+(craft.next+1)+'/8   •   '+craft.time.toFixed(1)+' s   •   Steer through the gold markers.':
+        'Buoy '+(craft.next+1)+'/8   •   '+craft.time.toFixed(1)+' s   •   '+
+        (craft.crates.size===8?'All crates smashed!':craft.combo?'Chain '+craft.combo+'   /   '+craft.comboTime.toFixed(1)+' s left':'Smash orange crates at speed.'):
       m.distanceToDance<27?'Headlight dance  /  Stop and tap Watch or press E':
       near==='chief'?'Snap the glove to rebuild the district and start a fresh run.':
       near?'Tap '+(m.near==='quad'?'Fly X4':'Boat')+' or press E to board.':
@@ -13276,6 +14165,7 @@ function hud(){
       stunt?.phase==='landed'&&!stunt.trick&&!car.chain?'Back lot  /  '+Math.round(stunt.distance)+' m jump  /  Reset to retry':
       m.job?'Deliver to the green marker at Arcade before time runs out.':
       m.timer?'Clockwise  /  '+(m.best?'Best '+m.best.toFixed(2)+' s':'Follow the cyan gates'):
+      car.zone==='Marina'?'Marina  /  Stop by the pier to board a boat.':
       car.dirt?'Follow gold posts up Pine Ridge  /  '+Math.round(car.ground)+' m':
       car.outer?'Blue pads swap cars. Green starts a job. Tap the map to travel.':
       drift?.show?'Ticket patrol  /  Drive to skip':
