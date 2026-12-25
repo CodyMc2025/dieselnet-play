@@ -999,9 +999,9 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
 }
 
 /* Reserve the flight shortcuts for the current objective during the patrol. */
-#airKeys:has(#storyNext:not([hidden])) :is(#flyby,#hunt){display:none}
+#airKeys:has(#storyNext:not(.homePin,[hidden])) :is(#flyby,#hunt){display:none}
 #storyNext,#storyFlight.primary{background:linear-gradient(#ffdf80,#f3ac34);color:#14131c;border:1px solid #ffeca3}
-#storyNext{display:grid;gap:2px 6px;min-height:40px;font-size:clamp(10px,1.1vw,14px);padding:4px 9px}
+#storyNext{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:2px 6px;min-height:40px;font-size:clamp(10px,1.1vw,14px);padding:4px 9px}
 #storyNext::before{content:attr(data-step);grid-column:1/-1;font:10px var(--pixel);color:#634017;letter-spacing:.03em;text-transform:uppercase}
 #storyNext kbd{grid-row:2;grid-column:2}
 #storyNext kbd,#storyFlight.primary kbd{color:inherit}
@@ -1010,7 +1010,39 @@ main:has(#scrapHud.huddle:not([hidden])) #lot .stick{display:none}
 @media(max-width:580px){
   #storyNext{max-width:29vw;line-height:1.15;white-space:normal;padding:0 4px}
 }
-body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
+body:has(#storyNext:not(.homePin,[hidden])) #lot :is(#pit,#jump,#flip){display:none}
+/* Keep the circle reachable without taking away either flight control. */
+#storyNext.homePin{order:-1;border:1px solid #44dce8;box-shadow:inset 3px 0 #57f7ff;background:#061728ed;color:white;text-align:left;font:700 12px/1.12 Lato,Arial,sans-serif;gap:2px 7px;align-content:center;padding:4px 10px}
+#storyNext.homePin::before{color:#72f5ff;font:700 10px/1.2 Lato,Arial,sans-serif;letter-spacing:.065em}
+#storyNext.homePin kbd{color:#81edf5;height:14px;line-height:12px;font-size:10px}
+#storyNext.homePin:hover{background:#113349}
+#atlas #storyMap{background:#103643;color:#9cffff;border-color:#52cedb}
+#lot #banter.storyCall{border-color:#56f5ff}
+#lot #banter.storyCall b{color:#74f9ff}
+@media(max-width:1240px){
+  #airKeys:has(.homePin:not([hidden])) :is(#flyby span,#hunt span,kbd){display:none}
+  #airKeys:has(.homePin:not([hidden])) #flyby{width:40px}
+  #storyNext.homePin{padding:3px 7px;min-height:37px;grid-template-columns:1fr;gap:2px;font-size:11px}
+}
+@media(max-width:730px){
+  #storyNext.homePin{max-width:30vw;width:113px;min-height:39px}
+  #storyNext.homePin::before{font-size:9px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #airKeys:has(.homePin:not([hidden])){gap:3px}
+  #airKeys:has(.homePin:not([hidden])) :is(#flyby,#hunt){min-width:32px;width:36px;padding:0 2px;font-size:9px}
+  .scene:has(#storyNext.homePin:not([hidden])) #target{left:auto;right:calc(4% + 53px);transform:none;min-width:80px;max-width:26vw}
+}
+@media(max-width:374px){
+  #storyNext.homePin{width:27vw;padding:2px 4px;font-size:10px}
+  .scene:has(#storyNext.homePin:not([hidden])) #target{right:calc(3% + 48px);min-width:65px;padding-inline:2px}
+}
+@media(any-pointer:coarse) and (orientation:portrait){
+  #lot:not(.walking) #banter.storyCall{bottom:calc(var(--edgeY) + var(--pad) + 60px);font-size:12px;padding:8px 10px}
+  #lot.walking #banter{left:auto;right:3%;transform:none;width:calc(92% - var(--pad));bottom:calc(153px + var(--pad)*.46);font:700 12px/1.24 Lato,Arial,sans-serif;padding:7px 9px}
+  #lot.walking #banter b{font-size:9px}
+}
+@media(orientation:landscape) and (max-height:510px){
+  #lot.walking #banter{bottom:3%;left:58%;width:32%;font:700 11px/1.2 Lato,Arial,sans-serif}
+}
 
 /* The boost gauge is also a hold control, independent of the accelerator. */
 #nitro{pointer-events:auto;position:absolute;right:4%;bottom:5%;z-index:2;touch-action:none;min-height:42px;min-width:88px;padding:0 12px 3px;gap:6px;overflow:hidden;color:#aaf6ff;border-color:#50879f;background:#0a1929eb}
@@ -2643,12 +2675,27 @@ const Pursuit=(()=>{
   const names=['Interceptor','Armoured patrol','Siege division']
   const roster=[[],[0],[0,1,1],[0,1,1,2,2]]
   const mountain=a=>a.x>289||a.zone==='High country'||a.summit||a.trail
+  // Signed distance to each inward-facing edge of the convex lot. Use the
+  // fence baseline, including gates and the diagonal, even after a crash.
+  let boundary
+  function inLot(x,y,pad=0){
+    boundary??=wreck().perimeter
+    for(const e of boundary)if((y-e.y)*e.tx-(x-e.x)*e.ty < -pad-1e-7)return false
+    return true
+  }
+  const protectedAt=(m,a)=>!m.shieldDown&&inLot(a.x,a.y)
   function report(w,amount,category){
     const m=w.town
-    if(!m.patrol||m.peace||m.arrival||m.job||m.race||m.tow||m.timer||m.call||m.walk?.god)return
+    if(!m.patrol||m.peace||m.storyGrace>0||m.arrival||m.job||m.race||m.tow||m.timer||m.call||m.walk?.god||
+       protectedAt(m,m.walk||m.craft||w.bodies[0]))return
     const h=m.heat??={units:[],stars:0,level:0,shield:100,seq:0,lost:0,grace:0,next:0,clock:0,lock:{}}
     if(h.grace>0||h.lock[category]>h.clock)return
-    h.lock[category]=h.clock+({ram:1.3,crash:3.1,wall:1.3,shot:1.1,unit:.19,patrol:.4}[category]||.25)
+    // A single spin through a lamp, a civilian and a cruiser is one
+    // incident. Only a fresh ram or a deliberate attack can escalate it.
+    if(category==='ram'||category==='crash'||category==='wall'){
+      if(h.lock.impact>h.clock||category!=='ram'&&h.stars)return
+      h.lock.impact=h.clock+3
+    }else h.lock[category]=h.clock+({shot:1.1,unit:.19,patrol:.4}[category]||.25)
     h.level=Math.min(6,h.level+amount)
     const level=stars(h.level)
     if(level!==h.stars){
@@ -2695,7 +2742,8 @@ const Pursuit=(()=>{
   // Keep a body-width setback from intact structures along all routes.
   function solid(x,y,D,W,pad=1.77){
     if(x*x+y*y>642**2||x>274&&D.shore(x,y)<pad)return true
-    if(x>-68&&x<48&&y>-85&&y<67){
+    if(!W&&inLot(x,y,pad))return true
+    if(W&&x>-68&&x<48&&y>-85&&y<67){
       for(const e of W.perimeter){
         const dx=x-e.x,dy=y-e.y
         if(Math.abs(dx*e.ty-dy*e.tx)>pad+.25)continue
@@ -2934,20 +2982,33 @@ const Pursuit=(()=>{
   function step(s,dt){
     const w=s.world,m=w.town,h=m.heat
     if(!h)return
-    if(m.peace||s.saved||s.campaign?.active){clear(m);return}
+    if(m.peace||m.storyGrace>0||s.saved||s.campaign?.active){clear(m);return}
     const a=m.walk||m.craft||s.car
     const hide=mountain(a)
-    const D=district(),W=wreck()
+    // A breach exposes the physical gates and buildings to route planning.
+    const D=district(),W=m.shieldDown?wreck():null
     h.clock+=dt;h.banner=Math.max(0,(h.banner||0)-dt);h.grace=Math.max(0,h.grace-dt)
+    if(protectedAt(m,a)){
+      if(h.stars||h.units.length||h.emp){
+        for(const b of h.units)discard(m,b)
+        h.units.length=0
+        Object.assign(h,{level:0,stars:0,shield:100,emp:null,after:null,empHint:'',lastSeen:null,
+          field:null,lastHit:null,lock:{},lost:0,blockAt:0,grace:0,cooling:false,
+          banner:2.7,text:'Shop shield · Patrol clear'})
+      }
+      return
+    }
     // Once the patrol loses sight, search the last reported position.
     // The route field and reinforcements must not reveal a hidden player.
     const target=h.lastSeen||a
-    if(h.stars&&!hide&&(!h.field||dist(target,h.field)>5))h.field=field(target,D,W)
+    if(h.stars&&!hide&&(!h.field||dist(target,h.field)>5||h.open!==!!W)){
+      h.open=!!W;h.field=field(target,D,W)
+    }
     const slots=[...roster[h.stars]]
     let spotted=false
     for(let i=h.units.length-1;i>=0;i--){
       const b=h.units[i],d=dist(a,b),slot=slots.indexOf(b.type)
-      if(!b.leave&&(slot<0||d>103||hide||m.craft||a.god||m.race||m.job||m.timer||m.call||m.tow)){
+      if(!b.leave&&(slot<0||d>103||hide||protectedAt(m,b)||m.craft||a.god||m.race||m.job||m.timer||m.call||m.tow)){
         b.leave=.65;discard(m,b)
       }
       if(b.leave){
@@ -3013,7 +3074,7 @@ const Pursuit=(()=>{
       for(const b of h.units)discard(m,b)
     }
   }
-  return {report,step,clear,collision,strike,names}
+  return {report,step,clear,collision,strike,names,inLot,protectedAt}
 })()
 if(typeof module!=='undefined')module.exports=Pursuit
 
@@ -3027,7 +3088,7 @@ const EcoPatrol=(()=>{
     // Home, then the open street rectangle. Leave the roof jump run-up clear.
     [66.8,14,47,102,5,23],[141,14,116,182,5,23],[84,-61,76,92,-115,-14],
     [46,-128,-18,94,-136,-120],[-40,106,-110,26,99,113],
-    [13,73,-30,92,68,78],[-13,25,-30,-6,15,39],[-132,-28,-139,-125,-85,21]
+    [13,73,-30,92,68,78],[160,-53,153,167,-89,-24],[-132,-28,-139,-125,-85,21]
   ]
   const violations=['Fuel economy measured in minutes','Unlicensed weather system','Disturbing a wind turbine','Excessive use of horsepower']
   // Local centres and contact radii, shared by the animated rig and its loose parts.
@@ -3048,7 +3109,8 @@ const EcoPatrol=(()=>{
   function enabled(s){
     const m=s.world.town,c=s.car
     return !(s.pit||s.jump||s.hunt||s.air?.shot>=0||m.tow||m.timer||m.race||m.arrival||
-      m.job||m.walk||m.craft||m.dance||c.airborne||c.hover||c.hop||c.rollout||c.tip||(!m.peace&&exempt(c)))
+      m.job||m.walk||m.craft||m.dance||c.airborne||c.hover||c.hop||c.rollout||c.tip||
+      !m.peace&&(exempt(c)||heat.protectedAt(m,c)))
   }
   // Reassign the existing street units, keeping their hit boxes and salvage.
   // Each route is a stretch of clear sidewalk or a single maintenance site.
@@ -3184,12 +3246,14 @@ const EcoPatrol=(()=>{
   }
   function step(s,dt){
     const m=s.world.town,p=m.patrol,c=s.car
+    if(m.storyGrace>0)m.storyGrace=Math.max(0,m.storyGrace-dt)
     if(s.saved||m.peace)peacetime(m)
     else heat.step(s,dt)
     const active=enabled(s),moving=c.speed>1.2
     const co=Math.cos(c.yaw),si=Math.sin(c.yaw)
     p.target=null
     if(m.peace)p.chatter=Math.max(0,p.chatter-dt)
+    else if(m.storyGrace>0||heat.protectedAt(m,m.walk||m.craft||c))p.armed=false
     else if(active&&moving)p.armed=true
     let event,neighbour
     let closest=14
@@ -3219,7 +3283,7 @@ const EcoPatrol=(()=>{
       const dx=b.x-c.x,dy=b.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
       const intervening=b.detail&&!m.walk&&!m.craft&&!m.race&&!c.airborne&&!c.hover&&!c.rollout
       if((active||intervening)&&moving&&Math.abs(across)<1.73&&along<c.spec.front+1.22&&along>-c.spec.rear-1.22){
-        heat.report(s.world,1,'unit')
+        heat.report(s.world,1,'ram')
         scatter(b,c.vx,c.vy,Math.sign(c.vx*co+c.vy*si)*across)
         s.world.points+=150
         if(needsHead){
@@ -3245,7 +3309,9 @@ const EcoPatrol=(()=>{
       b.pace=Math.min(chase?4.6:1.85,d/dt)
       if(d>.001){
         b.yaw=Math.atan2(ty-b.y,tx-b.x)
-        b.x+=Math.cos(b.yaw)*b.pace*dt;b.y+=Math.sin(b.yaw)*b.pace*dt
+        const nx=b.x+Math.cos(b.yaw)*b.pace*dt,ny=b.y+Math.sin(b.yaw)*b.pace*dt
+        if(!m.shieldDown&&heat.inLot(nx,ny,.4))b.pace=0
+        else{b.x=nx;b.y=ny}
         b.stride+=b.pace*dt*3.4
       }
       if(chase)p.target=b
@@ -4733,7 +4799,7 @@ const District=(()=>{
   const bikes=[
     {index:29,x:-24,y:6.2,yaw:1.57},{index:30,x:-26.5,y:6.2,yaw:1.57},{index:31,x:-29,y:6.2,yaw:1.57},
     {index:30,x:281,y:trailY(281)+7,yaw:.78},{index:31,x:285,y:trailY(285)+7,yaw:.72},
-    {index:29,x:147,y:13,yaw:0}
+    {index:29,x:137,y:31,yaw:-.35}
   ]
   const places=[
     {name:'Shop',x:0,y:34,yaw:-Math.PI/2},
@@ -9011,6 +9077,8 @@ const Scrap=(()=>{
     if(b.detail||b.job)return
     b.grace=Math.max(0,(b.grace||0)-dt)
     b.pinned=Math.max(0,(b.pinned||0)-dt)
+    // An armed player can walk back through the shield in mid-lunge.
+    if(f.sheltered){b.strike=null;b.pace=b.hold=0;return}
     if(f.freeze){b.pace=0;b.evading=false;return}
     if(f.mode==='final'&&evade(f,b,dt))return
     if(b.strike){streetStrike(f,b,a,dt);return}
@@ -9500,6 +9568,32 @@ function drawStreetPlan(g,s,scale,full){
   Grizzly.drawMap(g,m,scale,full)
   g.restore()
 }
+// Use the gate on the player's side of the lot as the first waypoint.
+// A direct line to the circle from Motor Row points through parked cars.
+function drawStoryRoute(g,a,k,full){
+  const h=Campaign.hub,goal=Campaign.approach(a)
+  g.save()
+  g.strokeStyle='#61fffc';g.lineWidth=full?4/k:2.5/k
+  if(full){
+    g.beginPath()
+    for(const [x,y] of Wreck.outline)g.lineTo(x,y)
+    g.closePath();g.fillStyle='#42f9f91c';g.fill();g.stroke()
+  }
+  if(District.distance(a,h)>16){
+    g.beginPath();g.moveTo(a.x,a.y)
+    if(goal!==h)g.lineTo(goal.x,goal.y)
+    g.lineTo(h.x,h.y)
+    g.setLineDash([8/k,6/k]);g.stroke()
+    g.setLineDash([])
+  }
+  g.beginPath();g.arc(h.x,h.y,(full?16:10)/k,0,2*Math.PI)
+  g.fillStyle='#061729';g.fill();g.stroke()
+  if(full){
+    g.fillStyle='#8effff';g.textAlign='center';g.textBaseline='middle'
+    g.font='bold '+(21/k)+'px sans-serif';g.fillText(storyMission(s),h.x,h.y)
+  }
+  g.restore()
+}
 function drawAtlas(g,full){
   const {width:w,height:h}=g.canvas,m=s.world.town,a=m.craft||m.walk||s.car
   // Zoom the atlas out for drivers exploring the far mountain slopes.
@@ -9508,6 +9602,8 @@ function drawAtlas(g,full){
   const x=full?(wide?0:110):a.x,y=full?0:a.y
   g.save();g.setTransform(k,0,0,k,w/2-x*k,h/2-y*k)
   drawStreetPlan(g,s,k,full)
+  const story=typeof Campaign!=='undefined'&&Campaign.hubVisible()&&!m.craft&&m.mudNext==null
+  if(story)drawStoryRoute(g,a,k,full)
   // The road, dashboard pointer and distance readout share one waypoint.
   const goal=full&&typeof Campaign!=='undefined'?Campaign.waypoint(s.campaign):null
   if(goal!=null){
@@ -9543,7 +9639,7 @@ function drawAtlas(g,full){
       g.fillText('SUMMIT',1018,586,114);g.fillText('CAMP',1018,615)
       g.fillStyle='#b6efff';g.fillText('RING   /   1.69 KM',393,110)
       g.fillStyle='#74eef7';g.fillText('LAKE',864,687)
-      g.fillStyle='#f7adb6';g.fillText('DIESEL N',398,392)
+      g.fillStyle=story?'#83ffff':'#f7adb6';g.fillText(story?'DIESEL N · STORY':'DIESEL N',398,374)
     }
     g.fillStyle='#ffb323';g.fillText('▲ YOU',151,h-32)
     g.fillStyle='#32c8ff';g.fillText('● SWAP',452,h-32)
@@ -9914,6 +10010,40 @@ const Art=(()=>{
     box('#222838',-420,75,1650,350)
     for(let i=0;i<800;i++)box('#d3ced015',random()*980-90,75+random()*245,random()*13,1)
   }
+  // One transparent dial is shared by the overhead view and the 3D floor.
+  // The bright line is the precise walk-in radius (224 px in a 512 px tile).
+  let dial
+  function storyDial(){
+    if(dial)return dial
+    dial=document.createElement('canvas')
+    dial.width=dial.height=512
+    const c=dial.getContext('2d')
+    c.translate(256,256)
+    const halo=c.createRadialGradient(0,0,0,0,0,256)
+    for(const [p,a] of [[0,.06],[.68,.19],[.87,.68],[.94,.16],[1,0]])halo.addColorStop(p,'rgba(15,225,255,'+a+')')
+    c.fillStyle=halo;c.fillRect(-256,-256,512,512)
+    for(const [r,size,ink] of [[224,12,'#07dffe'],[224,5,'#e8ffff'],[189,2,'#7af5ff']]){
+      c.lineWidth=size;c.strokeStyle=ink
+      c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke()
+    }
+    for(let i=0;i<48;i++){
+      c.fillStyle=i%3?'#7dedff':'#ffffff';c.fillRect(-3,196,6,i%3?7:15)
+      if(i%12===0){
+        c.beginPath();c.moveTo(-32,176);c.lineTo(0,151);c.lineTo(32,176)
+        c.lineWidth=11;c.strokeStyle='#c9ffff';c.stroke()
+      }
+      c.rotate(Math.PI/24)
+    }
+    return dial
+  }
+  // The drift camera faces the relay's last line of defence. Both renderers
+  // open the same gap on combat time, including after a cutscene skip.
+  function shieldSplit(party){
+    if(!party||party.time>=2)return
+    const t=party.time,u=Math.max(0,(t-.36)/1.64)
+    return {x:Wreck.pad.x,y:Wreck.pad.y-4,gap:12*u*u,opacity:1-u**3,
+      color:t<.36?'#4bffff':'#ff375b'}
+  }
   function map(ctx,s,full){
     if(full)drawStreetPlan(ctx,s,4.2,false)
     const w=s.world
@@ -9929,6 +10059,16 @@ const Art=(()=>{
         ctx.fillStyle=p.red?'#ee5147':'#9baabc'
         ctx.fillRect(p.u-p.w/2,-.53,p.w-.045,1.06)
       }
+      ctx.restore()
+    }
+    if(full&&!w.town.arrival){
+      ctx.save()
+      ctx.beginPath()
+      for(const [x,y] of Wreck.outline)ctx.lineTo(x,y)
+      ctx.closePath()
+      if(w.town.shieldDown)ctx.setLineDash([2,5])
+      ctx.strokeStyle=w.town.shieldDown?'#ff4757':'#56f6ff'
+      ctx.lineWidth=.34;ctx.stroke()
       ctx.restore()
     }
     const pad=Wreck.pad
@@ -10082,6 +10222,16 @@ const Art=(()=>{
         ctx.beginPath();ctx.arc(pole.x,pole.y,full?.52:1.55,0,2*Math.PI);ctx.fill()
       })
       if(w.drift.party&&full){
+        const b=shieldSplit(w.drift.party)
+        if(b){
+          ctx.save();ctx.translate(b.x,b.y)
+          ctx.globalAlpha=b.opacity;ctx.fillStyle=b.color
+          for(const side of [-1,1]){
+            ctx.fillRect(side*b.gap,-.35,side*12,.7)
+            ctx.fillRect(side*b.gap,-1.12,side*.45,2.24)
+          }
+          ctx.restore()
+        }
         ShowDrift.poses(w.drift.party.time).forEach((car,i)=>{
           ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.yaw)
           fleetIcon(ctx,{spec:Motor.fleet.find(v=>v.id===(i?'drift':'lifted'))});ctx.restore()
@@ -10192,6 +10342,15 @@ const Art=(()=>{
         ctx.beginPath();ctx.moveTo(x,z-.25);ctx.lineTo(x-1,z-.45)
         ctx.lineTo(x-reach,z);ctx.lineTo(x-1,z+.45);ctx.lineTo(x,z+.25);ctx.fill()
       }
+      ctx.restore()
+    }
+    if(full&&Campaign.hubVisible()){
+      const {x,y,r}=Campaign.hub,k=r*256/224
+      ctx.save();ctx.translate(x,y)
+      ctx.drawImage(storyDial(),-k,-k,k*2,k*2)
+      ctx.fillStyle='#062430';ctx.fillRect(-6,-r-4,12,3.2)
+      ctx.fillStyle='#8effff';ctx.textAlign='center';ctx.font='bold 2.5px Arial'
+      ctx.fillText('STORY',0,-r-1.45,11)
       ctx.restore()
     }
     w.bodies.forEach((a,i)=>{
@@ -10579,7 +10738,7 @@ const Art=(()=>{
     else fightView(s.fight,t,s.tune)
     g.restore()
   }
-  return {draw,map,shopMark}
+  return {draw,map,shopMark,storyDial,shieldSplit}
 })()
 
 </script>
@@ -17739,10 +17898,12 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     cyl(p,ice,0,3.46,0,.573,1.03,0,5)
     return p
   })
+  const safehouse=createSafehouseView({T,scene,texture,plane,mesh,group})
   batch(city)
   return (m,cam,t,site,car,night,walking)=>{
     // The custom terrain shader needs its own light mask on forest roads.
     const actor=m.walk||m.craft||car
+    safehouse(m,cam,t)
     roadside(m,cam,night)
     summit(m,cam,t,car,night)
     ridge(m,cam,t,car,night)
@@ -17800,6 +17961,137 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
       paper.rotation.set(-.12,.48-d.yaw,.17*Math.sin(8*t))
     }
     for(const [i,p] of pads.entries()){p.position.set(m.parking[i].x,.18+(m.parking[i].ground||0),m.parking[i].y);p.rotation.y=.4*t}
+  }
+}
+
+// The perimeter is a single strip, including both gaps in the concrete.
+// The player can cross it freely. A breach leaves flickering red emitters.
+function createSafehouseView({T,scene,texture,plane,mesh,group}){
+  const pos=[],uv=[],index=[]
+  Wreck.outline.forEach(([x,z],i)=>{
+    const [u,v]=Wreck.outline[(i+1)%Wreck.outline.length],n=i*4
+    const repeat=Math.hypot(u-x,v-z)/8
+    pos.push(x,0,z,u,0,v,u,4,v,x,4,z)
+    uv.push(0,0,repeat,0,repeat,1,0,1)
+    index.push(n,n+1,n+2,n,n+2,n+3)
+  })
+  const strip=new T.BufferGeometry()
+  strip.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  strip.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  strip.setIndex(index)
+  const lattice=texture(256,128,c=>{
+    const falloff=c.createLinearGradient(0,0,0,128)
+    falloff.addColorStop(0,'#ffffff00');falloff.addColorStop(.66,'#ffffff45');falloff.addColorStop(1,'#ffffff77')
+    c.strokeStyle=falloff;c.lineWidth=1.4
+    c.beginPath()
+    for(let i=0;i<=12;i++)for(let j=-1;j<=5;j++){
+      const x=i*256/12,y=j*25+i%2*12.5
+      c.moveTo(x-14.22,y);c.lineTo(x-7.11,y-12.5);c.lineTo(x+7.11,y-12.5);c.lineTo(x+14.22,y)
+    }
+    c.stroke()
+    c.fillStyle=falloff;c.globalAlpha=.29;c.fillRect(0,0,256,128)
+    c.globalAlpha=1;c.fillStyle='#ffffff';c.fillRect(0,96,256,2);c.fillRect(0,123,256,3)
+  })
+  lattice.wrapS=T.RepeatWrapping
+  const broken=texture(256,128,c=>{
+    c.fillStyle='#fff';c.fillRect(0,96,65,4);c.fillRect(74,96,8,4);c.fillRect(0,125,82,3)
+  })
+  broken.wrapS=T.RepeatWrapping
+  const alpha={transparent:true,depthWrite:false}
+  const field=new T.MeshBasicMaterial({...alpha,map:lattice,side:T.DoubleSide,forceSinglePass:true})
+  const shield=mesh(scene,strip,field,0,0,0)
+  let relay
+  function splitRelay(){
+    const gap=group(scene)
+    const split=texture(768,256,c=>{
+      const crack=new Path2D(),bolts=new Path2D()
+      for(let i=0;i<=16;i++){
+        const x=7+30*Math.sin(i*7)**2,z=i*16
+        crack.lineTo(x,z);bolts.lineTo(x,z)
+        if(i%3===1){
+          bolts.lineTo(x+36,z-16);bolts.lineTo(x+63,z-8);bolts.lineTo(x+98,z-39)
+          bolts.moveTo(x,z)
+        }
+      }
+      crack.lineTo(768,256);crack.lineTo(768,0);c.clip(crack)
+      for(let i=0;i<2;i++)c.drawImage(lattice.image,512*i,0,512,256)
+      const flare=c.createLinearGradient(0,0,100,0)
+      flare.addColorStop(0,'#ffffff96');flare.addColorStop(1,'#ffffff00')
+      c.fillStyle=flare;c.fillRect(0,0,100,256)
+      c.lineWidth=7;c.shadowBlur=12;c.shadowColor=c.strokeStyle='#ffffff'
+      c.stroke(bolts)
+    })
+    const arc=new T.MeshBasicMaterial({...alpha,map:split,blending:T.AdditiveBlending})
+    for(const side of [-1,1])mesh(gap,plane,arc,side*6,2,0,side*12,4)
+    return gap
+  }
+  // A separate additive skirt keeps the dial readable at a shallow road angle.
+  const root=group(scene),map=new T.CanvasTexture(Art.storyDial())
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const dial=mesh(root,plane,new T.MeshBasicMaterial({...alpha,map}),0,0,0)
+  dial.rotation.x=-Math.PI/2
+  const edge=texture(32,64,c=>{
+    const g=c.createLinearGradient(0,0,0,64)
+    g.addColorStop(0,'#00c6ff00');g.addColorStop(.81,'#03d8ff33');g.addColorStop(1,'#85fcffaa')
+    c.fillStyle=g;c.fillRect(0,0,32,64)
+  })
+  const skirt=mesh(root,new T.CylinderGeometry(1,1,1,64,1,true),
+    new T.MeshBasicMaterial({...alpha,map:edge,side:T.DoubleSide,forceSinglePass:true,blending:T.AdditiveBlending}),0,0,0)
+  const plate=texture(512,192,()=>{})
+  const badge=new T.Sprite(new T.SpriteMaterial({...alpha,map:plate}))
+  root.add(badge)
+  let previous
+  function printBadge(title){
+    const c=plate.image.getContext('2d')
+    c.clearRect(0,0,512,192)
+    c.fillStyle='#071827f5';c.strokeStyle='#5df6ff';c.lineWidth=6
+    c.beginPath();c.moveTo(30,6);c.lineTo(505,6);c.lineTo(505,109)
+    c.lineTo(480,134);c.lineTo(6,134);c.lineTo(6,30);c.closePath();c.fill();c.stroke()
+    c.textAlign='center';c.fillStyle='#5df6ff';c.font='bold 35px Arial'
+    c.fillText('S T O R Y',256,49)
+    c.fillStyle='#ffffff';c.font='italic 900 58px Arial'
+    c.fillText(title.toUpperCase(),256,112,454)
+    c.lineWidth=14;c.beginPath();c.moveTo(217,151);c.lineTo(256,182);c.lineTo(295,151);c.stroke()
+    plate.needsUpdate=true
+    previous=title
+  }
+  return (m,cam,t)=>{
+    const d=Math.hypot(cam.position.x,cam.position.z)
+    shield.visible=!m.arrival&&d<230
+    if(shield.visible){
+      const down=m.shieldDown
+      field.map=down?broken:lattice
+      field.color.setHex(down?0xff3947:0x40eaff)
+      field.opacity=(down?.63+.31*Math.sin(t*9):.66+.10*Math.sin(t*2))*(1-T.MathUtils.smoothstep(d,150,230))
+      field.map.offset.x=.12*t%1
+    }
+    const b=Art.shieldSplit(m.patrol?.fight?.party)
+    if(relay)relay.visible=!!b
+    if(b){
+      relay??=splitRelay()
+      relay.position.set(b.x,0,b.y)
+      const [left,right]=relay.children
+      right.position.x=6+b.gap
+      left.position.x=-right.position.x
+      left.material.color.set(b.color)
+      left.material.opacity=b.opacity
+    }
+    root.visible=d<165&&Campaign.hubVisible()
+    if(!root.visible)return
+    const {x,y,r}=Campaign.hub,title=Campaign.hubLabel()
+    if(title!==previous)printBadge(title)
+    root.position.set(x,.085,y)
+    const distance=cam.position.distanceTo(root.position),pulse=Math.sin(t*3)
+    dial.scale.setScalar(2*r*256/224);dial.rotation.z=t*.24
+    const height=1.02+.22*pulse
+    skirt.scale.set(r,height,r);skirt.position.y=height/2
+    const w=Math.max(2.35,.208*distance)
+    badge.scale.set(w,w*192/512,1)
+    // Keep below the initial guidance, then lift the sign over the player
+    // as their shoulder camera reaches the edge of the circle.
+    const close=1-T.MathUtils.smoothstep(distance,7.5,12.5)
+    badge.position.y=1.08+1.26*close+.12*Math.max(0,distance-12)+.07*pulse
+    badge.material.opacity=T.MathUtils.smoothstep(distance,2,5)*(1-T.MathUtils.smoothstep(d,115,165))
   }
 }
 
@@ -21041,6 +21333,76 @@ function createRunView(parts,paint){
 // Motor Row, 05:45–06:16. A cut owns the camera and simulation, never
 // the mission's success condition. Resetting the world retains the chapter.
 const Campaign=(()=>{
+  // One destination for all six missions. A driver crossing the pad or a
+  // pedestrian spawning inside it must leave and walk in to opt in.
+  const hub={x:-3.45,y:6.25,r:2.3}
+  const calls=[
+    null,
+    ['Neel','Patrol can’t cross our shield. Those two robots? They came in on the trailer.'],
+    ['Ten Mil','A kill switch in every truck. Lovely. We’ll need a battery big enough to fight back.'],
+    ['Forge','Pack charged. Now the Order’s cutting power block by block. Think you can outrun a blackout?'],
+    ['Neel','Ten Mil just locked me out of my own shop. Rook’s tracing the signal to the drones.'],
+    ['Ten Mil','The drift show’s live. Hang on. Why is the Order on our guest Wi-Fi?'],
+    ['Rook','The shield’s back up. The Order tagged the last truck. Get to the circle. We’re closing that portal.']
+  ]
+  function hubLabel(){const n=storyMission(s);return n+'/6 · '+stepTitle(n)}
+  const east={x:45,y:14},south={x:-10,y:59.7}
+  function approach(p){
+    if(Pursuit.inLot(p.x,p.y))return hub
+    return District.distance(p,east)<District.distance(p,south)?east:south
+  }
+  function hubVisible(){
+    const m=s.world?.town
+    return !!(m&&s.mode==='lot'&&!s.saved&&!s.campaign?.active&&!s.hunt&&!s.garage&&
+      !m.arrival&&!m.race&&!m.call&&!m.timer&&!m.job&&!m.tow&&!m.dance&&!m.patrol?.ticket&&
+      !m.walk?.god&&(!m.patrol?.fight||m.patrol.fight.mode==='street')&&!s.world.drift?.show)
+  }
+  function callHome(line){
+    s.world.town.storyCall={line,until:clock+6}
+  }
+  // Only the title and the explicitly labelled map destination move the
+  // player. Leave the truck beside the approach, out of the walking path.
+  function visitHub(){
+    if(s.atlas)closeMap()
+    if(s.saved){jobs.story();return}
+    if(s.campaign?.active)return
+    s.pit=s.jump=false
+    reset()
+    const m=s.world.town
+    Object.assign(s.car,{x:-9.5,y:15,yaw:-Math.PI/2})
+    const p=m.walk={x:hub.x,y:hub.y+7,yaw:-Math.PI/2,onFoot:true,speed:0,stride:0,lift:0}
+    District.surface(p);District.step(s.world,s.car,0)
+    lotControls()
+    guide()
+  }
+  function guide(){
+    const m=s.world.town,p=m.walk||m.craft||s.car
+    if(!hubVisible()){say('Finish this activity to visit the story circle.');return}
+    const d=District.distance(p,hub)
+    if(m.walk&&!p.sky&&!p.swim&&!p.dive){
+      const goal=approach(p)
+      s.orbit=Math.atan2(goal.y-p.y,goal.x-p.x)-s.car.yaw
+      if(d<17)callHome(calls[storyMission(s)])
+      say(goal!==hub?'Face the Diesel N gate  /  Map → Go to circle':
+        d<=hub.r?'Step out of the circle, then walk back in.':
+        d<10?'Walk forward into the cyan circle':'Follow the cyan marker to the showroom.',3)
+    }else{
+      say(d<17?'Exit your vehicle and walk into the cyan circle.':'Return to Diesel N  /  Map → Go to circle',4)
+    }
+  }
+  function enterHub(){
+    const m=s.world.town,p=m.walk
+    if(!p||!hubVisible()||p.sky||p.dive||p.ragdoll||p.swim||p.lift>.35||s.air.shot>=0){
+      m.hubReady=false
+      return false
+    }
+    const d=District.distance(p,hub)
+    if(d>hub.r+.18)m.hubReady=true
+    if(!m.hubReady||d>hub.r)return false
+    m.hubReady=false
+    chapter(storyMission(s))
+    return true
+  }
   const cuts={
     breach:[20.9,'05:45  /  Diesel N','Rook','Get that rig inside. They’re here!',0],
     recruit:[24.4,'Unit 10  /  Order link severed','Ten Mil','Unit Ten online. Call me Ten Mil! I call shotgun!',5],
@@ -21052,7 +21414,7 @@ const Campaign=(()=>{
     red:[3.95,'06:03  /  Ten Mil compromised','Unit 10','Order override. Locking doors. Targeting friends.',6],
     scramble:[3.5,'06:05  /  Neel’s helicopter','Forge','Skyline’s yours!',11],
     free:[4.1,'Drones down  /  Link restored','Ten Mil','I’m back! I appear to have shot the coffee machine.',7],
-    convoy:[4.9,'06:14  /  All stations','Neel','Eleven left. If they cut our power, every engine on the grid dies.',14],
+    convoy:[9,'06:14  /  All stations','Neel','Eleven left. If they cut our power, every engine on the grid dies.',14],
     dead:[3.36,'06:15  /  EMP    •    3 seconds left','Rook','Three seconds! Where the hell’s Forge?',2],
     smash:[2.6,'Battle-Rig  /  Override','Forge','Barricade’s down! Punch it!',12],
     ignite:[3,'06:16  /  Lethbridge','Ten Mil','Give it everything!',8],
@@ -21063,8 +21425,8 @@ const Campaign=(()=>{
   function detach(){
     const q=s.campaign
     if(!q?.active)return
-    if(q.next)q.chapter=q.next
     q.active=false;q.shot=null
+    s.world.town.shieldDown=false
     s.world.site.locked=false
     if(q.wasDay!==undefined){s.day=q.wasDay;$('lightKey').textContent=s.day?'Night':'Dusk'}
     $('objective').hidden=$('cinema').hidden=true
@@ -21200,7 +21562,7 @@ const Campaign=(()=>{
   function resume(){
     if(s.saved){jobs.story();return}
     if(s.campaign?.active){action();return}
-    chapter(storyMission(s))
+    guide()
   }
   function afterFight(f,won){
     // A recovered head delivered on foot also counts as the first chapter.
@@ -21211,7 +21573,7 @@ const Campaign=(()=>{
     }
     if(!f.chapter&&!f.power)return false
     if(!won&&f.chapter){$('pauseRun').click();return true}
-    if(!won){reset();say('Story paused  /  P to retry');return true}
+    if(!won){reset();say('Story paused  /  Walk into the cyan circle at Diesel N');return true}
     if(f.chapter===1){
       s.core=s.tenMil=true;s.story='recruit'
       f.bots[0].core=null
@@ -21247,26 +21609,30 @@ const Campaign=(()=>{
       play('free')
     }else{
       detach();hud()
-      say('Pilot landed  /  P to retry Drone Hunt',4)
+      say('Pilot landed  /  Walk into the Diesel N circle to retry Drone Hunt',4)
     }
   }
-  const orders=[
-    '', '',
-    'Ten Mil found their kill switch. Vin delivered a battery for Forge’s armoured rigs. Charge it on the ramps.',
-    'Pack charged. Get back to the shop before the blackout catches you.',
-    'The Order took over Ten Mil. Dodge the shop turrets, then shoot down the drones controlling him.',
-    'Ten Mil wired the rally generator to our relay. Keep the drift show running until the convoy gets through!',
-    'Get the convoy home. The Order is following it to Diesel N. Defend the shop.'
-  ]
   function next(q,n){
-    clearHeld()
-    q.phase='next';q.next=n
+    // No intermission state. Release the cutscene, weapons and steering at
+    // the finish line, leaving the player in this vehicle in this world.
+    const m=s.world.town,c=s.car
+    pause()
+    s.campaign={active:false,chapter:n}
     checkpoint(n)
+    m.walk=null;m.shieldDown=false;m.storyGrace=6
+    s.orbit=0
+    if(!c.airborne&&!c.summitJump?.flying){
+      Object.assign(c,{vx:0,vy:0,speed:0,spin:0,boosting:false,surge:0,rpm:800})
+      s.rpm=800;s.load=s.boost=0
+    }
+    lotControls()
+    say('Mission '+q.chapter+' complete  /  Return to the cyan circle at Diesel N when ready.',5)
+    callHome(calls[n])
   }
   function retryRun(){
     const q=s.campaign
     if(q.phase==='retry')action()
-    else say(q.phase==='next'?'Press P for the next mission':'Mission active  /  × to pause, P to resume',2.6)
+    else say('Mission active  /  × to leave. Return to the circle to resume.',2.6)
   }
   function exitShot(){
     const q=s.campaign,shot=q?.shot
@@ -21304,7 +21670,6 @@ const Campaign=(()=>{
   function action(){
     const q=s.campaign,m=s.world.town
     if(!q?.active||q.shot)return
-    if(q.phase==='next'){chapter(q.next);return}
     if(q.phase==='retry'){
       chapter(q.chapter)
     }else if(q.phase==='link'&&Math.abs(s.car.x)<14&&Math.abs(s.car.y-14)<10){
@@ -21315,6 +21680,9 @@ const Campaign=(()=>{
   // cues share a clock even if the buffers arrive partway into a scene.
   function dialogue(a){
     const t=a.t
+    if(a.name==='convoy'&&t>=4.9){
+      return {who:'Ten Mil  /  Relay',words:'They rode the livestream through our shield! Who made the Wi-Fi password “diesel”?',key:null}
+    }
     if(a.name==='breach'&&t<17.9){
       const [,who,words]=briefing.findLast(l=>l[0]<=t)
       return {who,words,key:'opening',offset:t}
@@ -21329,7 +21697,8 @@ const Campaign=(()=>{
   }
   function update(dt,input){
     const q=s.campaign
-    if(!q?.active||s.atlas||s.garage||s.hunt||s.mode!=='lot')return false
+    if(s.atlas||s.garage||s.hunt||s.mode!=='lot')return false
+    if(!q?.active)return enterHub()
     const a=q.shot,c=s.car,m=s.world.town
     if(a){
       a.t+=dt
@@ -21354,7 +21723,7 @@ const Campaign=(()=>{
       }
     }
     if(q.phase==='fight')return false
-    if(q.phase==='retry'||q.phase==='next')return true
+    if(q.phase==='retry')return true
     q.time+=dt
     if(m.walk||m.craft){retry(q,'Vehicle left behind');return true}
     const onRow=Math.abs(c.y-14)<13
@@ -21392,6 +21761,8 @@ const Campaign=(()=>{
         if(Math.abs(c.x)<12&&Math.abs(c.y-14)<10){
           c.vx=c.vy=c.speed=c.spin=0
           c.boosting=false;s.load=0;s.rpm=840
+          q.link+=dt
+          if(q.link>=3)defend(0)
           return true
         }
         break
@@ -21436,7 +21807,6 @@ const Campaign=(()=>{
   }
   function prompt(q){
     const m=s.world.town,c=m.craft
-    if(q.phase==='next')return [orders[q.next],storySteps[q.next-1]]
     if(q.phase==='retry')return [q.reason,'Retry']
     if(q.phase==='fight'&&m.patrol.fight?.siege){
       const f=m.patrol.fight,b=f.bots.find(b=>b.chief&&Scrap.live(b))
@@ -21453,7 +21823,7 @@ const Campaign=(()=>{
     if(q.phase==='turrets')return ['Dodge red circles  /  '+Math.ceil(q.timer)+'s  /  '+q.shield+' shields']
     if(q.phase==='run')return ['Escort the convoy  /  '+route()]
     if(q.phase==='sprint')return ['GAS + NITRO NOW  /  '+q.seconds.toFixed(1)+'s']
-    if(q.phase==='link')return waypoint(q)==null?['Last stand • Defend Diesel N','Open portal']:['Gold ring  /  '+route()]
+    if(q.phase==='link')return waypoint(q)==null?['Portal opens in '+Math.ceil(3-q.link)+'s','Open now']:['Gold ring  /  '+route()]
     return ['']
   }
   function hud(){
@@ -21467,13 +21837,13 @@ const Campaign=(()=>{
       const {who,words}=dialogue(a)
       film.firstElementChild.textContent=title
       film.querySelector('small').textContent=({
-        breach:'ROOK  •  TIMELINE SERVICE   /   FORGE  •  RIG BUILDER',
+        breach:'LOT SHIELD ONLINE   /   TWO STOWAWAYS INSIDE THE PERIMETER',
         recruit:'ORDERS   /   ERASE DIESEL N BEFORE ITS TUNES KEEP THE FLEET ALIVE',
         charger:'VIN   /   PACK DELIVERY     •     FORGE   /   ARMOUR TECH',
         red:'SHOP LOCKDOWN   /   TURRETS ARMED',
         scramble:'FORGE FLIES   /   SHOOT 12 DRONES TO FREE TEN MIL',
-        convoy:'DRIFT SHOW   /   HOLD ATTACK TO DEFEND THE RELAY',
-        gate:'LAST STAND   /   GET TO THE RING. KEEP THEM OUT OF THE BAYS.',
+        convoy:'DRIFT SHOW   /   SHIELD BREACHED THROUGH THE LIVE FEED',
+        gate:'LAST STAND   /   INTERCEPT THE PORTAL AT THE GOLD RING',
         beyond:a.t<3.1?'DIESEL N   /   TUNING FILES RESTORED · 2030':'2030   /   EVERY SHOP HAS A COPY',
         cinder:'PARKING ENFORCEMENT   /   REASSIGNED TO SANITATION'
       })[a.name]||''
@@ -21487,10 +21857,11 @@ const Campaign=(()=>{
       if(!pointer.hidden)pointer.style.transform='rotate('+(Math.atan2(14-s.car.y,x-s.car.x)-s.car.yaw)+'rad)'
       const phase=stepTitle(q.chapter)
       const name=phase===storySteps[q.chapter-1]?phase:storySteps[q.chapter-1]+' · '+phase
-      bar.querySelector('b').textContent=q.next?'0'+q.chapter+' COMPLETE   /   NEXT   0'+q.next:q.chapter+' / 6   '+name
+      bar.querySelector('b').textContent=q.chapter+' / 6   '+name
       bar.style.setProperty('--chapter',q.chapter)
       bar.querySelector('span').textContent=label
       btn.hidden=!action
+      $('pauseRun').textContent=q.phase==='retry'?'Free roam':'×'
       if(action)btn.textContent=action+(matchMedia('(any-pointer:coarse)').matches?'':q.phase==='retry'?' · R':' · P')
     }
   }
@@ -21513,7 +21884,7 @@ const Campaign=(()=>{
     $('cutSkip').onclick=exitShot
     $('pauseRun').onclick=()=>{
       pause();lotControls();hud()
-      say('Story paused  /  Resume '+stepTitle(storyMission(s)))
+      say('Paused  /  Return to the cyan circle for '+stepTitle(storyMission(s)),4)
     }
     document.addEventListener('keydown',e=>{
       if(!s.campaign?.shot||e.ctrlKey||e.metaKey||e.altKey)return
@@ -21523,7 +21894,7 @@ const Campaign=(()=>{
     },true)
   }
   function replay(){run(6,'link');play('beyond')}
-  return {cuts,hud,bind,saveWave,leaveFlight,flightWon,retryRun,update,afterFight,resume,detach,pause,replay,stepTitle,waypoint}
+  return {cuts,hud,bind,saveWave,leaveFlight,flightWon,retryRun,update,afterFight,resume,detach,pause,replay,stepTitle,waypoint,hub,hubLabel,hubVisible,visitHub,approach}
 })()
 
 </script>
@@ -26086,9 +26457,9 @@ function createWorkshop(state,engine,reveal,launch,service){
   function campaign(){
     const chapter=storyMission(state)-1
     page('Motor Row  /  06:16',state.saved?'Timeline stable':storySteps[chapter],
-      state.saved?'The valley is back online. Unit 10 assigned the whole patrol to sanitation.':'The Order has a kill switch on every engine. Keep Diesel N running until 06:16.')
+      state.saved?'The valley is back online. Unit 10 assigned the whole patrol to sanitation.':'The shield clears your stars at Diesel N. Walk into the cyan circle outside the showroom to start each mission.')
     timeline(chapter)
-    option(state.saved?'Replay the portal':'Resume story',()=>launch(state.saved?'replay':'patrol'),'primary')
+    option(state.saved?'Replay the portal':'Go to the story circle',()=>launch(state.saved?'replay':'patrol'),'primary')
   }
   function rescue(){
     state.tenMil=true;state.story='recruit'
@@ -26362,6 +26733,7 @@ function startScrap(mode,powered=false){
   s.vehicle=0;s.jump=s.pit=false
   reset()
   const m=s.world.town
+  m.shieldDown=mode==='final'
   const f=m.patrol.fight=Scrap.create(mode,power?3:0)
   f.power=power
   f.previous=previous
@@ -26386,7 +26758,7 @@ function leaveScrap(won){
   if(Campaign.afterFight(f,won))return
   clearHeld();s.vehicle=f.previous
   reset()
-  if(!won){say('Back in the lot  /  Story resumes with P');return}
+  if(!won){say('Story • Walk into the cyan circle by the showroom',4);return}
   if(f.mode==='bench'){jobs.rescue();return}
   if(f.mode==='lesson')s.returns=true
   if(f.mode==='final'){s.saved=true;s.chat=null;s.story='saved';EcoPatrol.peacetime(s.world.town)}
@@ -26442,7 +26814,8 @@ function scrapStep(f,input,dt){
   if(f.mode==='street'){
     f.trace??=(from,to)=>Wreck.trace(s.world,from,to)
     f.traffic=m.peace?null:m.traffic
-    f.canStand??=(x,y)=>Wreck.clearFooting(s.world,x,y,true)
+    f.sheltered=m.storyGrace>0||Pursuit.protectedAt(m,a)
+    f.canStand??=(x,y)=>(m.shieldDown||!Pursuit.inLot(x,y,.4))&&Wreck.clearFooting(s.world,x,y,true)
   }
   Scrap.step(f,a,input.attack&&!a.ragdoll,dt)
   if(f.siege)Campaign.saveWave(f)
@@ -26511,7 +26884,7 @@ function streetScrap(m,input,dt){
     return
   }
   // Keep the walk from the starting truck to the front door clear.
-  if(!a||m.peace||a.stowed||s.guiding&&(s.core||p.bots.some(b=>b.core))||s.air.shot>=0||m.near||m.swap||Math.abs(a.x)<30&&a.y<14&&a.y>-19||
+  if(!a||m.peace||m.storyGrace>0||Pursuit.protectedAt(m,a)||a.stowed||s.guiding&&(s.core||p.bots.some(b=>b.core))||s.air.shot>=0||m.near||m.swap||Math.abs(a.x)<30&&a.y<14&&a.y>-19||
       !p.fight&&Math.abs(a.x)<6&&a.y>=14&&a.y<40||
       !p.bots.some(b=>Scrap.range(b,a)<(p.fight?17:12))){
     p.fight=null;return
@@ -26670,7 +27043,7 @@ function pursuitHud(){
   const label=!h.stars?h.text:h.empHint?h.empHint:
     target?.police?target.disabled?'Patrol disabled':(Pursuit.names[target.type||0]+' · '+Math.ceil(target.integrity??42)+' HP'):
     h.cooling?'Lose ★ in '+(h.cold-h.lost).toFixed(1)+' s':
-    h.banner?h.text: h.shield<40?'Evade EMP › Head east':'Hide or head east to hills'
+    h.banner?h.text: h.shield<40?'Shop shield clears stars':'Shop shield or east hills'
   const [row,,info]=panel.children
   if(row.firstChild.textContent!==stars)row.firstChild.textContent=stars
   if(row.lastChild.textContent!==shield)row.lastChild.textContent=shield
@@ -26686,11 +27059,11 @@ const NightShift=(()=>{
   const P=typeof module!=='undefined'?require('./patrol.js'):EcoPatrol
   const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
   function drop(m,a,rand=Math.random){
-    if(m.peace)return false
+    if(m.peace||m.storyGrace>0||P.heat.protectedAt(m,a))return false
     const ridge=Math.hypot(a.x,a.y)>319
     const yaw=a.yaw,range=17+Math.min(35,(a.speed||0)*2.15)
     const x=a.x+range*Math.cos(yaw),y=a.y+range*Math.sin(yaw)
-    if(Math.hypot(x,y)>D.limit-12||D.shore(x,y)<8||
+    if(Math.hypot(x,y)>D.limit-12||D.shore(x,y)<8||!m.shieldDown&&P.heat.inLot(x,y,1)||
       D.blocks.some(o=>Math.abs(o.x-x)<o.w/2+3&&Math.abs(o.y-y)<o.d/2+3))return false
     const b={id:21,carrier:true,x,y,homeX:x,homeY:y,yaw:yaw+Math.PI,parts:[],age:0,
       pace:0,stride:0,hold:0,drop:12}
@@ -26724,10 +27097,11 @@ const NightShift=(()=>{
     }
     if(t>4.4&&!b.scrapped&&!b.parts.length&&(!d.bear||t>7)&&!p.fight){
       const r=D.distance(a,b)
-      if(r>2.4&&r<38){
+      if(r>2.4&&r<38&&!m.storyGrace&&!P.heat.protectedAt(m,a)){
         b.yaw=Math.atan2(a.y-b.y,a.x-b.x)
-        b.pace=2.4;b.stride+=dt*8
-        b.x+=Math.cos(b.yaw)*dt*b.pace;b.y+=Math.sin(b.yaw)*dt*b.pace
+        const x=b.x+Math.cos(b.yaw)*dt*2.4,y=b.y+Math.sin(b.yaw)*dt*2.4
+        if(!m.shieldDown&&P.heat.inLot(x,y,.4))b.pace=0
+        else{b.pace=2.4;b.stride+=dt*8;b.x=x;b.y=y}
       }else b.pace=0
     }
     if(t>11&&!p.fight&&!b.parts.length&&(!b.core||D.distance(a,b)>105)&&
@@ -27871,7 +28245,7 @@ const jobs=createWorkshop(s,engine,()=>{
     engine.beep(540,910,.28)
     return
   }
-  if(mission==='patrol')openStory()
+  if(mission==='patrol')openStory(true)
   else if(mission==='sky'&&storyMission(s)===5){
     startHunt(false,false,'pump',true)
     if(!s.rotorSeen)beginPass()
@@ -27907,11 +28281,24 @@ function guidePickup(head){
 }
 function storyPrompt(fight){
   const m=s.world?.town,b=$('storyNext')
-  if(s.campaign?.chapter&&!s.campaign.active&&!s.saved&&s.mode==='lot'&&!m.arrival&&!fight&&!s.hunt&&!s.atlas&&!s.garage&&!m.tow&&!m.craft&&!m.race&&!m.dance&&!m.patrol.ticket){
-    b.hidden=false;b.dataset.step='Story '+storyMission(s)+' / 6'
-    b.firstChild.textContent='Resume '+Campaign.stepTitle(storyMission(s))
+  const headTrip=s.guiding&&!s.tenMil&&!s.campaign?.chapter
+  b.classList.toggle('homePin',!headTrip)
+  if(!headTrip){
+    b.hidden=!Campaign.hubVisible()||s.atlas||!!(fight||m.craft||m.walk?.sky||m.walk?.swim||m.walk?.dive||s.air?.shot>=0)
+    if(!b.hidden){
+      const p=m.walk||s.car,goal=Campaign.approach(p),d=District.distance(p,goal)
+      const a=Math.atan2(goal.y-p.y,goal.x-p.x)-s.car.yaw-s.orbit
+      const direction=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(a*4/Math.PI)+8)%8]
+      const label=goal!==Campaign.hub?direction+' Diesel N · '+Math.ceil(d)+' m':d>17?direction+' Circle · '+Math.ceil(d)+' m':
+        m.walk?d<=Campaign.hub.r?'Step out & back':'Walk into circle':'Exit & walk in'
+      const title='Story '+Campaign.hubLabel()
+      if(b.dataset.step!==title)b.dataset.step=title
+      if(b.firstChild.textContent!==label)b.firstChild.textContent=label
+      b.title='Find the cyan story circle · Map for fast travel'
+    }
     return
   }
+  b.title='Recover Unit 10'
   b.hidden=!s.guiding||s.saved||s.tenMil||s.mode!=='lot'||!!(fight||s.hunt||s.atlas||s.garage||s.air.shot>=0||
     m.craft||m.walk?.god||m.tow||m.race||m.dance||m.patrol.ticket||s.world.drift?.show)
   if(b.hidden)return
@@ -27922,18 +28309,22 @@ function storyPrompt(fight){
   if(b.dataset.step!==number)b.dataset.step=number
   if(b.firstChild.textContent!==label)b.firstChild.textContent=label
 }
-function openStory(){
-  wake();clearHeld();drag=null;say('')
+function openStory(travelToHub=false){
+  const trip=travelToHub===true||s.atlas||s.world.town.arrival
+  wake()
+  if(!trip&&!s.hunt&&!s.campaign?.active&&!s.saved){Campaign.resume();return}
+  clearHeld();drag=null;say('')
   finishDelivery()
   if(s.hunt?.combat){if(s.hunt.phase==='won')leaveHunt();return}
   if(s.hunt)leaveHunt()
   if(s.atlas)closeMap()
   if(s.world.town.race)leaveStrip()
-  Campaign.resume()
+  if(trip&&!s.campaign?.active)Campaign.visitHub()
+  else Campaign.resume()
 }
 function startStory(){
   // The free-roam recovery prompt must perform its displayed action.
-  if(s.guiding&&!s.saved&&!s.tenMil&&!s.campaign?.chapter&&!$('storyNext').hidden){
+  if(!s.atlas&&s.guiding&&!s.saved&&!s.tenMil&&!s.campaign?.chapter&&!$('storyNext').hidden){
     wake()
     const head=nearestHead()
     if(s.core){
@@ -28045,7 +28436,7 @@ function finishDelivery(){
   document.querySelector('.brand').setAttribute('aria-label','Dieselnet')
   s.load=0
   lotControls();showStrip(false);follow(false)
-  say('Drive now  /  P or Map for Story  •  E to walk',4)
+  say('Diesel N shield online  /  Walk into the cyan circle to start a mission.',4)
   $('toast').classList.add('driveWelcome')
 }
 $('driveNow').onclick=()=>{finishDelivery();wake()}
@@ -28251,8 +28642,7 @@ function openMap(){
   $('nitro').hidden=$('stripHud').hidden=true
   $('atlas').hidden=false
   const mission=storyMission(s)
-  $('storyMap').firstChild.nodeValue=s.saved?'Story complete ':s.briefed?
-    'Story '+mission+'/6 · '+Campaign.stepTitle(mission)+' ':'Story / 2030 '
+  $('storyMap').firstChild.nodeValue=s.saved?'Story complete ':s.campaign?.active?'Back to mission ':'Go to circle · '+mission+'/6 '
   $('linkKey').textContent=s.world.town.walk?.god?'Disconnect':'Drone link'
   drawAtlas($('routeMap').getContext('2d'),true)
 }
@@ -28778,9 +29168,9 @@ function huntHud(){
   if(g.combat){
     $('scoop').hidden=true
     const win=g.phase==='won'
-    if(win)$('hint').textContent='Skyline complete  •  Restore Ten Mil to continue'
+    if(win)$('hint').textContent='Skyline complete  •  Landing automatically'
     $('huntTitle').textContent=win?'Control signal broken':'Emergency landing'
-    $('huntDetail').textContent=win?tally+' • Restore Ten Mil to protect the convoy.':
+    $('huntDetail').textContent=win?tally+' • Returning to your truck…':
       g.down+' / 12 down • Shoot the flashing drones first. Jam clears every incoming bolt.'
     return
   }
@@ -28821,6 +29211,10 @@ function huntStep(dt,input){
     engine.hit(.4,1690,.1)
     engine.beep(520,260,.19)
   }
+  if(g.combat&&g.phase==='won'){
+    g.landing=(g.landing||0)+dt
+    if(g.landing>=3){leaveHunt();return}
+  }
   if(g.phase==='won'&&!g.celebrated){
     g.celebrated=true
     if(!g.rush||g.down)engine.applaud()
@@ -28860,12 +29254,12 @@ window.addEventListener('keydown',e=>{
   if(s.atStand&&(key==='escape'||key==='e')){e.preventDefault();if(!e.repeat)changeMode('lot');return}
   const f=currentFight()
   if(s.campaign?.active&&!s.hunt&&!s.atlas&&!s.garage&&s.mode==='lot'){
-    if(key==='r'||key==='p'&&['next','retry'].includes(s.campaign.phase)){
+    if(key==='r'||key==='p'&&s.campaign.phase==='retry'){
       e.preventDefault()
       if(!e.repeat)key==='r'?Campaign.retryRun():Campaign.resume()
       return
     }
-    if(s.campaign.phase==='next'||s.campaign.phase==='retry'){
+    if(s.campaign.phase==='retry'){
       if(key==='escape')$('pauseRun').click()
       return
     }
@@ -29056,7 +29450,15 @@ function servoBreak(power){
   engine.beep(1340,73,.49)
 }
 function patrolStep(dt){
+  const m=s.world.town,stars=m.heat?.stars
   const event=EcoPatrol.step(s,dt)
+  if(stars&&m.heat?.stars===0&&Pursuit.protectedAt(m,m.walk||m.craft||s.car)){
+    const line=stars===3&&s.tenMil?
+      ['Ten Mil','Three stars cleared. I checked the log. You do have a brake pedal.']:
+      ['Neel','You’re inside the shield. Stars are gone. See that cyan circle? Come back there when you’re ready.']
+    m.storyCall={line,until:clock+5}
+    engine.beep(490,830,.23)
+  }
   if(!event)return
   const p=s.world.town.patrol
   if(event.kind==='clear'){
@@ -29644,9 +30046,14 @@ function hud(){
       $('target').classList.add('swap','usable')
     }
     const call=s.world.introRadio?.line
-    $('banter').hidden=(!m.dialog&&!crashLine&&!call)||s.air.shot>=0
-    if(call){
-      $('banter').firstElementChild.textContent=call[1]+'  /  P for Story'
+    const crew=clock<m.storyCall?.until&&!m.dialog&&!crashLine&&m.storyCall.line
+    $('banter').hidden=(!m.dialog&&!crashLine&&!call&&!crew)||s.air.shot>=0
+    $('banter').classList.toggle('storyCall',!!crew)
+    if(crew){
+      $('banter').firstElementChild.textContent=crew[0]+'  /  Diesel N'
+      $('banter').lastElementChild.textContent=crew[1]
+    }else if(call){
+      $('banter').firstElementChild.textContent=call[1]+'  /  Story circle at Diesel N'
       $('banter').lastElementChild.textContent=call[2]
     }else if(crashLine){
       $('banter').firstElementChild.textContent='Rook  /  Radio'
@@ -29729,7 +30136,10 @@ function hud(){
     radar.setTransform(2,0,0,2,146,178)
     radar.clearRect(-73,-89,126,159)
     if(actor.outer||m.job||foot)drawAtlas(radar,false)
-    else Art.map(radar,s,false)
+    else{
+      Art.map(radar,s,false)
+      if(Campaign.hubVisible())drawStoryRoute(radar,actor,2,false)
+    }
     radar.resetTransform();radar.fillStyle='#0b0f19e0';radar.fillRect(0,277,252,41)
     radar.textAlign='center';radar.font='32px "Pit Display",monospace';radar.fillStyle='#c0eeff';radar.fillText('MAP',126,310)
   }
