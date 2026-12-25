@@ -1021,6 +1021,69 @@ body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
  #atlas #destinations{gap:3px}
 }
 
+/* Persistent X4 instrument and flight inputs. The left stick remains free. */
+#flightPanel{
+  position:absolute;right:2%;bottom:max(14%,90px);width:223px;padding:8px;
+  display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:center;
+  color:#dcfcff;background:linear-gradient(135deg,#091521ee,#090e1ddb);
+  border:1px solid #6bd4f281;border-top:2px solid #7ceaff;border-radius:5px
+}
+#flightPanel strong,#flightPanel span,#bailKey,#canopyKey{grid-column:1/-1}
+#flightAlt{font:16px var(--pixel);color:var(--ice);text-align:center;padding:4px 0}
+#pilotHelp{font:12px/1.2 Lato,Arial,sans-serif;text-align:center}
+#flightPanel button{min-width:0;min-height:42px;gap:4px;padding:4px 2px;touch-action:none;font-size:12px;letter-spacing:0}
+#flightPanel :is(#climbKey,#descendKey){background:#0c465a;color:white;border-color:#79eaff}
+#flightPanel #airShot{background:#a22135;border-color:#ff6977}
+#flightPanel #bailKey{color:var(--amber)}
+#flightPanel button.held{background:#dafbff;color:#07121a}
+#lot.piloting .fire{display:none}
+#lot.piloting #driftTip{max-width:43vw}
+#lot.piloting.walking .stick{bottom:var(--edgeY)}
+@media(any-pointer:coarse),(max-width:900px){
+ #flightPanel{width:clamp(150px,43vw,193px);bottom:var(--edgeY);right:3%;padding:5px;gap:4px}
+ #flightPanel kbd{display:none}
+ #flightPanel button{font-size:11px;min-height:40px}
+ #lot.piloting #driftTip{display:none}
+ main:has(#lot.piloting) #nitro{bottom:calc(var(--edgeY) + var(--pad) + 9px);left:5%;right:auto}
+}
+@media(max-height:545px){
+ #flightPanel{width:166px;bottom:3%;gap:3px;padding:4px}
+ #flightPanel button{font-size:10px;min-height:clamp(28px,9svh,36px)}
+ #flightPanel strong{font-size:13px;padding:2px 0}
+ #pilotHelp{font-size:10px}
+ main:has(#lot.piloting) #nitro{bottom:3%;left:5%;right:auto;min-height:34px}
+}
+#lot.piloting #flightPanel{bottom:max(11%,68px)}
+#flightPanel #levelKey:first-child{grid-column:1/-1}
+@media(max-height:580px){
+ #lot.piloting #flightPanel{bottom:3%;width:172px}
+ #lot.piloting #flightPanel button{min-height:clamp(26px,8svh,36px)}
+ #lot.piloting #flightPanel strong{font-size:12px}
+ #lot.piloting #flightPanel kbd{display:none}
+}
+@media(max-height:415px) and (orientation:landscape){
+ #lot.piloting #flightPanel{grid-template-columns:repeat(3,1fr);width:245px;right:1%}
+ #flightPanel :is(#bailKey,#canopyKey){grid-column:auto}
+ #flightPanel #pilotHelp{grid-column:1/-1}
+}
+@media(min-width:651px) and (min-height:751px){
+ #atlas{grid-template-columns:minmax(0,1fr) max(265px,26%)}
+ #destinations,#stops{gap:4px}
+ #destinations button{min-height:clamp(30px,4.65svh,49px)}
+}
+@media(max-height:545px){
+ main:has(#lot.piloting) #nitro{left:calc(var(--pad) + 9%);bottom:4%}
+}
+@media(min-width:901px) and (min-height:581px){
+ #lot.piloting #flightPanel{bottom:calc(5% + 54px)}
+}
+@media(max-height:415px) and (orientation:landscape){
+ #lot.piloting #flightPanel{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:165px}
+ #lot.piloting #flightPanel button{min-height:clamp(25px,8.6svh,37px)}
+ #flightPanel :is(#bailKey,#canopyKey){grid-column:1/-1}
+ #lot.piloting .details{display:none}
+}
+
 </style>
 <style>
 /* Reserve room for the gear beside sound and fullscreen in the cabinet header. */
@@ -1097,6 +1160,13 @@ body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
   #controlsActions:has(#unstick:not([hidden])) button{padding:0 6px;font-size:11px;min-width:auto}
 }
 #invertSteer{min-height:29px;font-size:11px;line-height:1.2;padding:3px 7px;color:var(--ice)} #invertSteer[aria-pressed=true]{color:var(--amber)}
+@media(max-width:390px) and (max-height:625px){
+  #controlsTitle{padding-block:7px}
+  #controlsBody{padding-block:5px}
+  #controlsList>*{min-height:37px}
+  #controlsChoices button{min-height:36px}
+  #controlsHelp{margin:5px 0;padding-top:4px}
+}
 
 </style>
 <style>
@@ -1349,6 +1419,20 @@ body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
  </div>
 </section>
 <section id="lot" class="other" hidden>
+  <div id="flightPanel" role="group" aria-label="Flight controls" hidden>
+    <strong id="flightAlt"></strong>
+    <button id="climbKey" data-hold="climb">↑ Up <kbd>Space</kbd></button>
+    <button id="descendKey" data-hold="down">↓ Down <kbd>C</kbd></button>
+    <button id="slideLeft" data-hold="slideLeft">← Strafe</button>
+    <button id="slideRight" data-hold="slideRight">Strafe →</button>
+    <button id="airShot" data-hold="airFire">Fire <kbd>J</kbd></button>
+    <button id="armKey" title="Switch launcher • K">Missile <kbd>K</kbd></button>
+    <button id="cockpitKey">Cockpit <kbd>1</kbd></button>
+    <button id="levelKey">Centre <kbd>0</kbd></button>
+    <button id="bailKey">Bail out <kbd>Z</kbd></button>
+    <button id="canopyKey">Wingsuit <kbd>Space</kbd></button>
+    <span id="pilotHelp">Release to hold altitude</span>
+  </div>
   <div id="streetDock" role="group" aria-label="Street shortcuts" hidden>
     <button id="quickRocket" title="Rocket launcher (4)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 12 17 2l5-1-1 5-10 10-4-4Zm-2 0-2-1 5-3m4 11 1 2 3-6M3 16l5-1-2 5-5 2z"/></svg>Rocket <kbd>4</kbd></button>
     <button id="quickGrenade" title="Grenade launcher (6)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 2h8l6 6-2 2-5-5H8zM6 7h4v5H3zm6 0h3l4 5h-7zm-9 7h7v7H6zm9 0h7l-3 7h-4z"/></svg>Grenade <kbd>6</kbd></button>
@@ -2688,6 +2772,127 @@ if(typeof module!=='undefined')module.exports=createCliff
 
 </script>
 <script>
+// Absolute height in flight. A hillside can rise to meet the pilot instead
+// of pushing the canopy up as the aircraft's automatic terrain following does.
+const Skydive=(()=>{
+  const world=()=>typeof module!=='undefined'?require('./wreck.js'):Wreck
+  const district=()=>typeof module!=='undefined'?require('./district.js'):District
+  const clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
+  function bail(w){
+    const m=w.town,c=m.craft,D=district()
+    if(!c?.flying||c.grounded||m.walk)return false
+    const ground=D.ground(c.x,c.y)
+    const floor=D.shore(c.x,c.y)<0?D.lake.h:ground
+    if(c.h-floor<6)return false
+    const {x,y,yaw}=c,lift=c.h-ground
+    m.wear[c.id]={damage:c.damage,dents:c.dents}
+    m.craft=m.swap=m.near=null
+    const sky={chute:true,open:.15,yaw,bank:0,angle:0,
+      speed:clamp(c.speed,7,38),sink:2,h:c.h,altitude:c.h-floor}
+    m.walk={x,y,yaw,ground,lift,sky,stride:0,speed:0,onFoot:true}
+    return true
+  }
+  function toggle(p){
+    const sky=p?.sky
+    if(!sky||sky.splash!=null)return
+    sky.chute=!sky.chute
+  }
+  function clearEdge(D,p,b){
+    const exits=[{x:b.x+b.w/2+1,y:p.y},{x:b.x-b.w/2-1,y:p.y},
+      {x:p.x,y:b.y+b.d/2+1},{x:p.x,y:b.y-b.d/2-1}]
+    exits.sort((a,b)=>D.distance(p,a)-D.distance(p,b))
+    return exits.find(q=>!D.blocks.some(o=>o!==b&&Math.abs(q.x-o.x)<o.w/2+1&&Math.abs(q.y-o.y)<o.d/2+1))||exits[0]
+  }
+  // City warehouses have no walkable roof. Slide along their walls, and
+  // guide a pilot drifting onto one over the closest clear edge.
+  function clearBlocks(D,w,p,sky,dt){
+    for(const b of D.blocks){
+      if(sky.h>b.h+.3)continue
+      const dx=p.x-b.x,dy=p.y-b.y
+      const x=b.w/2+1-Math.abs(dx),y=b.d/2+1-Math.abs(dy)
+      if(x<=0||y<=0)continue
+      // A fully demolished block no longer has a roof to slide off.
+      if(b.name&&w.site.damaged.size){
+        const W=world(),building=W.buildings.length+W.streets.indexOf(b)
+        if(w.site.damaged.has(building)&&!W.plan.bases.some(t=>t.building===building&&!w.site.loss.has(t.id)))continue
+      }
+      if(Math.min(x,y)<=.55){
+        if(x<y)p.x+=Math.sign(dx||1)*x
+        else p.y+=Math.sign(dy||1)*y
+        continue
+      }
+      // The Octane building overlaps its neighbour. Choose a free face
+      // once, so two overlapping walls can't push us back and forth.
+      sky.chute=true;sky.h=b.h+.3;sky.speed=0
+      if(sky.block!==b){sky.block=b;sky.edge=clearEdge(D,p,b)}
+      const edge=sky.edge
+      const push=Math.min(1,dt*11/D.distance(p,edge))
+      p.x+=(edge.x-p.x)*push;p.y+=(edge.y-p.y)*push
+      return
+    }
+  }
+  function land(w,p,deck,wet){
+    const W=world(),D=district()
+    delete p.sky
+    Object.assign(p,{lift:deck,deck,grace:1.4,jumpV:0,landed:.19,run:0,speed:0})
+    if(wet)Object.assign(p,D.dock)
+    if(!deck&&!W.clearFooting(w,p.x,p.y)&&!W.freeWalker(w)){
+      // A vehicle pile-up can fill every nearby candidate. Return to
+      // the parked vehicle instead of leaving a character pinned in it.
+      w.town.walk=null
+      w.town.notice='Landing blocked  /  Back in your vehicle'
+      return
+    }
+    D.surface(p)
+    w.town.notice=wet?'Splashdown  /  Back at the marina':'Touchdown  /  Back on foot'
+  }
+  function step(w,p,input,dt){
+    const sky=p.sky,D=district(),W=world(),m=w.town,time=m.time||0
+    if(sky.splash!=null){
+      sky.splash+=dt
+      p.lift=D.water(p.x,p.y,time)-p.ground-.57-.83*Math.sin(Math.min(Math.PI,sky.splash*5))
+      if(sky.splash>=1.25)land(w,p,0,true)
+      return
+    }
+    if(input.hand&&!p.jumping)toggle(p)
+    p.jumping=!!input.hand
+    // Brake to flare and shorten a landing. In the suit, diving gains
+    // airspeed. Reopening the canopy bleeds it off over several frames.
+    const turn=(input.right||0)-(input.left||0),pitch=(input.gas||0)-(input.brake||0)
+    const ease=1-Math.exp(-dt*6.5),drag=1-Math.exp(-dt*(sky.chute?3.6:2.2))
+    sky.open=clamp(sky.open+dt*(sky.chute?2.65:-4),0,1)
+    sky.bank+=(turn-sky.bank)*ease
+    sky.angle+=(pitch-sky.angle)*ease
+    sky.yaw+=sky.bank*(sky.chute?1.72:1.24)*dt
+    const speed=sky.chute?8.7+pitch*6.7:30+pitch*10
+    const sink=(sky.chute?3.9+pitch*1.45:10+pitch*4.8)+sky.bank**2*1.55
+    sky.speed+=(speed-sky.speed)*drag
+    sky.sink+=(sink-sky.sink)*drag
+    sky.h-=dt*sky.sink
+    p.yaw=sky.yaw
+    p.x+=Math.cos(p.yaw)*dt*sky.speed
+    p.y+=Math.sin(p.yaw)*dt*sky.speed
+    const limit=Math.max(1,Math.hypot(p.x,p.y)/(D.limit-1))
+    p.x/=limit;p.y/=limit
+    clearBlocks(D,w,p,sky,dt)
+    D.surface(p)
+    p.lift=sky.h-p.ground
+    const deck=W.footDeck(w,p.x,p.y)
+    const wet=!deck&&D.shore(p.x,p.y)<0
+    const floor=wet?D.water(p.x,p.y,time):p.ground+deck
+    sky.altitude=sky.h-floor
+    if(sky.altitude>0)return
+    if(!wet){land(w,p,deck,false);return}
+    sky.splash=0
+    p.lift=floor-p.ground
+    m.diveSplash={x:p.x,y:p.y,time}
+  }
+  return {bail,toggle,step}
+})()
+if(typeof module!=='undefined')module.exports=Skydive
+
+</script>
+<script>
 // A single continuous world. Road markings, timing gates, terrain, radar and
 // wheel contacts share these coordinates. X points east and Y points south.
 const District=(()=>{
@@ -3065,7 +3270,8 @@ const District=(()=>{
     m.walk=m.swap=null
     if(m.craft)m.wear[m.craft.id]={damage:m.craft.damage,dents:m.craft.dents}
     if(repair)delete m.wear[id]
-    m.craft={...start,id,flying,vh:0,side:0,manual:false,roll:0,pitch:0,damage:0,dents:[0,0,0,0],...m.wear[id],
+    m.craft={...start,id,flying,vh:0,side:0,manual:false,clearance:id==='quad'?port.h:3,
+      roll:0,pitch:0,damage:0,dents:[0,0,0,0],...m.wear[id],
       crates:new Set(),combo:0,comboTime:0,
       wake:[],shock:0,next:0,time:0,lap:0,speed:0,forward:0,spin:0,vx:0,vy:0,lean:0,
       name:id==='board'?'Goblin':flying?'Diesel N X4':id==='ski'?'Jet ski':'Speedboat',grounded:id==='quad',h:id==='quad'?port.h:flying?3:lake.h,outer:true}
@@ -3098,7 +3304,7 @@ const District=(()=>{
     // Gas alone still launches towards the ring course. A vertical command
     // switches to pilot control and releasing it holds the new world height.
     const wet=shore(c.x,c.y)<0,floor=wet?lake.h:ground(c.x,c.y)
-    const base=floor+(c.id==='quad'?port.h:.5)
+    const quad=c.id==='quad',base=floor+(quad?port.h:.5)
     let minimum=wet?floor+2:base
     for(const b of blocks)if(Math.abs(c.x-b.x)<b.w/2+4&&Math.abs(c.y-b.y)<b.d/2+4)minimum=Math.max(minimum,b.h+3)
     if(Math.abs(c.x)<43&&c.y<4&&c.y> -53)minimum=Math.max(minimum,12)
@@ -3106,18 +3312,21 @@ const District=(()=>{
     if(lift)c.manual=true
     const before=c.h
     if(c.manual){
-      const target=lift>0?26:lift<0?-19:0
+      // Keep the pad and ring controls precise. The X4 can build vertical
+      // speed in open sky, then eases off automatically on final approach.
+      const fast=quad?ramp((c.h-floor-55)/145):0
+      const target=lift>0?26+46*fast:lift<0?-19-53*fast:0
       c.vh=lift?c.vh+(target-c.vh)*(1-Math.exp(-dt*14)):0
       c.h+=c.vh*dt
     }else{
       const cruise=Math.hypot(c.x,c.y)<200?29:23
       c.h+=clip(floor+cruise-c.h,-18*dt,24*dt)
     }
-    c.h=clip(c.h,minimum,floor+210)
+    c.h=clip(c.h,minimum,floor+(quad?1000:210))
     if(c.h<=base&&lift<0&&c.speed<3&&!c.boosting&&!input.gas){
       c.grounded=true
       c.forward=c.side=c.lean=c.spin=c.speed=c.vx=c.vy=c.vh=0
-    }else if(dt)c.vh=(c.h-before)/dt
+    }else if(dt)c.vh=clip((c.h-before)/dt,-72,72)
     c.clearance=c.h-floor
   }
   function sail(w,input,dt,hit,scatter){
@@ -3823,6 +4032,7 @@ if(typeof module!=='undefined')module.exports=Roadside
 // World metres, x east, y south (Three.js z). Aerial-inspired arcade scale.
 const Wreck=(()=>{
   const town=typeof module!=='undefined'?require('./district.js'):District
+  const dive=typeof module!=='undefined'?require('./skydive.js'):Skydive
   const roadside=typeof module!=='undefined'?require('./roadside.js'):Roadside
   const life=typeof module!=='undefined'?require('./traffic.js'):RoadLife
   const garageIndex=spec=>(typeof module!=='undefined'?require('./motor.js'):Motor).fleet.indexOf(spec)
@@ -4729,7 +4939,7 @@ const Wreck=(()=>{
       if(!i&&w.drift)driftStep(w,a,dt)
     }
     // Traffic moves after the walking controls. Resolve even with no input.
-    if(w.town.walk)footTraffic(w,w.town.walk,dt)
+    if(w.town.walk&&!w.town.walk.sky&&!w.town.walk.dive)footTraffic(w,w.town.walk,dt)
   }
   function footVehicle(w,x,y){
     for(const group of [w.town.traffic,w.bodies,w.town.parking])for(const car of group){
@@ -4977,6 +5187,7 @@ const Wreck=(()=>{
   function walk(w,input,angle,dt){
     const p=w.town.walk
     const f=+input.gas-input.brake,r=+input.right-input.left
+    if(p.sky){dive.step(w,p,input,dt);return}
     if(input.hand&&!p.jumping)jumpFoot(p,f>0)
     p.jumping=input.hand
     if(p.dive){town.cliff.step(w,p,dt);return}
@@ -9386,6 +9597,36 @@ const WATER_DATA='AQACAAIAAgACAAIAAQABAAIAAgACAAQABQAHAAgACgANABAAFAAYAB0AIgAmAC
 
 </script>
 <script>
+// Both the flight camera and the weapon ray read the same position and view.
+// World XY is the map plane, h is the camera height above sea level.
+function quadView(c,aspect,orbit=0){
+  const yaw=c.yaw+orbit,dx=Math.cos(yaw),dy=Math.sin(yaw)
+  const look=c.lookPitch==null?null:Math.max(-1.55,Math.min(1.55,c.lookPitch))
+  const board=c.id==='board'
+  if(c.cockpit&&!board)return {x:c.x,y:c.y,h:c.h+1.35,yaw,pitch:look??-.12}
+  const clip=t=>Math.min(1,Math.max(0,t)),portrait=Math.max(0,1-aspect)
+  // Above the rings rotate down and narrow the lens so the district
+  // remains visible under the X4 even a kilometre up.
+  const u=board?0:clip((c.clearance-170)/730),overhead=u*u*(3-2*u)
+  const chase=(board?6.04:12.46)+portrait*6+c.speed*.054
+  const lift=(board?3.31:5.7)+clip((c.clearance-35)/135)*chase*.69
+  let back=chase+(3-chase)*overhead
+  let above=lift+(46+14*portrait-lift)*overhead
+  const target=board?.78:.25-2.13*clip((c.clearance-District.port.h)/6)
+  const ground=()=>District.ground(c.x-dx*back,c.y-dy*back)+2-c.h
+  above=Math.max(above,ground())
+  const pitch=Math.atan2(target-above,back+3+2.2*overhead)
+  if(look!=null){
+    // Rotate the whole chase arm, keeping the aircraft's position on screen
+    // as the player tilts the view from the horizon to the ground below.
+    const angle=look-pitch,co=Math.cos(angle),si=Math.sin(angle)
+    const next=back*co+above*si
+    above=above*co-back*si
+    back=next
+    above=Math.max(above,ground())
+  }
+  return {x:c.x-dx*back,y:c.y-dy*back,h:c.h+above,yaw,pitch:look??pitch,overhead}
+}
 // Local +X is the nose. A station describes x, beam, keel and deck height.
 function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow,pool,crew,steel,ink,glass,bright,ice,red,paint}){
   const D=District,L=D.lake
@@ -9653,6 +9894,24 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
     }
     box(quad,ice,0,.258,s*1.046,2.237,.068,.053)
     glow(quad,-2.776,.569,s*.55,0xff152e,1.39,.65)
+    // Two armoured launch tubes span the inner shoulders of the front fans.
+    // The muzzle centres also define the X4 shot origins.
+    const rack=group(quad,2,1.12,s*1.43)
+    for(const d of [-1,1]){
+      beam(rack,graphite,V(d*.45,-.48,-s*.39),V(d*.45,-.1,0),.14)
+      box(rack,steel,d*.48,0,0,.15,.51,.52)
+      box(rack,gold,d*.48,.26,0,.08,.02,.43)
+    }
+    box(rack,carbon,-.09,0,0,1.76,.43,.47)
+    box(rack,plasma,-.07,.22,0,.74,.016,.102)
+    for(const end of [-1,1]){
+      const tube=group(rack,end*.79,0,0)
+      tube.rotation.z=-end*Math.PI/2
+      cyl(tube,steel,0,.07,0,.21,.48,.26,16)
+      cyl(tube,ink,0,.31,0,.185,.04,.185,16)
+      hoop(tube,end>0?plasma:red,0,.33,0,.155,.018)
+      cyl(tube,carbon,0,.335,0,.122,.008,.122,16)
+    }
     for(const end of [-1,1]){
       const x=end*2.246,z=s*2.664
       const pod=group(quad,x,.463,z)
@@ -9683,6 +9942,72 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
     }
   }
   batch(quad)
+  // Mount the canopy frame in the sightline, independent of vehicle bank.
+  // Depths vary from the dash to the overhead braces. Leave the central
+  // pane clear for the missile sight even when looking straight down.
+  function makeCockpit(){
+    const root=group(lot),panels=group(root)
+    const dark=basic(0x09101c),trim=basic(0x233348),edge=basic(0x657996)
+    const mint=basic(0x6ff9ff),amber=basic(0xffad47)
+    const pt=(x,y,d=2.6)=>V(x*d,y*d,-d)
+    for(const sign of [-1,1]){
+      for(const [offset,size,m] of [[0,.26,dark],[.019,.114,trim],[.046,.018,edge],[-.042,.012,mint]]){
+        const a=pt(sign*(.52+offset),1.06,3.3),b=pt(sign*(.98+offset),.32,2.63)
+        const d=pt(sign*(.78+offset),-.64,2.38),e=pt(sign*(.42+offset),-.79,2.13)
+        beam(panels,m,a,b,size)
+        beam(panels,m,b,d,size)
+        beam(panels,m,d,e,size)
+      }
+      for(let i=0;i<7;i++){
+        const x=sign*(.823+.017*i),y=-.515+.084*i
+        box(panels,i<2?amber:mint,x*2.4,y*2.4,-2.4,.043,.078,.024).rotation.z=-sign*.2
+      }
+      beam(panels,trim,pt(.89*sign,-.62),pt(.53*sign,-1.08),.52)
+      beam(panels,mint,pt(.77*sign,-.65),pt(.52*sign,-.96),.014)
+    }
+    batch(panels)
+    // A close obstacle should be visible through the pane, never drawn
+    // through the gauges. Only these local cockpit materials are overlaid.
+    panels.children.forEach((part,i)=>{
+      Object.assign(part.material,{depthWrite:false,depthTest:false,transparent:true})
+      part.renderOrder=320+i
+    })
+    const face=document.createElement('canvas')
+    face.width=576;face.height=80
+    const g=face.getContext('2d'),texture=new T.CanvasTexture(face)
+    texture.colorSpace=T.SRGBColorSpace
+    const screen=mesh(root,new T.PlaneGeometry(),new T.MeshBasicMaterial({
+      map:texture,transparent:true,depthWrite:false,depthTest:false
+    }),0,0,-2.7)
+    screen.renderOrder=350
+    let last
+    return {root,update(cam,c,view,aspect){
+      root.quaternion.copy(cam.quaternion)
+      root.position.copy(cam.position)
+      const span=Math.tan(cam.fov*Math.PI/360)
+      root.scale.set(span*aspect,span,1)
+      const width=Math.min(1.15,1.28/aspect)
+      screen.position.y=2.7*(aspect<1?.45:-.53)
+      screen.scale.set(2.7*width,2.7*width*aspect*face.height/face.width,1)
+      const heading=Math.round(view.yaw*180/Math.PI+90+720)%360
+      const angle=Math.round(view.pitch*180/Math.PI)
+      const rate=Math.round(c.vh),key=heading+'/'+angle+'/'+rate
+      if(key===last)return
+      last=key
+      g.clearRect(0,0,576,80)
+      g.beginPath()
+      g.moveTo(0,0);g.lineTo(576,0);g.lineTo(546,78);g.lineTo(30,78);g.closePath()
+      g.fillStyle='#06111ee0';g.fill()
+      g.strokeStyle='#6fe6ff';g.lineWidth=3;g.stroke()
+      g.textAlign='center';g.font='bold 27px monospace';g.fillStyle='#95f9ff'
+      g.fillText('HDG '+String(heading).padStart(3,'0')+'°',108,51)
+      g.fillStyle='#ffffff';g.fillText('PITCH '+angle+'°',284,51)
+      g.fillStyle=rate<0?'#ffc055':'#95f9ff'
+      g.fillText((rate>0?'+':'')+rate+' M/S',464,51)
+      texture.needsUpdate=true
+    }}
+  }
+  let cockpit
   const boat=group(lot),ski=group(lot)
   shell(boat,blue,[[-3.45,1.074,-.44,.669],[-1.92,1.268,-.55,.78],[.4,1.29,-.55,.79],[2.182,1.026,-.28,.86],[3.86,.029,.588,1.077]])
   shell(boat,bright,[[-3.46,1.072,.47,.739],[-1.84,1.28,.61,.832],[.38,1.312,.61,.827],[2.18,1.033,.662,.925],[3.882,.028,.91,1.106]])
@@ -9866,14 +10191,16 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
       const power=Math.min(1,c.speed/17)
       water.uniforms.boat.value.set(c.x-dx*reach,c.y-dy*reach,dx*power,dy*power)
     }else water.uniforms.boat.value.set(0,0,0,0)
-    board.visible=!!boarding;quad.visible=!boarding
+    const inside=c?.id==='quad'&&c.cockpit
+    board.visible=!!boarding;quad.visible=!boarding&&!inside
+    if(cockpit)cockpit.root.visible=!!inside
     for(const [p,id] of [[board,'board'],[quad,'quad'],[boat,'boat'],[ski,'ski']]){
       const state=c?.id===id?c:m.wear[id]
       const [nose,tail,left,right]=state?.dents||[0,0,0,0]
       p.scale.set(1-.144*(nose+tail),1-.067*Math.max(left,right),1-.132*(left+right))
     }
     const airborne=fly&&!boarding&&!c.grounded
-    const retract=airborne?Math.min(1,Math.max(0,(c.h-D.port.h)/6)):0
+    const retract=airborne?Math.min(1,Math.max(0,(c.clearance-D.port.h)/6)):0
     for(const {leg,s} of struts)leg.rotation.x=s*retract*1.36
     for(const jet of jets)jet.material.opacity=airborne?.63+Math.min(.34,c.speed*.009):.22
     quad.position.set(D.port.x,D.port.h,D.port.y)
@@ -9910,12 +10237,25 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
       p.rotation.set(c.lean+c.roll,-c.yaw,c.grounded?0:fly?tilt*c.forward/37+.017*Math.cos(t*4):c.pitch,'YXZ')
       skater.chest.rotation.z=c.lean*.71
       skater.head.rotation.y=-c.spin*.135
-      const heading=c.yaw+orbit,dx=Math.cos(heading),dz=Math.sin(heading)
-      const back=(q?.hooked?22:boarding?6.04:fly?12.46:p===boat?10.65:7.72)+Math.max(0,1-aspect)*6+c.speed*.054
-      const x=c.x-back*dx,z=c.y-back*dz
-      cam.position.set(x,Math.max(D.ground(x,z)+2,c.h+(q?.hooked?8:boarding?3.31:fly?5.7:p===ski?3.16:4.21)+Math.sin(84*t)*c.shock),z)
-      if(q?.hooked)cam.lookAt((c.x+q.load.x)/2,c.h+.41,(c.y+q.load.y)/2)
-      else cam.lookAt(c.x+dx*3,c.h+(boarding?.78:fly?.25-2.13*retract:.53),c.y+dz*3)
+      const portrait=Math.max(0,1-aspect)
+      if(fly){
+        const view=quadView(c,aspect,orbit),{x,y,h,yaw,pitch}=view
+        const cp=Math.cos(pitch)
+        cam.position.set(x,h,y)
+        cam.lookAt(x+Math.cos(yaw)*cp,h+Math.sin(pitch),y+Math.sin(yaw)*cp)
+        if(inside){
+          cam.fov=63+26*portrait
+          cockpit??=makeCockpit()
+          cockpit.update(cam,c,view,aspect)
+        }else cam.fov+=(28+16*portrait-cam.fov)*view.overhead
+      }else{
+        const heading=c.yaw+orbit,dx=Math.cos(heading),dz=Math.sin(heading)
+        const back=(q?.hooked?22:p===boat?10.65:7.72)+portrait*6+c.speed*.054
+        const x=c.x-back*dx,z=c.y-back*dz
+        cam.position.set(x,Math.max(D.ground(x,z)+2,c.h+(q?.hooked?8:p===ski?3.16:4.21)+Math.sin(84*t)*c.shock),z)
+        if(q?.hooked)cam.lookAt((c.x+q.load.x)/2,c.h+.41,(c.y+q.load.y)/2)
+        else cam.lookAt(c.x+dx*3,c.h+.53,c.y+dz*3)
+      }
     }
     const {x,y,z}=(boarding?board:quad).position
     shadow.position.set(x,D.shore(x,z)<0?L.h+.1:D.ground(x,z)+.13,z)
@@ -9942,6 +10282,147 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
       o.position.set(c.x-d*Math.cos(c.yaw)-b*Math.sin(c.yaw),c.h+.12+amp*Math.sin(u*Math.PI)*(.16+i%5*.14),c.y-d*Math.sin(c.yaw)+b*Math.cos(c.yaw))
       o.scale.setScalar((.14+.09*(i%4)+.55*u)*amp);o.material.opacity=.83*(1-u)
     })
+  }
+}
+
+</script>
+<script>
+// X4 arcade armoury. Aim follows the pilot's view in both camera modes.
+// Missiles prefer live patrol bots. Rockets and grenades go to the sight.
+const Ordnance=(()=>{
+  const D=typeof module!=='undefined'?require('./district'):District
+  const W=typeof module!=='undefined'?require('./wreck'):Wreck
+  const P=typeof module!=='undefined'?require('./patrol'):EcoPatrol
+  const live=b=>!b.parts.length&&!b.scrapped&&!b.drop
+  function aim(w,c,view){
+    const co=Math.cos(view.yaw),si=Math.sin(view.yaw),pitch=view.pitch
+    const size=Math.max(240,view.h+305),reach=Math.cos(pitch)*size
+    const target={x:view.x+co*reach,y:view.y+si*reach,aimHeight:view.h+size*Math.sin(pitch)}
+    // Start in front of the chase camera so a roof behind the aircraft
+    // cannot block the sight line. Explicit aiming includes roofs and hills.
+    const start=c.cockpit?0:Math.max(0,Math.hypot(view.x-c.x,view.y-c.y)*Math.cos(pitch)+(c.h+1-view.h)*Math.sin(pitch))
+    const eye={x:view.x+co*start*Math.cos(pitch),y:view.y+si*start*Math.cos(pitch),
+      ground:view.h+start*Math.sin(pitch)-1.6}
+    let hit=W.trace(w,eye,target)
+    let lock,alignment=.91
+    if(!c.weapon)for(const b of w.town.patrol.bots){
+      if(!live(b))continue
+      const dx=b.x-c.x,dy=b.y-c.y,dz=D.ground(b.x,b.y)+1-c.h
+      const r=Math.hypot(dx,dy,dz)
+      if(r>Math.max(130,c.clearance+35))continue
+      const dot=((dx*co+dy*si)*Math.cos(pitch)+dz*Math.sin(pitch))/Math.max(.1,r)
+      if(dot<alignment)continue
+      const test=W.trace(w,{x:c.x,y:c.y,ground:c.h-.4},{x:b.x,y:b.y,aimHeight:c.h+dz})
+      if(Math.hypot(test.x-b.x,test.y-b.y)>1)continue
+      alignment=dot;lock=b;hit=test
+    }
+    return {x:hit.x,y:hit.y,h:hit.aimHeight,lock,miss:hit===target}
+  }
+  function launch(c){
+    const type=c.weapon||0,mark=c.mark
+    const side=(c.leftPod?-1:1)*1.43,co=Math.cos(c.yaw),si=Math.sin(c.yaw)
+    c.leftPod=!c.leftPod
+    const x=c.x+3.13*co-side*si,y=c.y+3.13*si+side*co,h=c.h+1.12
+    const d=Math.hypot(mark.x-x,mark.y-y,mark.h-h)
+    const flight=Math.min(2.3,Math.max(.24,d/[105,161,64][type]))
+    c.reload=[.75,.24,.58][type]
+    return {type,mark,x,y,h,start:{x,y,h},age:0,flight,arc:type===2?Math.min(13,d*.25):type===0?2:.1}
+  }
+  function step(w,c,view,input,dt){
+    const shots=c.ordnance??=[],events=[]
+    c.reload=Math.max(0,(c.reload||0)-dt)
+    const fire=input.airFire&&!c.reload&&!c.grounded
+    c.aimWait=(c.aimWait||0)-dt
+    if(fire||c.aimWait<=0){c.mark=aim(w,c,view);c.aimWait=.08}
+    if(fire){
+      shots.push(launch(c))
+      events.push('fire')
+    }
+    for(let i=shots.length-1;i>=0;i--){
+      const v=shots[i],a=v.start,b=v.mark
+      v.age+=dt
+      if(v.hit){
+        if(v.age>v.flight+.54)shots.splice(i,1)
+        continue
+      }
+      if(b.lock&&live(b.lock)){
+        b.x=b.lock.x;b.y=b.lock.y;b.h=D.ground(b.x,b.y)+1
+      }
+      const t=Math.min(1,v.age/v.flight)
+      v.x=a.x+(b.x-a.x)*t;v.y=a.y+(b.y-a.y)*t
+      v.h=a.h+(b.h-a.h)*t+4*v.arc*t*(1-t)
+      if(t<1)continue
+      v.hit=true
+      if(b.miss){shots.splice(i,1);continue}
+      if(D.shore(v.x,v.y)<0){
+        w.town.diveSplash={x:v.x,y:v.y,time:w.town.time}
+        v.h=D.lake.h
+      }
+      const radius=[6.4,4.6,8.1][v.type]
+      W.blast(w,a,{x:v.x,y:v.y,radius,tool:v.type===2?5:3})
+      for(const bot of w.town.patrol.bots){
+        if(!live(bot)||Math.hypot(bot.x-v.x,bot.y-v.y,D.ground(bot.x,bot.y)+1-v.h)>radius)continue
+        const angle=Math.atan2(bot.y-a.y,bot.x-a.x)
+        P.scatter(bot,21*Math.cos(angle),21*Math.sin(angle),.28)
+        w.points+=150;events.push('patrol')
+      }
+      events.push('hit')
+    }
+    return events
+  }
+  return {step,aim}
+})()
+if(typeof module!=='undefined')module.exports=Ordnance
+
+</script>
+<script>
+// Pooled trails and bursts. The sight stays on the true target in chase view.
+function createOrdnanceView({T,lot,V,group,mesh,ball,basic,glow}){
+  const aim=group(lot),up=V(0,1,0)
+  const sight=new T.MeshBasicMaterial({color:0xa2f9ff,transparent:true,opacity:.89,depthTest:false,fog:false})
+  const ring=mesh(aim,new T.RingGeometry(.9,1,32),sight,0,0,0)
+  ring.renderOrder=9
+  const pools=[],flash=basic(0xffcf70),ember=basic(0xff722c)
+  function make(){
+    const root=group(lot),trail=group(root),burst=group(root)
+    const beam=ball(trail,flash,0,0,0,.16,1.75,.16)
+    glow(trail,0,0,0,0xff7721,2.6)
+    glow(burst,0,0,0,0xff731d,19,.93)
+    const core=ball(burst,flash,0,0,0,4,4,4)
+    const sparks=Array.from({length:12},(_,i)=>ball(burst,i%2?flash:ember,0,0,0,.28,.49,.28))
+    return {root,trail,burst,beam,core,sparks}
+  }
+  return (c,cam)=>{
+    const mark=c?.mark
+    aim.visible=!!mark&&!c.grounded
+    if(aim.visible){
+      sight.color.setHex(mark.lock?0xff6034:0xbffbff)
+      aim.position.set(mark.x,mark.h+.19,mark.y)
+      aim.scale.setScalar(aim.position.distanceTo(cam.position)*.021)
+      aim.lookAt(cam.position)
+    }
+    const shots=c?.ordnance||[]
+    while(pools.length<shots.length)pools.push(make())
+    for(const [i,{root,beam,trail,burst,core,sparks}] of pools.entries()){
+      const v=shots[i]
+      root.visible=!!v
+      if(!v)continue
+      root.position.set(v.x,v.h,v.y)
+      trail.visible=!v.hit;burst.visible=!!v.hit
+      if(!v.hit){
+        const dir=V(v.mark.x-v.start.x,v.mark.h-v.start.h+v.arc*4*(1-2*v.age/v.flight),v.mark.y-v.start.y)
+        beam.quaternion.setFromUnitVectors(up,dir.normalize())
+        trail.scale.setScalar(v.type===2?.65:1)
+        continue
+      }
+      const u=(v.age-v.flight)/.54
+      burst.scale.setScalar((v.type===2?1.3:1)*Math.pow(1-u,.38))
+      core.scale.setScalar(5*Math.max(.001,1-u*2.5))
+      for(const [j,spark] of sparks.entries()){
+        const d=12*u,a=j*2.4
+        spark.position.set(d*Math.sin(a),d*(1.1+.2*Math.sin(j)-u),d*Math.cos(a))
+      }
+    }
   }
 }
 
@@ -10189,6 +10670,131 @@ function renderDive(p,walker,shadow,cam,aspect){
   cam.fov=56
   cam.position.set(p.x+3.3*span,h+4.3,p.y+7.1*span)
   cam.lookAt(p.x+Math.max(0,1-t*.63),h+.67,p.y)
+}
+
+</script>
+<script>
+// A ribbed ram-air foil. The canopy, risers and suit use the pilot's yaw,
+// but banking the foil doesn't rotate the horizon.
+function createSkydiveView({T,lot,V,group,box,mesh,beam,mat,basic,ink,steel,texture,walker}){
+  const root=group(lot),canopy=group(root),pack=group(walker.chest,0,.24,-.223)
+  const red=mat(0xe6272a,.14),cord=basic(0xd1d6df),white=basic(0xf5faff)
+  box(pack,ink,0,0,0,.44,.51,.152)
+  box(pack,red,0,0,-.08,.36,.38,.04)
+  for(const side of [-1,1])box(pack,steel,side*.15,0,-.11,.046,.44,.04)
+  box(pack,white,0,0,-.11,.19,.065,.047).rotation.z=.35
+  const skin=texture(1024,384,c=>{
+    c.fillStyle='#121825';c.fillRect(0,0,1024,384)
+    for(let i=0;i<12;i++){
+      const x=i*1024/12
+      const gradient=c.createLinearGradient(x,0,x+86,0)
+      for(const [u,color] of [[0,'#0007'],[.35,'#ffffff16'],[.74,'#fff2'],[1,'#0007']])
+        gradient.addColorStop(u,color)
+      c.fillStyle=gradient;c.fillRect(x,0,86,384)
+    }
+    for(const edge of [0,1]){
+      c.save()
+      if(edge){c.translate(1024,0);c.scale(-1,1)}
+      c.fillStyle='#e6252a';c.fillRect(0,0,57,384)
+      c.fillStyle='#ffffff';c.fillRect(67,0,9,384)
+      c.fillStyle='#fa3630';c.fillRect(0,0,1024,19)
+      c.fillStyle='#fff0db';c.fillRect(0,25,1024,5)
+      c.restore()
+    }
+    Art.shopMark(c,93,170,838,161)
+    c.fillStyle='#ed2330';c.fillRect(0,355,1024,29)
+  })
+  const top=new T.MeshBasicMaterial({map:skin,side:T.DoubleSide})
+  function foil(u,v,lower=false){
+    const x=(u-.5)*2
+    const rib=Math.abs(Math.sin(u*Math.PI*12))
+    const y=4.76+1.64*Math.sin(v*2.4)-x*x*1.59+.11*rib
+    const depth=.05+.68*v+.37*Math.sin(v*Math.PI)
+    return V(-5.3*x,y-(lower?depth:0),(v-.5)*4.18-.39*x*x)
+  }
+  function fabric(vertices,uv,index,m){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    g.setIndex(index);g.computeVertexNormals()
+    return mesh(canopy,g,m,0,0,0)
+  }
+  function panel(point,columns,rows,m){
+    const vertices=[],uv=[],index=[]
+    for(let y=0;y<=rows;y++)for(let x=0;x<=columns;x++){
+      const p=point(x/columns,y/rows)
+      vertices.push(p.x,p.y,p.z);uv.push(x/columns,y/rows)
+      if(x&&y){
+        const i=y*(columns+1)+x
+        index.push(i-columns-2,i-1,i,i-columns-2,i,i-columns-1)
+      }
+    }
+    fabric(vertices,uv,index,m)
+  }
+  panel(foil,72,12,top)
+  const bottom=new T.MeshLambertMaterial({color:0x80222e,side:T.DoubleSide})
+  panel((u,v)=>foil(u,v,true),72,12,bottom)
+  for(const side of [0,1]){
+    panel((u,v)=>foil(side,u,!!v),12,1,bottom)
+    panel((u,v)=>foil(u,side,!!v),72,1,bottom)
+  }
+  for(let i=0;i<12;i++){
+    const side=i<6?1:-1
+    for(const v of [.1,.82]){
+      const b=foil((i+.5)/12,v,true)
+      beam(canopy,cord,V(side*.33,.71,0),b,.013)
+    }
+  }
+  // The membrane sits just behind each outstretched arm and both calves.
+  const suit=group(walker.root)
+  const cloth=new T.MeshLambertMaterial({color:0xe3232d,side:T.DoubleSide})
+  for(const side of [-1,1]){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(
+      [side*.15,.41,0,side*.89,.33,0,side*.62,-.21,-.07,side*.14,-.73,-.06],3))
+    g.setIndex([0,1,2,2,3,0]);g.computeVertexNormals()
+    mesh(suit,g,cloth,0,0,0)
+    beam(suit,white,V(side*.89,.33,0),V(side*.62,-.21,-.07),.029)
+    beam(suit,steel,V(side*.62,-.21,-.07),V(side*.14,-.73,-.06),.025)
+  }
+  box(suit,red,0,-.47,0,.34,.53,.04)
+  return (p,cam,aspect,t,orbit=0)=>{
+    const d=p?.sky
+    root.visible=pack.visible=!!d&&d.splash==null
+    suit.visible=root.visible&&d.open<.8
+    if(!d)return
+    const wet=d.splash!=null,u=wet?1:d.open,splay=1-u,heading=Math.PI/2-p.yaw
+    const h=p.ground+p.lift
+    walker.root.visible=true
+    walker.root.position.set(p.x,h+.96,p.y)
+    walker.root.rotation.set(splay*(1.47+d.angle*.23),heading,-d.bank*.4,'YXZ')
+    walker.chest.rotation.set(wet?0:-.12*u,0,0)
+    walker.head.rotation.x=-.81*splay
+    for(const [i,leg] of walker.legs.entries()){
+      const dir=i?1:-1
+      walker.hands[i].rotation.set(-.18,0,dir*(wet?.84:1.5+u*1.13))
+      walker.elbows[i].rotation.x=.18*u
+      leg.thigh.rotation.x=-u*(.69+.09*Math.sin(t*3+i))
+      leg.shin.rotation.x=.16+.66*u
+      leg.ankle.rotation.x=.12
+    }
+    suit.scale.x=.4+.6*splay
+    root.position.copy(walker.root.position)
+    root.rotation.set(.08*d.angle,heading,-.22*d.bank,'YXZ')
+    canopy.visible=u>.03
+    canopy.scale.set(u,.3+.7*u,u)
+    const yaw=p.yaw+orbit,back=(wet?6:5.6+7.5*u)*Math.max(1,.94/aspect)
+    const dx=Math.cos(yaw),dy=Math.sin(yaw)
+    const x=p.x-dx*back,y=p.y-dy*back
+    let height=Math.max(h+3.55+u*6.3,District.ground(x,y)+2.4)
+    for(const b of District.blocks){
+      if(Math.abs(x-b.x)<b.w/2+1&&Math.abs(y-b.y)<b.d/2+1)height=Math.max(height,b.h+2)
+    }
+    if(Math.abs(x)<42&&y<2&&y> -49)height=Math.max(height,10)
+    cam.fov=wet?55:66-u*12
+    cam.position.set(x,height,y)
+    cam.lookAt(p.x+dx*1.9,h+(wet?.62:.1+u*2.97),p.y+dy*1.9)
+  }
 }
 
 </script>
@@ -10779,7 +11385,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
           surface=surface*(vec3(.115,.213,.387)+light)+light*vec3(.088,.115,.158);
           haze=mix(vec3(.018,.041,.088),vec3(.039,.086,.166),smoothstep(90.,480.,p.y));
         }
-        gl_FragColor=vec4(mix(surface,haze,1.-exp(-.0000012*dist*dist)),1.);
+        gl_FragColor=vec4(mix(surface,haze,1.-exp(-mix(.0000012,.00000014,smoothstep(160.,1000.,cameraPosition.y))*dist*dist)),1.);
         #include <colorspace_fragment>
       }`})
   // Road ribbon with continuous edge paint and striped kerbs.
@@ -14237,7 +14843,7 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
     }
     const walk=s.world.town.walk,friend=s.tenMil&&!s.borrowed&&!s.futureTune&&walk&&Math.hypot(walk.x,walk.y)<26
     const enabled=EcoPatrol.enabled(s)
-    carried.visible=!!(walk&&(s.core&&!s.tenMil||s.borrowed))
+    carried.visible=!!(walk&&(!s.saved&&s.core&&!s.tenMil||s.borrowed))
     loot.visible=enabled||!!walk
     if(loot.visible)for(const b of p.bots){
       const o=cores[b.id]??=drop()
@@ -15331,6 +15937,8 @@ function createShowroom(canvas) {
   let stamp
   const clockPanel=mesh(shopTeam,plane,new T.MeshBasicMaterial({map:timer}),-5.5,3.96,-14.93,4.65,.87)
   const walker=crew.worker(lot,2,false,false,false,true),footShadow=pool(lot,0,0,1.5,1.5,0,.7)
+  const showOrdnance=createOrdnanceView({T,lot,V,group,mesh,ball,basic,glow})
+  const showSkydive=createSkydiveView({T,lot,V,group,box,mesh,beam,mat,basic,ink,steel,texture,walker})
   const showPatrol=createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batch,texture,ink,steel,chrome,glass,glow,pool,plane,crew})
   const showDelivery=createDeliveryView({T,lot,group,box,mesh,plane,cyl,mat,batch,texture,ink,glass,chrome,steel,bright,red,yellow,rubber,pool,glow})
   const townView=drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,texture,ink,steel,bright,yellow,red,glass,glow,pool})
@@ -16000,6 +16608,9 @@ function createShowroom(canvas) {
       showEvent(wreck.drift,cam,aspect)
       showPatrol(s,cam,aspect,t)
       if(foot?.dive)renderDive(foot,walker,footShadow,cam,aspect)
+      showOrdnance(m.craft,cam)
+      showSkydive(foot,cam,aspect,t,s.orbit)
+      if(foot?.sky)footShadow.visible=false
       seeThroughRamp(foot||a)
       if(foot?.ragdoll){
         const r=foot.ragdoll
@@ -16034,6 +16645,10 @@ function createShowroom(canvas) {
       })
     }
     nightView(s,t,cam,lot.visible,streetFog)
+    const high=lot.visible?T.MathUtils.smoothstep(cam.position.y,160,1000):0
+    streetFog.density=.00163-.00123*high
+    cam.far=1790+780*high
+    cam.near=.085+1.6*high
     cam.updateProjectionMatrix();renderer.render(scene,cam)
   }
   return {render}
@@ -16398,7 +17013,9 @@ function createWorkshop(state,engine,reveal,launch,service){
   }
   function armour(){
     page('Earth 403 / Motor Row','Pick your armour.',
-      'Tap Salvo or press F for guns and missiles. Ram a pink and blue robot or wait for a ticket. Trade spare cores at the shop. Choose Story to recover Unit 10.')
+      'Tap Salvo or press F for guns and missiles. '+(state.saved?
+        'The patrol bots are doing community service now. You can still collect spare cores or challenge Rook’s timed patrol.':
+        'Ram a pink and blue robot or wait for a ticket. Trade spare cores at the shop.'+(state.tenMil?'':' Choose Story to recover Unit 10.')))
     $('jobMarks').textContent='Rook’s convoy   /   3 vehicles'
     for(const index of [0,5,1])option(Motor.fleet[index].name,()=>{
       dialog.close();driveRook(false,index)
@@ -16591,7 +17208,7 @@ function salvoStep(c,dt){
   }
   if(count){
     s.world.points+=150*count;s.world.shake=.42
-    say('+'+150*count+(s.briefed&&!s.core?'   /   Exit and recover the glowing head':'   /   Patrol down'),2.4)
+    say('+'+150*count+(!s.saved&&s.briefed&&!s.core?'   /   Exit and recover the glowing head':'   /   Patrol down'),2.4)
   }
   servoBreak(1.15);engine.hit(.98,70,.5)
 }
@@ -17286,7 +17903,7 @@ function footControls(canvas,webgl){
   const locked=()=>document.pointerLockElement===canvas
   function active(){
     const m=s.world?.town,f=m?.patrol.fight
-    return s.mode==='lot'&&!!m?.walk&&!s.garage&&!s.atlas&&!s.hunt&&!s.crew&&!m.arrival&&
+    return s.mode==='lot'&&!!m?.walk&&!m.walk.sky&&!s.garage&&!s.atlas&&!s.hunt&&!s.crew&&!m.arrival&&
       !m.dance&&!m.tow&&!m.race&&!m.patrol.ticket&&s.air.shot<0&&!lab.open&&!$('workshop').open&&
       (!f||f.mode==='street')
   }
@@ -17482,9 +18099,10 @@ function footControls(canvas,webgl){
       // Lock acquisition can drop pointer capture without a button release.
       if(e.type==='lostpointercapture'&&requested==='hold')return
       clearTimeout(hold)
+      const looking=requested==='hold'
       endTurn()
       if(e.type==='pointerup'&&!mouse.dragged&&active()&&currentFight()?.mode==='street'&&!Bindings.open){
-        if(mouse.button===2){if(e.timeStamp-mouse.time<280)toggleAim()}
+        if(mouse.button===2){if(!looking&&e.timeStamp-mouse.time<280)toggleAim()}
         else if(!held.has(id))press(id,'attack')
       }
       mouse=null
@@ -17508,12 +18126,19 @@ function walkAxis(axis,x,y,outer=1){
 // Browsers only synthesize click for the primary touch. A second thumb
 // can still jump, change weapons or bail while the first holds a pedal.
 document.addEventListener('pointerup',e=>{
-  if(e.pointerType!=='touch'||e.isPrimary||Bindings.open)return
-  const b=e.target.closest('#footAction,#quickJump,#footJump,#aimKey,#runKey,#quickDrive,#weaponBar button,#quickRocket,#quickGrenade,#loadout,#ram')
+  if(e.pointerType!=='touch'||Bindings.open)return
+  if(e.isPrimary&&!e.target.closest('#flightPanel'))return
+  const b=e.target.closest('#footAction,#quickJump,#footJump,#aimKey,#runKey,#quickDrive,#weaponBar button,#quickRocket,#quickGrenade,#loadout,#ram,#flightPanel button:not([data-hold])')
   if(!b||b.disabled||!b.contains(document.elementFromPoint(e.clientX,e.clientY)))return
   if(currentFight()?.airLink&&(b.id==='footJump'||b.id==='runKey'))return
   b.click()
 })
+
+// A quick tap after panning can lose its synthesized click. Handle flight
+// taps on release above, ignoring the browser's duplicate touch click.
+document.getElementById('flightPanel').addEventListener('click',e=>{
+  if(e.pointerType==='touch')e.stopPropagation()
+},true)
 
 </script>
 <script>
@@ -17524,7 +18149,7 @@ const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const engine=new DieselSound()
 const s={mode:'bay',vehicle:0,garage:null,tune:0,load:0,rpm:800,boost:0,roll:0,lab:Dyno.create(),pull:null,results:[],car:Motor.park(),
   marks:[],smoke:[],fight:null,best:0,lookDistance:5.2,lookPitch:-.34}
-const controls=['left','right','gas','brake','hand','rev','block','punch','kick','attack','sprint','nitro']
+const controls=['left','right','gas','brake','hand','rev','block','punch','kick','attack','sprint','nitro','down','slideLeft','slideRight','airFire','climb','lookUp','lookDown']
 const goal=1000
 const held=new Map()
 const taps=new Set()
@@ -17775,7 +18400,7 @@ function guidePickup(head){
 }
 function storyPrompt(fight){
   const m=s.world?.town,b=$('storyNext')
-  b.hidden=!s.guiding||s.tenMil||s.mode!=='lot'||!!(fight||s.hunt||s.atlas||s.garage||s.air.shot>=0||
+  b.hidden=!s.guiding||s.saved||s.tenMil||s.mode!=='lot'||!!(fight||s.hunt||s.atlas||s.garage||s.air.shot>=0||
     m.craft||m.walk?.god||m.tow||m.race||m.dance||m.patrol.ticket||s.world.drift?.show)
   if(b.hidden)return
   const label=s.core?(atCounter()?'Hand over head':'Go to Neel'):
@@ -17825,7 +18450,7 @@ function atCounter(){
   return s.mode==='lot'&&p&&!(p.lift>2.25)&&Math.abs(p.x+4.5)<=5.6&&Math.abs(p.y+4.1)<=4
 }
 $('counter').onclick=$('shopJobs').onclick=()=>{
-  if(s.mode==='lot'&&s.briefed&&s.core&&!s.tenMil&&atCounter()){startScrap('bench');return}
+  if(s.mode==='lot'&&s.briefed&&!s.saved&&s.core&&!s.tenMil&&atCounter()){startScrap('bench');return}
   wake();clearHeld();drag=null;say('');jobs.open()
 }
 function footHints(){
@@ -17867,8 +18492,9 @@ function lotControls(){
       $('flip').firstChild.nodeValue=({ski:'Boat',boat:'Jet ski',quad:'Goblin',board:'X4'})[craft.id]+' '
       $('flip').title='Switch ride at the launch point'
     }
-    if(walk)footHints()
-    else $('hint').textContent=(craft.flying?'WASD fly   •   Hold Space to climb':'WASD steer   •   Space boost   •   F swap')+'   •   E return   •   T map'
+    if(walk?.sky)$('hint').textContent='A / D steer   •   W dive   •   S brake   •   Space switches chute and wingsuit'
+    else if(walk)footHints()
+    else $('hint').textContent=(craft.flying?'WASD fly   •   Space up / C down  •  ← → strafe  •  Drag or I / O to look':'WASD steer   •   Space boost   •   F swap')+'   •   E return   •   T map'
   }
   if(!walk){s.lookPitch=-.34;s.lookDistance=5.2;s.firstPerson=false}
   document.querySelector('.garageLabel').hidden=!!s.vehicle||!!craft||!!walk
@@ -18168,7 +18794,7 @@ function travel(i){
   c.x=pos.x;c.y=pos.y;c.yaw=pos.yaw;s.orbit=0
   District.step(s.world,c,0)
   s.spawn=i
-  if(i===1&&s.briefed&&!s.tenMil&&c.armoured)s.guiding=true
+  if(i===1&&!s.saved&&s.briefed&&!s.tenMil&&c.armoured)s.guiding=true
   if(pos===District.cliff.parking){
     const p=s.world.town.walk={x:District.cliff.start-1,y:District.cliff.y,yaw:0,onFoot:true,speed:0,stride:0}
     District.surface(p);lotControls()
@@ -18220,7 +18846,7 @@ function returnToCar(){
   const m=s.world.town
   m.walk=m.dialog=m.patrol.fight=null;s.orbit=0;clearHeld();lotControls()
   if(s.borrowed)plugInHead()
-  else if(s.core&&!s.tenMil)say('Head aboard  /  Drive to the showroom or use Map 0',4)
+  else if(!s.saved&&s.core&&!s.tenMil)say('Head aboard  /  Drive to the showroom or use Map 0',4)
 }
 function canUnstick(){
   return navigation.active()&&!s.world.town.walk.god
@@ -18248,7 +18874,7 @@ function plugInHead(){
 }
 function onFoot(tool){
   const m=s.world.town
-  if(m.walk?.dive||m.craft||m.tow||m.race||m.patrol.ticket||m.dance||s.hunt||s.garage||s.car.push||s.air.shot>=0||s.world.drift?.show)return
+  if(m.walk?.sky||m.walk?.dive||m.craft||m.tow||m.race||m.patrol.ticket||m.dance||s.hunt||s.garage||s.car.push||s.air.shot>=0||s.world.drift?.show)return
   if(m.walk){
     m.walk.armed=true;m.dialog=null
     m.patrol.fight=Scrap.create('street',tool??s.tool??0,m.patrol.bots)
@@ -18274,9 +18900,48 @@ for(const [button,index] of [['quickRocket',3],['quickGrenade',5]]){
     else onFoot(index)
   }
 }
+$('levelKey').onclick=()=>{
+  const c=s.world.town.craft
+  if(!c?.flying)return
+  s.orbit=0;c.lookPitch=null;c.aimWait=0;drag=null
+}
+$('cockpitKey').onclick=()=>{
+  const c=s.world.town.craft
+  if(c?.id!=='quad')return
+  c.cockpit=!c.cockpit;$('levelKey').click()
+}
+$('bailKey').onclick=()=>{
+  if(!Skydive.bail(s.world)){say('Climb to 6 m before bailing out.');return}
+  s.orbit=0;clearHeld();lotControls()
+  say('Chute open  /  Switch to wingsuit to dive',1.2)
+}
+$('canopyKey').onclick=()=>Skydive.toggle(s.world.town.walk)
+$('armKey').onclick=()=>{
+  const c=s.world.town.craft
+  if(c?.id==='quad'){
+    c.weapon=((c.weapon||0)+1)%3;c.aimWait=0
+    say(['Missile  /  Patrol lock','Rocket  /  Rapid fire','Grenade  /  Wide blast'][c.weapon],1.35)
+  }
+}
+function flightHud(m){
+  const c=m?.craft,sky=m?.walk?.sky,panel=$('flightPanel')
+  panel.hidden=!!(s.mode!=='lot'||!sky&&!c?.flying||s.atlas||s.garage||s.hunt||s.air.shot>=0)
+  $('lot').classList.toggle('piloting',!panel.hidden)
+  if(panel.hidden)return
+  const quad=c?.id==='quad',h=sky?sky.altitude:c.clearance
+  $('flightAlt').textContent=(sky?(sky.chute?'CHUTE':'SUIT'):quad?'X4':'BOARD')+'   '+Math.max(0,Math.round(h))+' m'
+  for(const id of ['climbKey','descendKey','slideLeft','slideRight','bailKey'])$(id).hidden=!!sky
+  $('canopyKey').hidden=!sky
+  $('armKey').hidden=$('airShot').hidden=$('cockpitKey').hidden=!quad
+  $('levelKey').hidden=!!sky
+  $('cockpitKey').firstChild.nodeValue=c?.cockpit?'Chase ':'Cockpit '
+  if(quad)$('armKey').firstChild.nodeValue=['Missile ','Rocket ','Grenade '][c.weapon||0]
+  if(sky)$('canopyKey').firstChild.nodeValue=sky.chute?'Wingsuit ':'Open chute '
+  $('pilotHelp').textContent=sky?'Steer with A / D':c.grounded?'Hold Up to lift off':c.mark?.lock?'Patrol locked · Fire':c.manual?'Release to hold · Drag to look':'Up / Down · Drag to look'
+}
 function streetDock(f){
   const m=s.world?.town,walk=!!m?.walk,combat=f&&f.mode!=='street'
-  const hide=f?.power||s.mode!=='lot'||!m||m.craft||m.tow||m.race||m.arrival||m.patrol.ticket||m.dance||
+  const hide=m?.walk?.sky||f?.power||s.mode!=='lot'||!m||m.craft||m.tow||m.race||m.arrival||m.patrol.ticket||m.dance||
     s.air.shot>=0||s.world.drift?.show||s.car.push||f&&(f.huddle||f.handoff||f.bench||f.call)
   const dock=$('streetDock')
   const service=m?.swap?.service
@@ -18295,7 +18960,7 @@ function streetDock(f){
     $(id).querySelector('kbd').textContent=walk&&!combat?label(k):k===' '?'Space':k.toUpperCase()
   }
   for(const [id,k] of [['runKey','shift'],['aimKey','c']])$(id).title=label(k)
-  if(walk&&!combat)footHints()
+  if(walk&&!combat&&!m.walk.sky)footHints()
   $('quickMap').hidden=!!combat
   $('footAction').hidden=!!f
   $('footAction').firstChild.nodeValue=walk?'Weapons ':fast?'Bail out ':'Exit car '
@@ -18305,11 +18970,12 @@ function streetDock(f){
   $('quickGrenade').setAttribute('aria-pressed',f?.weapon===5)
 }
 function interact(){
+  if(s.world?.town.walk?.sky)return
   if(s.air.shot>=0||s.car.push)return
   if(s.world.drift?.show){s.world.drift.show=null;return}
   const w=s.world,person=Banter.nearby(w.town.walk,s.tenMil,District.summit.camp)
   if(Wreck.atDyno(w)){wake();changeMode('bay',true);return}
-  if(atCounter()&&s.core&&!s.tenMil&&person){
+  if(atCounter()&&!s.saved&&s.core&&!s.tenMil&&person){
     if(s.briefed)startScrap('bench')
     else openStory()
     return
@@ -18667,6 +19333,22 @@ window.addEventListener('keydown',e=>{
     if(!e.repeat&&key==='m')$('audio').click()
     return
   }
+  if(s.mode==='lot'&&s.world.town.craft?.flying){
+    if(key==='1'||key==='0'){
+      e.preventDefault()
+      if(!e.repeat)$(key==='1'?'cockpitKey':'levelKey').click()
+      return
+    }
+    const channel={arrowleft:'slideLeft',arrowright:'slideRight',arrowdown:'down',arrowup:'hand',c:'down',j:'airFire',i:'lookUp',o:'lookDown'}[key]
+    if(channel||key==='k'||key==='z'){
+      e.preventDefault()
+      if(!e.repeat){
+        if(channel)press(key,channel)
+        else $(key==='k'?'armKey':'bailKey').click()
+      }
+      return
+    }
+  }
   if(s.mode==='lot'&&!s.world.town.walk&&key==='shift'){
     e.preventDefault()
     if(!e.repeat)press(key,'nitro')
@@ -18811,7 +19493,7 @@ function patrolStep(dt){
   }else if(event.kind==='smash'){
     s.world.shake=Math.max(s.world.shake,Math.min(.85,.25+event.power*.026))
     servoBreak(Math.min(1.28,.62+event.power*.035))
-    say(s.briefed&&!s.core?'Unit 10 down  /  Stop, exit and walk to the glowing head':'Robo scrap  /  +150',4)
+    say(!s.saved&&s.briefed&&!s.core?'Unit 10 down  /  Stop, exit and walk to the glowing head':'Robo scrap  /  +150',4)
   }else if(event.kind==='pickup'){
     if(event.head)s.core=true
     engine.beep(667,1420,.24)
@@ -18822,7 +19504,7 @@ function patrolStep(dt){
   }
 }
 function ticketStep(dt){
-  const needsHead=s.briefed&&!s.core
+  const needsHead=!s.saved&&s.briefed&&!s.core
   const beat=EcoPatrol.advance(s.world,dt,needsHead)
   if(beat==='ignite'){engine.hit(.55,420,.75);engine.hit(.24,2600,.12)}
   if(beat==='kick')servoBreak(1.1)
@@ -18889,8 +19571,12 @@ function update(dt,input){
     }
     else if(walk?.god)flyLink(walk,input,c.yaw+s.orbit,dt)
     else if(walk){
-      const splash=walk.dive?.splash
+      const sky=walk.sky,splash=walk.dive?.splash
       Wreck.walk(s.world,input,c.yaw+s.orbit,dt)
+      if(sky&&!walk.sky){
+        s.orbit=s.world.town.walk?walk.yaw-c.yaw:0
+        clearHeld();lotControls()
+      }
       if(splash==null&&walk.dive?.splash!=null){
         engine.hit(.8,610,.85);engine.hit(.55,134,.54)
       }
@@ -18913,7 +19599,7 @@ function update(dt,input){
     if(c.burn===1&&charge<1)engine.applaud()
     if(drift&&c.burn&&!charge&&!drag){
       s.orbit=-2.16;s.pitView=1
-    }else if(!walk&&!drag&&!c.burn&&(input.gas||input.brake||input.nitro||input.left||input.right)){
+    }else if(!walk&&!craft?.flying&&!drag&&!c.burn&&(input.gas||input.brake||input.nitro||input.left||input.right)){
       if(c.onPad)s.orbit=s.pitView=0
       else{s.orbit*=Math.exp(-dt*8);s.pitView*=Math.exp(-dt*4)}
     }
@@ -18931,7 +19617,22 @@ function update(dt,input){
     }
     if(craft){
       const boxes=craft.crates.size
-      Wreck.sail(s.world,input,dt)
+      if(craft.flying){
+        if(input.lookUp||input.lookDown){
+          const old=craft.lookPitch??flightPitch(craft)
+          craft.lookPitch=clamp(old+dt*1.42*(input.lookUp-input.lookDown),-1.55,1.55)
+        }
+      }
+      Wreck.sail(s.world,input.climb?{...input,hand:true}:input,dt)
+      if(craft.id==='quad'){
+        const view=quadView(craft,surface.clientWidth/Math.max(1,surface.clientHeight),s.orbit)
+        for(const event of Ordnance.step(s.world,craft,view,input,dt)){
+          if(event==='fire'){engine.hit(.41,177,.15);engine.beep(545,127,.14)}
+          if(event==='hit')engine.hit(.75,92,.41)
+          if(event==='patrol')say('Patrol down  /  +150',1.3)
+        }
+        if(input.airFire&&craft.grounded&&clock>=toastUntil)say('Hold Up before firing',1)
+      }
       if(craft.crates.size>boxes){
         engine.hit(.42,680,.2)
         engine.beep(430,850+craft.combo*170,.12)
@@ -18968,14 +19669,14 @@ function update(dt,input){
     }
     s.rpm=craft?850+craft.speed*63:walk?800:c.rpm
     if(!race)s.load=input.gas&&!walk?1:0
-    streetScrap(s.world.town,input,dt)
+    if(!walk?.sky)streetScrap(s.world.town,input,dt)
     if(c.armoured)salvoStep(c,dt)
-    patrolStep(dt)
+    if(!walk?.sky)patrolStep(dt)
     if(s.world.snapped){
       s.world.snapped=false;s.restored=clock+1.62
       engine.beep(218,1650,.5);say('Neel  /  Found the glove. You’re welcome.',3)
     }
-    if(!craft&&!race&&!s.pit&&!s.jump&&s.air.shot<0&&!s.world.town.patrol.ticket&&!walk?.dive){
+    if(!craft&&!race&&!s.pit&&!s.jump&&s.air.shot<0&&!s.world.town.patrol.ticket&&!walk?.dive&&!walk?.sky){
       const m=s.world.town,prior=m.drop
       const result=NightShift.step(m,walk||c,dt)
       if(!prior&&m.drop){engine.beep(1470,215,.62);say('Air delivery  /  One patrol unit. Signature required.',3)}
@@ -19126,6 +19827,7 @@ function hud(){
   scrapHud(f)
   streetDock(f)
   const town=s.world?.town
+  flightHud(town)
   const bottle=$('nitro')
   bottle.hidden=!!(s.mode!=='lot'||f||!town||town.walk||s.atlas||s.garage||s.hunt||
     town.arrival||town.tow||town.dance||town.patrol.ticket||s.world.drift?.show||s.car.push||
@@ -19141,7 +19843,7 @@ function hud(){
   shiftHud(f)
   if(f)return
   const walk=s.world?.town.walk
-  $('counter').firstChild.nodeValue=s.briefed&&s.core&&!s.tenMil?'Plug in ':'Shop jobs '
+  $('counter').firstChild.nodeValue=s.briefed&&!s.saved&&s.core&&!s.tenMil?'Plug in ':'Shop jobs '
   $('counter').hidden=!atCounter()
   $('shopJobs').disabled=!!s.pull
   const citation=s.mode==='lot'&&s.world.town.patrol.ticket
@@ -19212,6 +19914,11 @@ function hud(){
     }else if(stopped&&!swap&&!m.job&&!m.timer){
       $('target').querySelector('small').textContent='Walk  /  E'
     }
+    if(foot?.sky){
+      $('target').querySelector('small').textContent=foot.sky.chute?'Parachute':'Wingsuit'
+      $('total').textContent=Math.round(foot.sky.altitude)+' m'
+      $('target').classList.remove('swap','usable')
+    }
     if(!foot&&!craft&&!swap&&car.summit&&!m.job){
       $('target').querySelector('small').textContent=m.mudNext!=null?'Mud Run  /  Lap '+(m.mudLap+1):'Summit Camp'
       $('total').textContent=m.mudNext!=null?(m.time-m.mudStart).toFixed(1)+' s':m.mudBest?'Best '+m.mudBest.toFixed(1)+' s':'BBQ + Mud'
@@ -19222,10 +19929,11 @@ function hud(){
       $('wreck').textContent=s.total
     }else $('bonusLabel').textContent=s.jump||s.pit?'BONUS':'WRECK'
     $('driftTip').textContent=s.air.shot>=0?'Neel’s flyby  /  Drive to return':
-      craft?.grounded?'Gas (W) to launch  •  Rise (Space) for vertical lift':
-      craft?craft.flying?'Ring '+(craft.next+1)+'/5  •  '+Math.round(craft.h)+' m  •  Hold Rise to climb. Release to descend.':
+      craft?.grounded?'W to launch  •  Up (Space) to lift vertically':
+      craft?craft.flying?'Ring '+(craft.next+1)+'/5  •  '+Math.round(craft.h)+' m  •  Up or Down  •  Release to hold altitude.':
         'Buoy '+(craft.next+1)+'/8   •   '+craft.time.toFixed(1)+' s   •   '+
         (craft.crates.size===8?'All crates smashed!':craft.combo?'Chain '+craft.combo+'   /   '+craft.comboTime.toFixed(1)+' s left':'Smash orange crates at speed.'):
+      foot?.sky?'Steer with A / D  •  W dive  •  S slow  •  Space switches canopy':
       foot?.dive?'Tap Jump again early to double the flip.':
       District.cliff.ready(foot)?'Jump here for a backflip or push forward and jump for a front flip.':
       foot&&District.cliff.deck(foot.x,foot.y)?'Cliff jump  /  Follow the lights up to the edge.':
@@ -19297,7 +20005,7 @@ function hud(){
       $('banter').firstElementChild.textContent=person.name?person.name+'   /   '+person.role:'Ten Mil  /  Shop crew'
       $('banter').lastElementChild.textContent=m.dialog.line
     }
-    if(atCounter()&&s.core&&!s.tenMil&&person){
+    if(atCounter()&&!s.saved&&s.core&&!s.tenMil&&person){
       $('target').classList.add('swap','usable')
       $('target').querySelector('small').textContent=person.name+' / E'
       $('total').textContent=s.briefed?'HAND IN':'STORY'
@@ -19337,7 +20045,7 @@ function hud(){
       $('driftTip').textContent='Recover the head  •  Fire a salvo or ram the patrol bot.'
     }
     if(!$('storyNext').hidden&&s.core&&!atCounter())$('driftTip').textContent='Head recovered  •  Tap Go to Neel or press P for the showroom.'
-    if(s.briefed&&!s.core&&!craft&&!f){
+    if(!s.saved&&s.briefed&&!s.core&&!craft&&!f){
       const head=nearestHead()
       if(head){
         const range=Math.round(District.distance(actor,head))
@@ -19381,6 +20089,9 @@ function menuAudio(){
 }
 window.addEventListener('click',menuAudio)
 window.addEventListener('keydown',menuAudio)
+function flightPitch(c){
+  return typeof quadView==='function'?quadView(c,surface.clientWidth/surface.clientHeight,s.orbit).pitch:c.cockpit?-.12:-.42
+}
 surface.onpointerdown=e=>{
   if(navigation.down(e)||!stage)return
   if(currentFight()&&currentFight().mode!=='street')return
@@ -19388,11 +20099,17 @@ surface.onpointerdown=e=>{
   if(s.mode==='lot'&&(s.world.town.patrol.ticket||s.world.town.tow||s.world.town.race&&s.world.town.race.phase!=='ready'))return
   $('view').setPointerCapture(e.pointerId)
   if(e.button!==0)return
-  drag={id:e.pointerId,x:e.clientX,yaw:s.garage?s.garage.angle:s.mode==='lot'?s.orbit:s.camera??-.62}
+  const craft=s.mode==='lot'&&!s.garage&&s.world.town.craft
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,pitch:craft?.flying?flightPitch(craft):null,yaw:s.garage?s.garage.angle:s.mode==='lot'?s.orbit:s.camera??-.62}
 }
 $('view').onpointermove=e=>{
   if(drag?.id!==e.pointerId)return
-  const turn=(e.clientX-drag.x)*.008
+  const scale=drag.pitch==null?.008:clamp(4.3/surface.clientWidth,.004,.013)*Bindings.sensitivity
+  const turn=(e.clientX-drag.x)*scale
+  if(drag.pitch!=null&&s.world.town.craft?.flying){
+    s.world.town.craft.lookPitch=clamp(drag.pitch-(e.clientY-drag.y)*scale,-1.55,1.55)
+    s.world.town.craft.aimWait=0
+  }
   const angle=drag.yaw+(s.mode==='lot'&&!s.garage?turn:-turn)
   if(s.garage)s.garage.angle=clamp(angle,-1.47,1.47)
   else if(s.mode==='lot')s.orbit=Math.atan2(Math.sin(angle),Math.cos(angle))
