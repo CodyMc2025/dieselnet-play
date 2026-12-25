@@ -1113,9 +1113,12 @@ body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
 #cinema b{display:block;margin-bottom:.35em;font-size:.78em;text-transform:uppercase;color:#ffcc78;letter-spacing:.13em}
 #cinema i{position:absolute;bottom:3%;height:2px;background:#ffbf51;left:6%;width:88%;transform-origin:left;transform:scaleX(var(--played))}
 #objective{position:absolute;z-index:10;top:2%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:66%;background:#090f1ae8;border-top:2px solid #ecae45;color:#fff;padding:6px 9px;border-radius:5px;box-shadow:0 5px 10px #0006;font:600 clamp(12px,1.1vw,16px)/1.28 system-ui}
+#objective::after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:3px;pointer-events:none;background:linear-gradient(90deg,#ffcb69 calc(var(--chapter)*100%/6),#57647b calc(var(--chapter)*100%/6));mask:repeating-linear-gradient(to right,black 0 calc(100%/6 - 2px),transparent calc(100%/6 - 2px) calc(100%/6))}
 #objective b{display:block;font:11px var(--pixel);letter-spacing:.06em;text-transform:uppercase;color:#ffcb69}
 #objective button{padding:0 9px;font-size:14px;min-height:36px}
 #objective #act{color:#111521;background:#ffca5e}
+#guideTurn{flex:0 0 30px;height:30px;border:1px solid #ffcd64;border-radius:50%;background:#47311e}
+#guideTurn::before{content:'';display:block;margin:4px auto;width:17px;height:18px;background:#ffcf6d;clip-path:polygon(50% 0,100% 100%,50% 73%,0 100%)}
 #pauseRun{font-size:20px!important}
 .rolling main :is(header,.other,footer){visibility:hidden}
 .rolling .scene>*:not(#cinema,#game,#view),.onRun :is(#airKeys,#target,#mission,#banter,#scrapReadout,#quitScrap,#map,#speedTrap){visibility:hidden}
@@ -1255,6 +1258,7 @@ main[data-scene=room]:has(#matchPick:not([hidden])) #stations{max-height:max(172
 
 </style>
 <style>
+.scene:has(#pursuit:not([hidden])) #toast.driveWelcome{display:none}
 #pursuit{
   position:absolute;z-index:3;right:calc(3% + clamp(82px,9vw,150px));top:4%;
   color:#fff4fa;background:linear-gradient(105deg,#171326ed,#10162cee);
@@ -1757,7 +1761,7 @@ body:has(#storyNext[data-step^="Story"]:not([hidden])) #lot :is(#pit,#jump,#flip
     <strong></strong><small></small><button id="cutSkip">Skip <kbd>Enter</kbd></button>
     <div role="status"><b></b><span></span></div><i></i>
   </div>
-  <aside id="objective" hidden><div><b></b><span></span></div><button id="act" hidden></button><button id="pauseRun" title="Back to free roam" aria-label="Back to free roam">×</button></aside>
+  <aside id="objective" hidden><i id="guideTurn" aria-hidden="true" hidden></i><div><b></b><span></span></div><button id="act" hidden></button><button id="pauseRun" title="Keep checkpoint and return to free roam" aria-label="Keep checkpoint and return to free roam">×</button></aside>
   <canvas id="game" width="800" height="300" aria-label="Animated diesel workshop"></canvas>
   <canvas id="view" aria-label="3D diesel shop"></canvas>
   <div id="walkPad" aria-hidden="true" hidden><i></i></div>
@@ -1873,7 +1877,7 @@ body:has(#storyNext[data-step^="Story"]:not([hidden])) #lot :is(#pit,#jump,#flip
     </div>
   </div>
   <div id="mission" hidden>
-    <canvas id="sight" aria-label="Drone Hunt. Click or tap the camera drones before they photograph Neel. Arrows aim and Space fires."></canvas>
+    <canvas id="sight" aria-label="Drone Hunt. Tap a drone to fire, or aim with the arrow keys and press Space. F reloads and E jams."></canvas>
     <button id="leaveHunt">Truck view <kbd>Esc</kbd></button>
     <div id="huntModes" role="group" aria-label="Drone hunt challenge">
       <button id="ace" aria-pressed="false">Ace hunt <kbd>Z</kbd></button>
@@ -2651,7 +2655,7 @@ const Pursuit=(()=>{
       h.stars=level;h.next=0;h.banner=2.65
       h.text=['','GNWO patrol inbound','Armoured units inbound','Siege division inbound'][level]
     }
-    h.lost=0;h.contact=h.clock
+    h.lost=0;h.contact=h.clock;h.lastSeen=null
   }
   function strike(w,b,amount,ram=false){
     if(!b.police||b.disabled||w.town.peace)return
@@ -2753,6 +2757,29 @@ const Pursuit=(()=>{
     }
     return xy(g,at)
   }
+  // Stop one lane on a straight, away from junctions. Reserve the other
+  // lane for the driver. Both must be clear before the portal opens.
+  function checkpoint(m,h,a,speed,D,W){
+    if(m.walk||speed<10||speed>39||h.stars<2||h.blockAt>h.clock||a.height||a.airborne)return
+    for(const road of D.roads){
+      const [x,y,w,d]=road
+      if(Math.min(w,d)<17||!D.inRoad(a.x,a.y,road,-1))continue
+      const dx=w>d?Math.sign(a.vx):0,dy=d>w?Math.sign(a.vy):0
+      if(dx*a.vx+dy*a.vy<speed*.975)continue
+      const cross=(a.y-y)*dx-(a.x-x)*dy
+      const side=cross<0?-1:1
+      for(let ahead=Math.max(39,2.34*speed);ahead<97;ahead+=8){
+        const lane=offset=>({x:a.x+dx*ahead-dy*(offset-cross),y:a.y+dy*ahead+dx*(offset-cross)})
+        const stop=lane(side*2.08),gap=lane(-side*3.9)
+        if(!D.inRoad(stop.x,stop.y,road,-5)||mountain(stop))break
+        if(D.junctions.some(p=>dist(p,stop)<18)||!clearLine(a,gap,D,W,2.65)||!clearLine(a,stop,D,W,2.65))continue
+        const busy=p=>dist(p,stop)<8||dist(p,gap)<8
+        if(m.traffic.some(busy)||m.parking.some(busy)||h.units.some(busy))continue
+        h.blockAt=h.clock+12
+        return {...stop,block:{dx,dy,side,gap,until:h.clock+5.4}}
+      }
+    }
+  }
   function dispatch(m,h,a,type,D,W){
     // Most calls arrive behind you. For a fast getaway lead the target and
     // intercept from one lane over, never materialising on top of the car.
@@ -2761,23 +2788,45 @@ const Pursuit=(()=>{
     const flank=fast&&(h.seq%3===1||type===2||speed>21)
     const heading=bearing+(flank?0:h.seq%3===2?1.32:Math.PI)
     const lead=flank?Math.min(79,1.18*speed+20):32
-    let goal,score=Infinity
-    for(let j=0;j<40;j++){
+    const post=type>0&&checkpoint(m,h,a,speed,D,W)
+    let goal=post,score=Infinity
+    for(let j=0;!post&&j<40;j++){
       const q=heading+(j%2?-1:1)*j*.32,r=lead+(j%4)*6
       const side=flank?(h.seq%2?-5:5):0
       const v={x:a.x+r*Math.cos(q)-side*Math.sin(q),y:a.y+r*Math.sin(q)+side*Math.cos(q)}
       const cost=h.field.cost[key(h.field,v.x,v.y)]
       if(!(cost>0)||solid(v.x,v.y,D,W,2.8))continue
-      if(m.traffic.some(b=>dist(v,b)<6)||m.parking.some(b=>dist(v,b)<6)||h.units.some(b=>dist(v,b)<8))continue
+      if(m.traffic.some(b=>dist(v,b)<6)||m.parking.some(b=>dist(v,b)<6)||
+         h.units.some(b=>dist(v,b)<8||b.block&&dist(v,b.block.gap)<14))continue
       const road=D.roads.some(([x,y,w,d])=>Math.abs(v.x-x)<w/2-1&&Math.abs(v.y-y)<d/2-1)
       const weight=cost+j*(flank?2:.55)+(road?0:23)
       if(weight<score){score=weight;goal=v}
     }
     if(!goal)return
     const maxHP=[42,85,124][type]
-    h.units.push({...goal,yaw:Math.atan2(a.y-goal.y,a.x-goal.x),seq:h.seq++,vx:0,vy:0,spin:0,damage:0,
+    const yaw=post?Math.atan2(post.block.dx,-post.block.dy):Math.atan2(a.y-goal.y,a.x-goal.x)
+    h.units.push({...goal,yaw,seq:h.seq++,vx:0,vy:0,spin:0,damage:0,
       pace:0,roll:0,police:true,pursuit:true,type,dents:[0,0,0,0],maxHP,integrity:maxHP,
       portal:1.08,scan:1,route:0,armoured:type>0})
+  }
+  function holdPost(h,b,a,D,W){
+    const {dx,dy,side,until}=b.block
+    const ahead=(b.x-a.x)*dx+(b.y-a.y)*dy
+    const across=(a.y-b.y)*dx-(a.x-b.x)*dy
+    if(b.skid||h.clock>=until||ahead< -4||Math.abs(across)>14){
+      if(!b.skid&&ahead< -4&&across*side< -3){
+        h.text='Roadblock clear · Break sight';h.banner=1.6
+      }
+      b.block=null
+      return
+    }
+    // The checkpoint is a visible physical obstacle, never a second EMP.
+    b.sees=!b.portal&&!b.distracted&&ahead<53&&clearLine(b,a,D,W,.07)
+    if(ahead>0&&a.vx*dx+a.vy*dy>1){
+      h.banner=.2
+      h.text='Roadblock '+Math.ceil(ahead)+' m · Keep '+(side>0?'left':'right')
+    }
+    return true
   }
   function move(w,h,b,a,dt,D,W){
     const m=w.town,d=dist(b,a)
@@ -2785,8 +2834,17 @@ const Pursuit=(()=>{
     b.route-=dt
     if(b.route<=0){
       b.route=.16
-      b.to=destination(h.field,b,a,D,W)
-      b.sees=d<63&&clearLine(b,a,D,W,.07)
+      b.sees=!b.distracted&&d<63&&clearLine(b,a,D,W,.07)
+      const target=b.sees||!h.lastSeen?{x:a.x,y:a.y}:h.lastSeen
+      b.to=destination(h.field,b,target,D,W)
+      // The lead car follows. Heavier pairs aim for opposite shoulders
+      // of the projected path, falling back to the shared route in alleys.
+      const speed=Math.hypot(a.vx||0,a.vy||0)
+      if(b.type&&b.sees&&!m.walk&&speed>7&&d>8){
+        const lead=clamp((d-8)/37,0,.68),side=(b.seq%2?1:-1)*3.85/speed
+        const to={x:a.x+a.vx*lead-a.vy*side,y:a.y+a.vy*lead+a.vx*side}
+        if(clearLine(b,to,D,W,2.1))b.to=to
+      }
     }
     const aim=b.to
     let dx=aim.x-b.x,dy=aim.y-b.y
@@ -2810,7 +2868,8 @@ const Pursuit=(()=>{
       b.distracted=Math.max(0,b.distracted-dt)
       b.scan=Math.max(b.scan,.66);b.sees=false
     }
-    const pace=b.distracted?0:Math.min([25,32,37][b.type],Math.max(0,(d-gap)*2.75))*Math.max(0,Math.cos(diff))
+    const range=b.sees||!h.lastSeen?d:dist(b,h.lastSeen)
+    const pace=b.distracted?0:Math.min([25,32,37][b.type],Math.max(0,(range-gap)*2.75))*Math.max(0,Math.cos(diff))
     b.pace+=clamp(pace-b.pace,-dt*37,dt*14)
     if(b.skid){
       b.knocked=(b.knocked||0)+dt
@@ -2819,7 +2878,8 @@ const Pursuit=(()=>{
       if(b.knocked>1.07){b.skid=null;b.knocked=b.pace=0}
     }else{b.vx=co*b.pace;b.vy=si*b.pace}
     const x=b.x+b.vx*dt,y=b.y+b.vy*dt
-    if(!solid(x,y,D,W)&&!m.traffic.some(v=>v!==b&&Math.abs(v.x-x)<4&&Math.abs(v.y-y)<4&&
+    const reserved=h.units.some(v=>v.block&&!v.leave&&Math.hypot(x-v.block.gap.x,y-v.block.gap.y)<7)
+    if(!reserved&&!solid(x,y,D,W)&&!m.traffic.some(v=>v!==b&&Math.abs(v.x-x)<4&&Math.abs(v.y-y)<4&&
       Math.hypot(x-v.x,y-v.y)<Math.min(3.94,dist(b,v)))){b.x=x;b.y=y}
     else{b.route=0;b.pace=b.vx=b.vy=0}
     b.roll+=b.pace*dt/.46
@@ -2830,7 +2890,7 @@ const Pursuit=(()=>{
   // footprint once, on discharge, independently of frame rate and rendering.
   function pulse(w,h,a,D,W){
     const m=w.town,f=m.patrol.fight,roll=f?.roll,grounded=(a.lift||a.height||0)<2.1
-    const active=b=>!b.leave&&!b.disabled&&!b.portal&&!b.skid&&!b.distracted
+    const active=b=>!b.leave&&!b.disabled&&!b.portal&&!b.skid&&!b.distracted&&!b.block
     h.empHint=''
     if(h.after&&h.clock-h.after.at>.22)h.after=null
     const p=h.emp
@@ -2879,7 +2939,10 @@ const Pursuit=(()=>{
     const hide=mountain(a)
     const D=district(),W=wreck()
     h.clock+=dt;h.banner=Math.max(0,(h.banner||0)-dt);h.grace=Math.max(0,h.grace-dt)
-    if(h.stars&&!hide&&(!h.field||dist(a,h.field)>5))h.field=field(a,D,W)
+    // Once the patrol loses sight, search the last reported position.
+    // The route field and reinforcements must not reveal a hidden player.
+    const target=h.lastSeen||a
+    if(h.stars&&!hide&&(!h.field||dist(target,h.field)>5))h.field=field(target,D,W)
     const slots=[...roster[h.stars]]
     let spotted=false
     for(let i=h.units.length-1;i>=0;i--){
@@ -2892,16 +2955,34 @@ const Pursuit=(()=>{
         continue
       }
       slots.splice(slot,1)
+      if(b.block&&m.walk)b.block=null
+      const holding=b.block&&holdPost(h,b,a,D,W)
       if(b.portal>0){
         b.portal=Math.max(0,b.portal-dt)
         if(!b.portal){
-          if(d<6||m.traffic.some(v=>dist(v,b)<5)){b.leave=.45;continue}
+          // Abort a drop if a boost closed the gap faster than predicted.
+          const speed=Math.hypot(a.vx||0,a.vy||0)
+          const approach=speed>1?((b.x-a.x)*a.vx+(b.y-a.y)*a.vy)/speed:0
+          const unsafe=approach>0&&approach<speed*.8+5&&Math.abs((b.x-a.x)*a.vy-(b.y-a.y)*a.vx)<speed*4.6
+          if(d<6||unsafe||m.traffic.some(v=>dist(v,b)<5||b.block&&dist(v,b.block.gap)<5)){
+            b.leave=.45;continue
+          }
           m.traffic.push(b)
         }
         continue
       }
-      move(w,h,b,a,dt,D,W)
-      if(b.sees)spotted=true
+      const scanning=holding||b.route<=dt
+      if(holding){
+        b.hit=Math.max(0,(b.hit||0)-dt)
+        b.distracted=Math.max(0,(b.distracted||0)-dt)
+      }else move(w,h,b,a,dt,D,W)
+      if(b.sees){
+        spotted=true
+        if(scanning){
+          h.lastSeen??={}
+          h.lastSeen.x=a.x;h.lastSeen.y=a.y
+        }
+      }
     }
     if(!h.stars)return
     const safe=hide||m.craft||a.god||m.race||m.job||m.timer||m.call||m.tow
@@ -2917,7 +2998,7 @@ const Pursuit=(()=>{
       }
     }else{
       h.lost=0;h.next-=dt
-      if(h.next<=0&&slots.length){
+      if(h.next<=0&&slots.length&&(spotted||!h.lastSeen)){
         dispatch(m,h,a,slots[0],D,W)
         h.next=1.48
       }
@@ -3467,7 +3548,29 @@ const RoadLife=(()=>{
     // Maintain a finite braking distance for a player stepping into traffic.
     return ahead(a,6.4)||m.walk&&ahead(m.walk,5.3)
   }
-  function clearance(m,b){
+  // Keep these separate from the three pullover pairs. They enter the same
+  // lanes only once, after victory, and share signals, queues and collisions.
+  function publicWorks(m,a){
+    const fleet=[]
+    for(const [service,index,start,cruise] of [['collection',0,12,6],['tractor',2,216,5]]){
+      const lane=lanes[index]
+      for(let t=start;t<start+lane.len;t+=4){
+        const pose=lane.pose(t)
+        const close=b=>Math.hypot(b.x-pose.x,b.y-pose.y)<9
+        if(close(a)||m.walk&&close(m.walk)||m.traffic.some(close)||m.parking.some(close))continue
+        const truck={...pose,service,lane,t,cruise,pace:0,vx:0,vy:0,roll:0,damage:0,dents:[0,0,0,0]}
+        if(service==='collection'){
+          truck.pickup=36
+          while(truck.pickup<t)truck.pickup+=lane.len/2
+        }
+        fleet.push(truck)
+        m.traffic.push(truck)
+        break
+      }
+    }
+    return fleet
+  }
+  function clearance(m,b,drivers){
     let space=Infinity
     const lane=b.lane
     for(const bar of lane.bars){
@@ -3480,20 +3583,27 @@ const RoadLife=(()=>{
         // A green never waves a car through a cross street still occupied
         // by the previous phase, including a disabled or stopped police rig.
         const node=bar.node
-        for(const v of m.cars){
+        for(const v of drivers){
           if(Math.abs(v.x-node.x)>10||Math.abs(v.y-node.y)>10)continue
           if(Math.abs(Math.cos(v.yaw-b.yaw))<.62){space=Math.min(space,gap);break}
         }
       }
     }
     const co=Math.cos(b.yaw),si=Math.sin(b.yaw)
-    for(const other of m.cars){
+    // A sideways patrol has no lane clock. Brake for its marked lane
+    // and keep crossing traffic out of the marked escape route.
+    if(m.heat?.stars)for(const v of m.heat.units){
+      if(!v.block||v.leave||v.skid)continue
+      const dx=v.x-b.x,dy=v.y-b.y,along=dx*co+dy*si
+      if(along>0&&along<24&&Math.abs(dy*co-dx*si)<8)space=Math.min(space,Math.max(0,along-8))
+    }
+    for(const other of drivers){
       if(other===b||b.stop&&b.stop===other.stop||Math.abs(other.x-b.x)>20||Math.abs(other.y-b.y)>20)continue
       const dx=other.x-b.x,dy=other.y-b.y,along=dx*co+dy*si
       if(along<=0||Math.abs(dy*co-dx*si)>2.65)continue
       const heading=Math.cos(other.yaw-b.yaw)
       if(heading<.38&&!other.skid)continue
-      const separation=b.wrecker||other.wrecker?7.45:6.2
+      const separation=b.wrecker||other.wrecker||b.service||other.service?7.45:6.2
       space=Math.min(space,Math.max(0,along-separation))
     }
     return space
@@ -3509,7 +3619,7 @@ const RoadLife=(()=>{
     if(!b.dents)return false // Anchored rescue tableau, not a moving driver.
     const {x,y,nx,ny,depth}=h
     const ma=Math.max(1.46,(a.spec?.mass||1)*(a.armoured?2:1.55))
-    const mb=b.wrecker?1.74:b.rtv?.51:b.police?1.02:.79
+    const mb=b.wrecker||b.service?1.74:b.rtv?.51:b.police?1.02:.79
     const vx=b.vx??0,vy=b.vy??0
     const closing=(vx-a.vx)*nx+(vy-a.vy)*ny
     a.x+=nx*depth;a.y+=ny*depth
@@ -3545,7 +3655,7 @@ const RoadLife=(()=>{
     const skid=b.skid
     if(!skid)return false
     D??=typeof module!=='undefined'?require('./district.js'):District
-    const r=b.rtv?1.72:b.wrecker?3.25:2.22
+    const r=b.rtv?1.72:b.wrecker||b.service?3.25:2.22
     const trail=skid.trail
     skid.age+=dt
     b.hit=Math.max(0,(b.hit||0)-dt)
@@ -3740,7 +3850,9 @@ const RoadLife=(()=>{
       c.phase='released'
     }
     neighbours(m,m.walk||a,dt)
-    for(const v of m.cars){
+    if(m.peace&&m.patrol)m.patrol.fleet??=publicWorks(m,a)
+    const drivers=m.patrol?.fleet?m.cars.concat(m.patrol.fleet):m.cars
+    for(const v of drivers){
       if(!v.lane||v.stop&&v.stop.truck===v)continue
       const c=v.stop
       if(v.skid||c?.truck.skid){
@@ -3758,12 +3870,21 @@ const RoadLife=(()=>{
         continue
       }
       const remain=c&&m.patrol?Math.max(0,c.at-v.t):Infinity
-      const space=Math.min(remain,clearance(m,v))
+      let space=Math.min(remain,clearance(m,v,drivers))
+      // Two stops per lap on the straight sections of the collection route.
+      if(v.pickup){
+        space=Math.min(space,Math.max(0,v.pickup-v.t))
+        if(v.pickup-v.t<.01){
+          v.tipTime=(v.tipTime||0)+dt
+          if(v.tipTime>=3.2){v.tipTime=0;v.pickup+=v.lane.len/2}
+        }
+      }
       const yieldNow=yieldToPlayer(m,v,a)||c&&yieldToPlayer(m,c.truck,a)
       const target=yieldNow?0:Math.min(v.cruise,Math.sqrt(12*space))
       v.pace+=Math.max(-dt*20,Math.min(dt*5,target-v.pace))
       if(dt>0)v.pace=Math.min(v.pace,space/dt)
       v.t+=v.pace*dt
+      if(v.service)v.roll+=v.pace*dt
       if(v.offset)v.offset=Math.max(0,v.offset-dt*1.25)
       const off=c&&m.patrol?Math.max(ease((14-remain)/14),1-ease((v.lane.len-remain)/13))*1.65:v.offset||0
       Object.assign(v,v.lane.pose(v.t,off))
@@ -3834,6 +3955,44 @@ const RidgeRun=(()=>{
   }
   const lanes=knots.map((k,i)=>lane(k,i?-3.3:3.3))
   const paths=lanes.map(l=>l.path)
+  // One family at a time, with two clearings far enough apart to reset
+  // outside the camera. A quiet approach lets the calf follow the bull.
+  function wildlife(m,a,dt,crossings){
+    const actor=m.walk||a
+    let herd=m.elk
+    if(herd&&dist(actor,herd)>128)m.elk=herd=null
+    if(!herd){
+      if(actor.x<335)return
+      const p=crossings.find(point=>dist(actor,point)<100)
+      if(!p)return
+      herd=m.elk={...p,phase:'graze',time:0,animals:[0,1].map(i=>({calf:!!i,stride:0}))}
+    }
+    const d=dist(actor,herd),speed=actor.speed||0
+    const protectedRun=m.craft||m.tow||m.timer||m.job||m.mudNext!=null||m.call||m.race||m.patrol?.ticket
+    const turn=phase=>{herd.phase=phase;herd.time=0}
+    if(herd.phase==='graze'&&d<40&&!protectedRun){
+      turn('watch')
+      if(!m.notice)m.notice='Elk crossing  /  Slow down to let them pass'
+    }
+    if(herd.phase==='watch'){
+      if(protectedRun||d<12||d<Math.min(39,speed*1.7))turn('bolt')
+      else if(herd.time>.65&&speed<4&&d<40)turn('cross')
+      else if(d>60)turn('graze')
+    }
+    herd.time+=dt
+    const flee=herd.phase==='bolt',moving=flee||herd.phase==='cross'
+    const c=Math.cos(herd.yaw),s=Math.sin(herd.yaw)
+    for(const b of herd.animals){
+      const u=b.calf?2:-1
+      const t=moving?Math.max(0,herd.time-(b.calf?.48:0)):0
+      const distance=Math.min(flee?12:24,t*(flee?8:4.8))
+      const v=(b.calf?-13:-11)+(flee?-distance:distance)
+      b.x=herd.x+c*u-s*v;b.y=herd.y+s*u+c*v
+      b.yaw=herd.yaw+Math.PI*(.5+(flee?Math.min(1,5*t):0))
+      b.stride=distance*(b.calf?4:3)
+      b.moving=t>0&&distance<(flee?12:24)
+    }
+  }
   // A grid lookup keeps road classification cheap, even with four contact
   // points per vehicle. The same samples guide grading and the drawn tracks.
   const cells=new Map()
@@ -3912,7 +4071,7 @@ const RidgeRun=(()=>{
       b.roll=(b.roll+Math.hypot(x-b.x,y-b.y)/.394)%(2*Math.PI)
     }
   }
-  return {paths,grade,onRoad,create,step}
+  return {paths,grade,onRoad,create,step,wildlife}
 })()
 if(typeof module!=='undefined')module.exports=RidgeRun
 
@@ -4142,6 +4301,7 @@ if(typeof module!=='undefined')module.exports=Skydive
 // wheel contacts share these coordinates. X points east and Y points south.
 const District=(()=>{
   const ridge=typeof module!=='undefined'?require('./ridge.js'):RidgeRun
+  const ride=typeof module!=='undefined'?require('./ride.js'):null
   const life=typeof module!=='undefined'?require('./traffic.js'):RoadLife
   const deliveryRun=typeof module!=='undefined'?require('./delivery.js'):Delivery
   const strip=typeof module!=='undefined'?require('./drag.js'):DragRace
@@ -4169,6 +4329,7 @@ const District=(()=>{
   // The last bend feeds directly into the Mud Run start line.
   trail.push({x:591,y:20.9},{x:595,y:21},{x:599,y:20},{x:602,y:17},{x:603.5,y:13},{x:604,y:9},{x:604,y:5})
   const peak=trail.at(-1)
+  const crossings=[{x:471,y:trailY(471),yaw:Math.atan((trailY(472)-trailY(470))*.5)},ridge.paths[1][220]]
   function ramp(n){const t=clip(n,0,1);return t*t*(3-2*t)}
   // The last ridge bend opens onto the camping plateau. Both approaches
   // share their wheel contacts, driving line and obstacles with the renderer.
@@ -4313,6 +4474,7 @@ const District=(()=>{
     a.bounce=clip(hit*.095,.5,1)
     w.shake=Math.max(w.shake,Math.min(.72,hit*.035))
     if(hit>3)w.events.push({kind:'landing',force:Math.min(10,hit*.6)})
+    return hit
   }
   // At either lip, keep the actual approach velocity and use world height
   // through flight. The far jump has an uphill and a downhill landing.
@@ -4538,7 +4700,8 @@ const District=(()=>{
     [61,-54,18,44,16,'APEX'],[119,-45,34,46,12,'TURBO LAB'],[116,48,35,22,9,'PIT STOP'],
     [60,43,17,25,7,'AFTERSHIFT'],[119,-97,38,24,23,'NORTH STAR'],
     [54,-104,26,20,14,'OCTANE'],[-111,-45,15,81,14,'IRONWORKS'],
-    [-90,46,30,30,10,'WASH'],[-81,88,51,9,6,'PINBALL'],[66,87,63,10,8,'FREIGHT'],
+    // The wash sits south of Ironworks, between the boulevard and bleacher equipment.
+    [-111,46,15,30,10,'WASH'],[-81,88,51,9,6,'PINBALL'],[66,87,63,10,8,'FREIGHT'],
     [-63,142,49,26,15,'GARAGE'],[50,143,57,27,9,'MOTEL'],
     [-162,18,28,51,12,'FOUNDRY'],[-49,-154,55,18,22,'WAREHOUSE'],[28,-151,40,19,7,'DEPOT']
   ])block(x,y,w,d,h,n)
@@ -4872,10 +5035,13 @@ const District=(()=>{
   function step(w,a,dt){
     const m=w.town
     surface(a)
+    let contactSpeed
     if(!m.walk&&!m.craft&&!m.tow){
-      if(a.summit||a.summitJump||m.ramps||a.dirt&&!m.race)summitRamp(w,a,dt)
+      if(a.summit||a.summitJump||m.ramps||a.dirt&&!m.race)contactSpeed=summitRamp(w,a,dt)
       if(a.summit||m.mudNext!=null)mudRun(w,a)
     }
+    if(m.tow||m.race)a.suspension=null
+    else (ride||createRide).step(a,dt,ground,bogDepth,contactSpeed)
     const listener=m.walk||a
     m.distanceToDance=m.craft||a.height>3?Infinity:distance(listener,dance)
     m.canWatch=m.distanceToDance<24&&(m.walk||a.speed<=1)&&!a.airborne&&!a.rollout
@@ -4884,6 +5050,7 @@ const District=(()=>{
     for(const site of m.rollovers)site.update(m.craft||listener,dt)
     life.step(w,a,dt)
     ridge.step(m,a,dt)
+    ridge.wildlife(m,a,dt,crossings)
     // The mountain wrecker runs off the grid. All boulevard cars now
     // follow the same junctions and queue rules as the shorter town loops.
     const b=m.cars.find(v=>v.ridge)
@@ -4930,7 +5097,7 @@ const District=(()=>{
     boarding().refresh(w)
   }
   return {ridge,cliff,dance,turnout,clearing,rocks,office,chief,waves,water,lake,lakeRadius,shore,shoreNormal,port,dock,spur,buoys,crates,rings,board,sail,N,side,heights,spacing,ground,trailY,limit,open,blocks,roads,junctions,signal:life.signal,merges,inMerge,inRoad,feeder,gates,nodes,length,trail,peak,summit,
-    places,parking,showcase,bikes,depot,delivery,create,step,surface,distance,onRing,heading,radius,recoveryClearing}
+    places,parking,showcase,bikes,depot,delivery,create,step,surface,distance,onRing,heading,radius,recoveryClearing,crossings}
 })()
 if(typeof module!=='undefined')module.exports=District
 
@@ -6385,7 +6552,9 @@ const Wreck=(()=>{
     function car(p){
       const c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw))
       const was=t
-      test({x:p.x,y:p.y,w:c*4+s*1.8,d:s*4+c*1.8},p.ground??town.ground(p.x,p.y),p.display&&!p.deck?1.36:2.13)
+      const length=p.service?5.9:4
+      test({x:p.x,y:p.y,w:c*length+s*1.8,d:s*length+c*1.8},p.ground??town.ground(p.x,p.y),
+        p.service?2.81:p.display&&!p.deck?1.36:2.13)
       if(t<was)vehicle=p
     }
     for(let i=1;i<w.bodies.length;i++)car(w.bodies[i])
@@ -6407,6 +6576,27 @@ const Wreck=(()=>{
     }
     return t===1&&!terrain?target:{x:a.x+t*dx,y:a.y+t*dy,aimHeight:eye+t*dz,terrain,vehicle}
   }
+  // Use the same fixture IDs and recovery timers as a bumper strike.
+  // Measure from each actual footing so the empty span of a gate is safe.
+  function blastFixtures(w,x,y,height,r,peak,angle){
+    const m=w.town,down=m.roadside??=new Map()
+    for(const p of roadside.layout(town,props).items){
+      if(p.kind==='cone'||down.has(p.id)||p.stripGate&&m.race)continue
+      const dz=height==null?0:Math.max(0,p.base-height,height-p.base-p.h)
+      for(const foot of p.feet){
+        const dx=foot.x-x,dy=foot.y-y,d=Math.hypot(dx,dy)
+        const speed=peak*(1-Math.hypot(d,dz)/r)
+        const small=p.kind==='marker'||p.kind==='flag'
+        if(speed<(small?3:8))continue
+        const vx=d?dx/d:Math.cos(angle),vy=d?dy/d:Math.sin(angle)
+        down.set(p.id,{age:0,ttl:small?24:45,speed,vx,vy,arm:0})
+        scatter(w,foot.x,foot.y,small?.65:1.6,vx*speed,vy*speed,p.colour||0xa2aabd,small?4:11,'steel')
+        if(p.kind==='lamp')scatter(w,p.x,p.y,p.h,vx*speed,vy*speed,0xffe692,7,'glass')
+        alert(w,p.kind==='flag'?'marker':p.kind,speed)
+        break
+      }
+    }
+  }
   function blast(w,from,{x,y,radius:r,tool,vehicle,height}){
     const heat=typeof module!=='undefined'?require('./heat.js'):Pursuit
     // A ballistic impact chips the same panel as a rocket. Sustained
@@ -6414,6 +6604,7 @@ const Wreck=(()=>{
     const peak=[0,0,13,24.5,10,19,8.8,15][tool]||10,angle=Math.atan2(y-from.y,x-from.x)
     const explosive=tool===3||tool===5||tool===7
     heat.report(w,1,'shot')
+    if(explosive&&r>0)blastFixtures(w,x,y,height,r,peak,angle)
     const push={x,y,vx:Math.cos(angle)*peak*.68,vy:Math.sin(angle)*peak*.68}
     const force=p=>peak*Math.max(0,1-Math.hypot(Math.max(0,Math.abs(p.x-x)-p.w*.5),
       Math.max(0,Math.abs(p.y-y)-p.d*.5))/r)
@@ -6594,8 +6785,8 @@ const Wreck=(()=>{
             if(h){strike(w,a,h);circles=discs(a)}
           }
           for(const b of w.town.traffic){
-            if(a.height>=(b.rv?3.2:b.wrecker?2.44:b.rtv?2.18:1.7)||Math.abs(a.x-b.x)>9||Math.abs(a.y-b.y)>9)continue
-            const span=b.rv?6:b.wrecker?4.2:2
+            if(a.height>=(b.rv?3.2:b.service?2.81:b.wrecker?2.44:b.rtv?2.18:1.7)||Math.abs(a.x-b.x)>9||Math.abs(a.y-b.y)>9)continue
+            const span=b.rv?6:b.service?3.9:b.wrecker?4.2:2
             const h=rectangle(circles,{x:b.x,y:b.y,w:2+span*Math.abs(Math.cos(b.yaw)),d:2+span*Math.abs(Math.sin(b.yaw))})
             if(h){
               if(!life.impact(w,a,b,h,damage,alert))strike(w,a,h)
@@ -6622,7 +6813,7 @@ const Wreck=(()=>{
       if(Math.abs(dx)>5||Math.abs(dy)>5)continue
       const c=Math.cos(car.yaw||0),s=Math.sin(car.yaw||0)
       const u=dx*c+dy*s,v=dy*c-dx*s
-      const l=car.rv?4.35:car.wrecker?3.46:(car.spec?.front||1.6)+1.2
+      const l=car.rv?4.35:car.wrecker?3.46:car.service?3.24:(car.spec?.front||1.6)+1.2
       if(Math.abs(u)<l&&Math.abs(v)<1.38)return {car,c,s,u,v,l}
     }
   }
@@ -7141,7 +7332,7 @@ const Motor = (() => {
     return {spec:fleet[index],battery:1,effect:0,cool:0,intensity:0,phase:0,hop:0,ground:0,slope:0,bank:0,hover:0,lift:0,mud:0,summitJump:null,tracks:[0,0],x:0,y:0,vx:0,vy:0,yaw:0,spin:0,gear:1,rpm:800,speed:0,slip:0,
       points:0,chain:0,grace:0,hit:0,reverse:false,burn:0,spinRoll:0,launch:0,
       roof:null,handHeld:false,nitro:1,bottleLocked:false,boosting:false,surge:0,
-      steer:0,slide:0,angle:0,spool:0,shift:0,lean:0,pitch:0,bounce:0,rollout:0}
+      steer:0,slide:0,angle:0,spool:0,shift:0,lean:0,pitch:0,bounce:0,rollout:0,suspension:null}
   }
   function drive(car,input,tune,dt){
     const c=Math.cos(car.yaw), s=Math.sin(car.yaw)
@@ -7232,7 +7423,14 @@ const Motor = (() => {
     const aero=active&&['huayra','valkyrie','fan'].includes(id)
     const breakaway=drift?Math.abs(car.steer):aero?0:active&&id==='works'&&Math.abs(car.steer)>.2?.82:hand?1:gas&&superTruck&&Math.abs(car.steer)>.7&&forward>9?.48:0
     car.slide+=(breakaway-car.slide)*(1-Math.exp(-dt*(hand?13:counter?10:4)))
-    const grip=(aero?2.15:rough?offroad?.85:.59:1)*((5.1-wear)*(1-car.slide)+.85*car.slide+(counter?1.7:0))*spec.grip*(1-car.mud*(offroad?.32:.58))
+    // Load at the last contact step determines this step's available force.
+    // Front unloading widens the line. A light rear axle slides under braking.
+    const p=car.suspension?.grounded?car.suspension:null
+    const mud=p?p.mud:car.mud
+    const settled=1-.28*(p?.settling||0)
+    const traction=(p?.rear??1)*settled
+    const grip=(aero?2.15:rough?offroad?.85:.59:1)*((5.1-wear)*(1-car.slide)+.85*car.slide+(counter?1.7:0))*spec.grip*
+      (1-mud*(offroad?.32:.58))*Math.max(.48,traction)
     car.spool+=((gas?1:0)-car.spool)*(1-Math.exp(-dt*(superTruck?6:4)))
     car.shift=Math.max(0,car.shift-dt)
     // Front brakes hold at low speed while the rear axle spins freely.
@@ -7247,13 +7445,17 @@ const Motor = (() => {
       if(car.burn&&gas&&!brake)car.launch=car.burn
       car.burn=0
       const delivery=spec.ev||spec.electric||spec.patrol||spec.hybrid?1:(.82+.18*car.spool)*(car.shift>0?.54:1)
-      if(gas&&!brake)forward+=dt*9.6*Math.sqrt(power)*delivery*(forward<0?2:1)*(1+.82*car.launch)
-      if(car.boosting)forward+=dt*25*Math.max(0,Math.min(1,(77-forward)/18))
+      const driveGrip=Math.max(.42,Math.min(1,traction))*(1-mud*(offroad?.09:.26))
+      if(gas&&!brake)forward+=dt*9.6*Math.sqrt(power)*delivery*(forward<0?2:1)*(1+.82*car.launch)*driveGrip
+      if(car.boosting)forward+=dt*25*Math.max(0,Math.min(1,(77-forward)/18))*driveGrip
       const thrust=moves.thrust(car)
       if(active&&id==='bolide')forward*=Math.exp(-dt*3.3)
       if(!brake&&(!car.reverse||gas)&&(!car.effect||id!=='nevera'||gas))forward+=dt*thrust
-      if(brake)forward=gas?forward-Math.sign(forward)*Math.min(Math.abs(forward),dt*23):
-        forward-dt*(forward>0?23:7)
+      if(brake){
+        const stop=dt*Math.max(.48,(p?.braking??1)*settled)*(1-.4*mud)
+        forward=gas?forward-Math.sign(forward)*Math.min(Math.abs(forward),stop*23):
+          forward-stop*(forward>0?23:7)
+      }
       car.launch=gas&&!brake?Math.max(0,car.launch-dt*1.5):0
     }
     if(car.dirt&&!car.hop){
@@ -7263,11 +7465,13 @@ const Motor = (() => {
       if(parked)forward=0
       else forward-=Math.sin(car.slope)*dt*8
       forward*=Math.exp(-dt*(rough?(spec.bike&&offroad?.065:offroad?.18:.61):.084))
-      if(car.mud){
+      if(mud){
         // Resistance increases with speed. Keeping low-speed torque lets
         // a stock truck crawl out of a hole in either direction.
-        forward*=Math.exp(-dt*car.mud*(offroad?.77:1.63))
-        if(gas)car.spinRoll+=dt*car.mud*car.rpm/190
+        forward*=Math.exp(-dt*mud*(offroad?.67:1.24)*(1+.019*Math.abs(forward)))
+        if(gas)car.spinRoll+=dt*mud*car.rpm/(offroad?190:130)
+        // A wheel buried on one edge pulls the nose toward that side.
+        if(p)car.spin-=dt*p.split*Math.max(-2.4,Math.min(2.4,forward*.19))
       }
     }
     forward=Math.max(-9,forward)
@@ -7277,7 +7481,8 @@ const Motor = (() => {
       car.rollout=Math.max(0,car.rollout-dt)
     }
     forward*=Math.exp(-dt*(0.14+(id==='h2r'&&!rough?.0024:.005)*Math.abs(forward)+(hand&&!drift?.49:0)))
-    const steerGain=(car.outer?Math.max(.42,1.2-car.speed*.018):1)*(aero?1.32:1)
+    const steering=p?Math.max(.55,1+(p.front-1)*.42)*settled:1
+    const steerGain=(car.outer?Math.max(.42,1.2-car.speed*.018):1)*(aero?1.32:1)*steering*(1-.14*mud)
     const yawTarget=active&&id==='nevera'&&!gas?(steer||1)*5.6:steerGain*car.steer*Math.min(1,Math.abs(forward)/5)*(1.48+1.42*car.slide)*Math.sign(forward)*spec.turn
     if(drift){
       const speed=Math.hypot(forward,side)
@@ -7330,7 +7535,7 @@ const Motor = (() => {
     if(prev!==car.gear)car.shift=superTruck?.07:.14
     if(locked)car.gear=1
     const target=locked?tune.limit*(.68+.30*car.burn):
-      Math.min(tune.limit,engine()+(gas?400:0)+(hand&&gas?1300:0)+car.launch*1800)
+      Math.min(tune.limit,engine()+(gas?400+mud*780:0)+(hand&&gas?1300:0)+car.launch*1800)
     car.rpm+=(target-car.rpm)*(1-Math.exp(-dt*11))
   }
   // Off-road hops measure height from the road plane. Starting one on a
@@ -8445,8 +8650,60 @@ const Scrap=(()=>{
         b.y=b.chief?-34:-32+(b.id%2)*1.4
       }
     }
+    if(f.siege){
+      // The portal drops a fresh line from the sky. Keep the veteran clear
+      // of the escort's blast radius until his troops have touched down.
+      const p=f.siege
+      p.support=null;p.arrived=false;p.hull=100
+      for(const b of f.bots){
+        b.x=(b.id-(count-1)/2)*2.65
+        b.y=b.chief?16.2:19.7-1.6*(b.id%2)
+        b.drop=5+1.1*b.id
+        b.moveAt+=1.1
+        if(b.chief)b.armour=3
+      }
+      tell(f,[
+        ['Ten Mil','They followed the convoy! Keep them out of the service bays.'],
+        ['Parts','Remember those drivers we helped? They brought friends.'],
+        ['Neel','Found the glove. It’s a left. Take out the gold one!']
+      ][n],3.25)
+      return
+    }
     if(n===1&&!final)callout(f,'dodge',introductions[n],3.85)
     else tell(f,introductions[n],2.6)
+  }
+  function startSiege(f,n=0){
+    f.siege={hull:100,opening:n===0}
+    f.count=[0,4,9][n]
+    wave(f,n)
+    select(f,3)
+  }
+  function lastStand(f,dt){
+    const p=f.siege,t=f.time-f.entered
+    for(const b of f.bots){
+      if(b.drop>0){
+        b.drop=Math.max(0,b.drop-dt*12)
+        if(!b.drop)f.impacts.push({x:b.x,y:b.y,age:0,tool:ram,ux:0,uy:1})
+      }else if(live(b)&&!b.pinned&&!f.freeze&&b.y>=25){
+        p.hull=Math.max(0,p.hull-dt*(b.chief?7:3))
+      }
+    }
+    // One convoy member returns each wave. Use the rendered truck's bounds
+    // for the sweep. It can crack the supervisor's shield, never finish him.
+    if(!p.arrived&&t>=1.8){
+      p.arrived=true
+      p.support={hits:0,x:-20,y:f.wave===2?19:22,dir:f.wave===1?-1:1}
+      event(f,'backup')
+    }
+    const v=p.support
+    if(v){
+      v.x+=dt*14
+      for(const b of f.bots){
+        if(v.hits>=2||!live(b)||b.rescued||b.chief&&!b.armour||Math.abs(b.x-v.x*v.dir)>2.25||Math.abs(b.y-v.y)>1.45)continue
+        b.rescued=true;v.hits++;smash(f,b,ram,v.dir,0)
+      }
+      if(v.x>20)p.support=null
+    }
   }
   function startParty(f){
     f.party={time:0,signal:100,cheer:0,assists:0}
@@ -8577,10 +8834,11 @@ const Scrap=(()=>{
     const impact={x:b.x,y:b.y,age:0,tool,ux,uy,side,finisher}
     if(tool<2)f.hitstop=finisher?.079:tool===0?.052:.041
     if(b.armour&&!shot?.counter){
-      b.armour=0;b.grace=.35;b.hold=0
+      b.armour--;b.grace=.35;b.hold=0
       b.x+=ux*.54;b.y+=uy*.54
       f.impacts.push({...impact,shield:true})
-      tell(f,['Supervisor','My second-favourite face!'],1.5)
+      if(f.siege)tell(f,b.armour?['Supervisor','That armour was a rental!']:['Rook','Visor down! Finish it!'],1.5)
+      else tell(f,['Supervisor','My second-favourite face!'],1.5)
       event(f,'shield',tool);return
     }
     const force=(tools[tool]?.force||19)*(finisher?1.48:1)
@@ -8833,6 +9091,7 @@ const Scrap=(()=>{
       if(freeze&&!f.freeze)callout(f,'pulse',['Rook / 06:16','I can stop their clocks. You stop the rest.'],2.5)
       f.freeze=freeze
     }
+    if(f.siege)lastStand(f,dt)
     if(f.mode==='final')cover(f,dt)
     f.warning=''
     if(!f.airLink)for(const b of f.bots)advanceBot(f,b,a,dt)
@@ -8925,15 +9184,20 @@ const Scrap=(()=>{
     }else if(!f.roll&&b&&(f.mode!=='street'||attack)&&!a.speed)a.yaw=Math.atan2(b.y-a.y,b.x-a.x)
     if(f.mode==='street')return
     if(f.down===f.bots.length){
-      const outro=f.wave===2?(f.mode==='final'?.25:3.8):2.1
+      const outro=f.siege?1.75:f.wave===2?(f.mode==='final'?.25:3.8):2.1
       if(!f.next){
         // Let the hit reaction land before the crew closes the wave.
-        const earliest=f.mode==='final'&&f.wave===2?11.6:0
-        f.next=Math.max(earliest,f.time+1.75)+outro
+        const earliest=!f.siege&&f.mode==='final'&&f.wave===2?11.6:0
+        f.next=Math.max(earliest,f.time+(f.siege?.45:1.75))+outro
       }
       if(f.next-f.time<=outro&&!f.wrap){
         f.wrap=true
-        if(f.wave===2&&f.mode==='final')tell(f,['Ten Mil','Road clear. Light up the valley!'],outro)
+        if(f.siege)tell(f,[
+          ['Rook','They’re cutting off every shop you taught.'],
+          ['Ten Mil','Too late. They all kept copies.'],
+          ['Ten Mil','Patrol reassigned. Garbage day is Thursday.']
+        ][f.wave],outro)
+        else if(f.wave===2&&f.mode==='final')tell(f,['Ten Mil','Road clear. Light up the valley!'],outro)
         else if(f.wave===2)callout(f,'win',['Ten Mil','Fuel trucks still exist. Can I get overtime?'],outro)
         else tell(f,f.wave===1?['Dispatch','One more truckload. This one’s got a supervisor.']:
           ['Shipping','Both marked “some assembly required.”'],outro)
@@ -8948,7 +9212,7 @@ const Scrap=(()=>{
       tell(f,threats[call%threats.length],2.9)
     }
   }
-  return {tools,ram,titles,create,startParty,step,select,drive,range,live,dodge,rollTime}
+  return {tools,ram,titles,create,startParty,startSiege,step,select,drive,range,live,dodge,rollTime}
 })()
 if(typeof module!=='undefined')module.exports=Scrap
 
@@ -9147,6 +9411,15 @@ function drawStreetPlan(g,s,scale,full){
   if(m.peace||EcoPatrol.enabled(s))drawPatrolMap(g,m.patrol,scale)
   for(const b of m.heat?.units||[]){
     if(b.leave)continue
+    if(b.block){
+      const {dx,dy,gap}=b.block
+      g.save();g.translate(gap.x,gap.y);g.rotate(Math.atan2(dy,dx))
+      g.strokeStyle='#56ffb9';g.lineWidth=Math.max(.45,1.7/scale)
+      for(let i=0;i<3;i++){
+        g.beginPath();g.moveTo(-3*i,-1.44);g.lineTo(1.6-3*i,0);g.lineTo(-3*i,1.44);g.stroke()
+      }
+      g.restore()
+    }
     g.save();g.translate(b.x,b.y);g.rotate(b.yaw)
     const r=Math.max(1,3.4/scale)
     g.strokeStyle='#ff418d';g.lineWidth=1.6/scale
@@ -9235,6 +9508,18 @@ function drawAtlas(g,full){
   const x=full?(wide?0:110):a.x,y=full?0:a.y
   g.save();g.setTransform(k,0,0,k,w/2-x*k,h/2-y*k)
   drawStreetPlan(g,s,k,full)
+  // The road, dashboard pointer and distance readout share one waypoint.
+  const goal=full&&typeof Campaign!=='undefined'?Campaign.waypoint(s.campaign):null
+  if(goal!=null){
+    g.save()
+    g.lineCap='round'
+    g.beginPath();g.moveTo(a.x,a.y);g.lineTo(goal,14)
+    g.lineWidth=11/k;g.strokeStyle='#191224';g.stroke()
+    g.lineWidth=5/k;g.strokeStyle='#ffcb60';g.setLineDash([10/k,6/k]);g.stroke()
+    g.setLineDash([]);g.fillStyle='#191224'
+    g.beginPath();g.arc(goal,14,12/k,0,Math.PI*2);g.fill();g.stroke()
+    g.restore()
+  }
   if(m.walk||m.craft){
     g.fillStyle='#f7f7ff';g.fillRect(s.car.x-4,s.car.y-4,8,8)
   }
@@ -9275,6 +9560,18 @@ function drawAtlas(g,full){
 }
 
 function drawPatrolMap(g,p,scale){
+  for(const c of p.fleet||[]){
+    const loader=c.service==='collection'
+    g.save();g.translate(c.x,c.y);g.rotate(c.yaw)
+    const k=Math.max(1,2/scale)
+    g.scale(k,k)
+    g.fillStyle='#0d1727';g.fillRect(-2.95,-1.3,5.9,2.6)
+    g.fillStyle=loader?'#24bf90':'#ffb128';g.fillRect(-2.7,-1,5.35,2)
+    g.fillStyle='#f4ffff';g.fillRect(loader?1:-1.36,-1,1.5,2)
+    g.fillStyle='#121f34';g.fillRect(loader?1.8:-.46,-.9,.48,1.8)
+    if(!loader)g.fillRect(2.34,-1.54,.55,3.08)
+    g.restore()
+  }
   const r=Math.max(.56,5/scale)
   for(const b of p.bots){
     if(b.core){g.fillStyle='#62ffcc';g.fillRect(b.core.x-r,b.core.y-r,2*r,2*r)}
@@ -9802,6 +10099,19 @@ const Art=(()=>{
     }
     const duel=w.town.walk&&w.town.patrol?.fight
     if(duel){
+      if(duel.siege){
+        ctx.save()
+        ctx.fillStyle='#120f27';ctx.strokeStyle='#69e7ff';ctx.lineWidth=.33
+        ctx.beginPath();ctx.ellipse(0,16,5,1.54,0,0,Math.PI*2);ctx.fill();ctx.stroke()
+        ctx.fillStyle=duel.siege.hull<35?'#ff2963':'#39ffe4'
+        for(const x of [-6,6])ctx.fillRect(x-.35,25.6,.7,1)
+        const v=duel.siege.support
+        if(v){
+          ctx.translate(v.x*v.dir,v.y);ctx.rotate(v.dir===1?0:Math.PI)
+          fleetIcon(ctx,{spec:Motor.fleet[duel.wave===1?1:0]})
+        }
+        ctx.restore()
+      }
       if(duel.bench){
         ctx.fillStyle='#192130';ctx.fillRect(-9,22,18,9)
         ctx.fillStyle='#8b2129';ctx.beginPath();ctx.arc(-2,26,3,0,Math.PI*2);ctx.fill()
@@ -10096,7 +10406,8 @@ const Art=(()=>{
     const fight=s.world.town.patrol?.fight
     if(fight&&s.world.town.walk){
       g.translate(400,190)
-      if(fight.party){g.scale(9,9);g.translate(45,23)}
+      if(fight.siege){g.scale(10,10);g.translate(0,-23)}
+      else if(fight.party){g.scale(9,9);g.translate(45,23)}
       else{g.scale(13,13);g.translate(-s.world.town.walk.x,-s.world.town.walk.y)}
       map(g,s,true)
       g.restore();return
@@ -11048,7 +11359,7 @@ function createCrew({group,box,ball,cyl,beam,V,mat,basic,batch,ink,steel,dark,br
   const skin=mat(0xe8a275),shadow=mat(0xa75638),hair=mat(0x422c28),sand=mat(0xeac492)
   const shirts=[ink,dark,ink,ink,mat(0x505360),ink]
   const denim=mat(0x34445e),boots=mat(0x543830),blue=basic(0x67dbef)
-  function worker(parent,index,driving=false,radio=false,racer=false,articulated=false){
+  function worker(parent,index,driving=false,radio=false,racer=false,articulated=false,expressive=false){
     const root=group(parent),shirt=racer?mat(0x30659c):shirts[index]||ink,hat=index===3||index===4?sand:index===1?steel:ink
     const chest=group(root),head=group(chest,0,.698,0)
     const bearded=!racer&&(driving||[1,2,3,5].includes(index))
@@ -11070,11 +11381,14 @@ function createCrew({group,box,ball,cyl,beam,V,mat,basic,batch,ink,steel,dark,br
     if(index===5)for(let i=-2;i<=2;i++)box(chest,bright,i*.035,.201,.16,.016,.162-.018*Math.abs(i),.011)
     // Head, ears, brows, cap and chin. A headset distinguishes the pilot.
     ball(head,skin,0,0,0,.135,.164,.145)
+    // Give only close-up speakers separate parts. Keep the wider cast batched.
+    const eyes=expressive?group(head,0,.01,0):head
+    const brows=expressive?group(head):head
     if(!racer)ball(head,hair,0,.02,-.053,.14,.151,.112)
     for(const side of [-1,1]){
       ball(head,skin,side*.132,-.009,-.014,.029,.043,.026)
-      ball(head,ink,side*.057,.01,.132,.012,.015,.009)
-      box(head,hair,side*.052,.038,.134,.054,.012,.014).rotation.z=side*.14
+      ball(eyes,ink,side*.057,expressive?0:.01,.132,.012,.015,.009)
+      box(brows,hair,side*.052,.038,.134,.054,.012,.014).rotation.z=side*.14
       if(bearded)ball(head,beard,side*.096,-.071,.044,.039,.082,.066)
     }
     ball(head,skin,0,-.021,.146,.032,.032,.034)
@@ -11082,7 +11396,16 @@ function createCrew({group,box,ball,cyl,beam,V,mat,basic,batch,ink,steel,dark,br
       ball(head,beard,0,-.094,.056,.125,driving?.123:.085,.111)
       for(const side of [-1,1])ball(head,beard,side*.036,-.058,.148,.048,.021,.027)
     }
-    box(head,bearded?shadow:hair,0,-.079,bearded?.166:.13,.056,.009,.008)
+    const lips=expressive?group(head,0,-.079,bearded?.17:.132):null
+    box(lips||head,bearded?shadow:hair,0,lips?0:-.079,lips?0:bearded?.166:.13,.056,.009,.008)
+    function expression(t,speaking){
+      const now=t+index*1.34,blink=now%(3.26+index*.25)
+      eyes.scale.y=Math.min(1,.07+Math.abs(blink-.071)*14)
+      brows.position.y=speaking?.007+.006*Math.sin(now*6):.002*Math.sin(now*2)
+      const open=speaking?Math.max(0,.28+.51*Math.sin(now*17)+.28*Math.sin(t*29)):0
+      lips.scale.set(1+.19*open,1+2.3*open,1)
+      lips.position.y=-.079-.006*open
+    }
     if(racer){
       const lens=mat(0x0b0a16,.19)
       ball(head,skin,0,.053,-.012,.135,.152,.147)
@@ -11134,7 +11457,60 @@ function createCrew({group,box,ball,cyl,beam,V,mat,basic,batch,ink,steel,dark,br
       }
     }
     batch(root);batch(chest);batch(head)
-    return {root,chest,head,hands,legs,elbows}
+    if(expressive){batch(eyes);batch(brows)}
+    return {root,chest,head,hands,legs,elbows,expression:expressive?expression:null}
+  }
+  // Local +Z is forward. Solve the two leg segments for a sliding stance
+  // target and a much shorter return path. The ankle levels the sole at
+  // contact, then lets the toe trail the knee as the heel comes up.
+  function stride(figure,phase,amount,run,landing=0){
+    const swing=Math.sin(phase),bounce=Math.cos(phase*2)
+    // Lower the belt between planted feet. The sprint crosses that same
+    // phase airborne, with a compression on the next supporting leg.
+    const walk=-.009-.077*swing*swing
+    const rise=amount*(walk*(1-run)-run*.072*bounce)-landing
+    figure.root.position.y+=rise
+    figure.chest.rotation.set(amount*(.096+.203*run)+landing,amount*(.14+.09*run)*swing,
+      -.053*amount*Math.cos(phase))
+    for(let i=0;i<2;i++){
+      const {thigh,shin,ankle}=figure.legs[i],side=i?1:-1
+      const step=-side*swing,returning=Math.max(0,-side*Math.cos(phase))
+      const reach=amount*(.347+.164*run)*step*(1+.39*run*(1-step*step))
+      const drop=.84+rise-amount*returning*((.132+.257*run)*(1-.51*step))
+      const length=Math.min(.84,Math.hypot(drop,reach))
+      const knee=Math.acos((length*length-.424**2-.416**2)/(2*.424*.416))
+      thigh.rotation.set(-Math.atan2(reach,drop)-Math.atan2(.416*Math.sin(knee),.424+.416*Math.cos(knee)),0,0)
+      shin.rotation.set(knee,0,0)
+      if(ankle)ankle.rotation.set(-thigh.rotation.x-knee+amount*returning*(.35+.69*run),0,0)
+      figure.hands[i].rotation.x=amount*((.42+.32*run)*step-.12*run)-landing*2
+      figure.elbows[i].rotation.x=-amount*run*(.59-.21*step)
+    }
+  }
+  function move(figure,foot){
+    const rag=foot.ragdoll,m=foot.mantle
+    const sink=.124*Math.sin(Math.PI*(foot.landed||0)/.19)
+    if(!rag&&!m&&!foot.jumpV){
+      stride(figure,foot.stride||0,Math.min(1,(foot.speed||0)/4.1),foot.run||0,sink)
+      return
+    }
+    // The ledge and hip trajectory come from the movement simulation.
+    // Lead with one knee, press down through both arms, then stand up.
+    const u=m?.t||0,pull=Math.sin(u*Math.PI),weight=rag?.weight||0
+    const up=Math.min(1,Math.max(0,.5+(foot.jumpV||0)/13))
+    const tuck=4*up*(1-up)
+    figure.chest.rotation.set(rag?rag.pitch*weight:m?.32+.56*pull-.21*u:.11+.19*tuck,
+      rag?0:m?.23*pull:-.19*tuck,rag?0:m?.17*pull:.07*tuck)
+    for(let i=0;i<2;i++){
+      const {thigh,shin,ankle}=figure.legs[i],limb=rag?.limbs[i]
+      const knee=m?(i?.37+.54*u:1.51+.61*pull-1.1*u):.23+.45*tuck+(i?.69*up:-.34*up)
+      thigh.rotation.set(limb?limb.thigh*weight:-knee,0,(i?1:-1)*weight*.29)
+      shin.rotation.set(limb?limb.shin*weight:m?.79+.76*pull:.34+.85*tuck+(i?.03:.59)*up,0,0)
+      ankle.rotation.set(limb?-.31*weight*Math.tanh(limb.boot.vy*.22):
+        -(thigh.rotation.x+shin.rotation.x)+.54*(m?1-u:up),0,0)
+      figure.hands[i].rotation.x=limb?limb.arm*weight:m?-1.69+1.61*u+i*.21:
+        -.44+(i?1.19:-.96)*up
+      figure.elbows[i].rotation.x=limb?limb.bend*weight:m?.23-.87*pull:-.46*up
+    }
   }
   function workbench(bay){
     const desk=group(bay,0,0,-2.68)
@@ -11182,7 +11558,7 @@ function createCrew({group,box,ball,cyl,beam,V,mat,basic,batch,ink,steel,dark,br
       for(const arm of hands)arm.rotation.x=-.42+.05*Math.sin(phase)
     })
   }
-  return {worker,workbench}
+  return {worker,workbench,stride,move}
 }
 
 </script>
@@ -12851,12 +13227,89 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
       panel(p,0,2.94,.312,3.24,.46,'WHEELS   /   TIRES')
     }
   }
+  // The socket pivots on a fixed fastener. Convert its handle to chest
+  // coordinates so both hands follow the same tool through every stroke.
+  const inverse=new T.Matrix4(),handle=new T.Object3D()
+  function hold(figure,tool,left,right){
+    figure.chest.updateWorldMatrix(true,false)
+    tool.updateWorldMatrix(true,false)
+    inverse.copy(figure.chest.matrixWorld).invert().multiply(tool.matrixWorld)
+    inverse.decompose(handle.position,handle.quaternion,handle.scale)
+    if(left!=null)gripWeapon(T,figure,-1,handle,left)
+    gripWeapon(T,figure,1,handle,right)
+  }
+  function mechanic(p,bay){
+    const station=group(p),figure=crew.worker(station,bay,false,bay===3,false,true)
+    const {root,chest,head}=figure
+    const engine=bay===1,lamp=bay===2
+    root.name='Mechanic '+bay
+    // Reflective strips and different shop colours are visible from the
+    // centre aisle, even with a technician's back to the player.
+    const trim=engine?red:lamp?yellow:sky
+    for(const side of [-1,1])box(chest,trim,.146*side,.282,-.136,.044,.367,.025).rotation.z=-side*.19
+    box(chest,trim,0,.356,-.151,.357,.041,.022)
+    box(chest,ink,0,.214,-.151,.202,.081,.017)
+    box(chest,silver,0,.207,-.163,.143,.018,.01)
+    batch(chest)
+    root.position.set(engine?-1.36:lamp?-1.53:1.67,engine?1.54:.976,engine?2.21:lamp?1.54:1.49)
+    root.rotation.y=bay===3?-Math.PI/2:Math.PI/2
+    pool(station,root.position.x,root.position.z,1.6,1.4,0,.78,.084)
+    if(engine){
+      // A two-step platform keeps the tech above the raised pickup fender.
+      for(const z of [1.84,2.57]){
+        for(const x of [-1.7,-1.19])box(station,steel,x,.29,z,.048,.54,.05)
+        box(station,steel,-2.07,.16,z,.05,.29,.05)
+      }
+      for(const [x,y,w] of [[-1.45,.55,.62],[-1.94,.28,.35]]){
+        box(station,ink,x,y,2.2,w,.053,.85)
+        box(station,yellow,x-w/2,y,2.2,.034,.053,.86)
+      }
+      batch(station)
+    }
+    const tool=group(station),spot=lamp?glow(station,0,0,0,0xffe5a1,.82,.55):null
+    tool.name=lamp?'Inspection lamp':'Socket wrench '+bay
+    if(lamp){
+      box(tool,paint,0,0,0,.105,.27,.11)
+      cyl(tool,ink,0,.153,0,.09,.081)
+      cyl(tool,bright,0,.2,0,.075,.014)
+      glow(tool,0,.216,0,0xfff2be,.48,.6)
+    }else{
+      tool.position.set(engine?-.746:1.34,engine?2.06:1.05+.546,engine?2.21:1.65)
+      cyl(tool,chrome,0,0,0,.065,.068).rotation.x=1.57
+      cyl(tool,steel,0,0,engine?.098:-.094,.046,.186,undefined,8).rotation.x=1.57
+      box(tool,silver,0,.17,0,.049,.292,.038)
+      box(tool,red,0,.334,0,.066,.188,.059)
+      box(tool,ink,0,.415,0,.073,.038,.07)
+    }
+    batch(tool)
+    return (t,height,occupied)=>{
+      station.visible=occupied
+      if(!occupied)return
+      const phase=t*(engine?4.58:3.37)+bay,stroke=Math.sin(phase)*Math.min(1,1.12+.73*Math.sin(phase*.31))
+      chest.rotation.set(lamp?.12:engine?.32+.09*stroke:.16+.07*stroke,.18*stroke,.06*stroke)
+      head.rotation.set(lamp?.11-height*.37:engine?.07:-.38,.23*stroke,.07*Math.sin(phase*.51))
+      if(lamp){
+        // Scan the sill as the lift rises, with the other hand at the hip.
+        tool.position.set(-1.38,.85+.424*height,1.36+.16*stroke)
+        spot.position.set(-1.146,.56+height+.086*stroke,tool.position.z)
+        tool.rotation.z=-Math.atan2(spot.position.x-tool.position.x,spot.position.y-tool.position.y)
+        hold(figure,tool,null,0)
+        figure.hands[0].rotation.x=.17+.15*stroke
+      }else{
+        if(engine)tool.rotation.set(Math.PI/2,.46*stroke,.5*Math.PI,'YXZ')
+        else tool.rotation.set(Math.PI+.63*stroke,Math.PI/2,0,'XYZ')
+        hold(figure,tool,engine?.065:.33,engine?.33:.065)
+      }
+    }
+  }
   function lift(p,o){
     const bay=o.bay
     const arms=group(p),vehicle=group(arms)
     vehicle.rotation.y=Math.PI/2
     if(bay===2){
-      fleet.double(2,vehicle).stripes.visible=true
+      const rig=fleet.double(2,vehicle)
+      rig.stripes.visible=true
+      rig.shadow.visible=false
     }else{
       const rig=pickup(vehicle)
       rig.setup(bay===1?2:1);rig.hood.rotation.z=bay===1?-1.18:0
@@ -12885,14 +13338,8 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
     box(p,dark,0,5.01,0,4.34,.219,.364)
     panel(p,0,4.67,.228,2.65,.48,'SERVICE    0'+bay)
     pool(p,0,.15,5.5,8.6,0,.87,.074)
-    const figure=crew.worker(p,bay,false,bay===3)
-    figure.root.position.set(-1.325,.965,2.628)
-    figure.root.rotation.y=1.92
-    const tool=group(figure.hands[1],0,-.372,.22)
-    box(tool,silver,.077,0,0,.347,.04,.036)
-    cyl(tool,chrome,.221,0,0,.055,.063)
     batch(arms)
-    lifts.push({p,arms,bay,figure,vehicle,id:Wreck.props.indexOf(o)})
+    lifts.push({p,arms,bay,work:mechanic(p,bay),vehicle,id:Wreck.props.indexOf(o)})
   }
   function bench(p,rack){
     box(p,ink,0,1.17,0,5.23,2.34,.54)
@@ -12996,6 +13443,63 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
     for(let i=0;i<3;i++)box(fan,alloy,0,0,0,5.42,.047,.209).rotation.y=i*1.047
     batch(fan);fans.push(fan)
   }
+  // Visitors keep to the fronts of the two display cars. A parts runner
+  // crosses the east work aisle without crossing the centre exit lane.
+  // All three use visual paths only, so doors and vehicle access stay clear.
+  const guest=createCitizenView(T)
+  function route(parent,start,end,z,outfit,delay){
+    const delivery=parent===service
+    const actor=delivery?crew.worker(parent,4,false,false,false,true):guest(parent)
+    if(!delivery){actor.dress(outfit);actor.prop.visible=false}
+    const {root,chest,head,hands,elbows}=actor
+    root.name=delivery?'Parts runner':'Showroom customer '+outfit
+    const shadow=pool(parent,0,0,1.45,1.28,0,.64,.063)
+    const parcel=delivery?group(chest,0,.133,.338):null
+    if(delivery){
+      box(parcel,wood,0,0,0,.46,.28,.31)
+      box(parcel,porcelain,0,0,0,.081,.285,.315)
+      box(parcel,white,.104,.024,.158,.109,.087,.009)
+      for(let j=0;j<6;j++)box(parcel,ink,.078+j*.012,.034,.164,.007,.04,.006)
+      batch(parcel)
+    }
+    const length=end-start,duration=length/(delivery?1.52:1.12),leg=duration+(delivery?1.7:3.9)
+    const smooth=T.MathUtils.smoothstep
+    return (time,a,site)=>{
+      root.visible=shadow.visible=Math.abs(a.y-z)<19&&Math.abs(a.x-(start+end)/2)<25&&
+        !site.damaged.has(delivery?0:1)
+      if(!root.visible)return
+      const clock=(time+delay)%(leg*2),reverse=clock>=leg,step=clock%leg
+      const d=length*Math.min(1,step/duration),x=reverse?end-d:start+d
+      const move=smooth(Math.min(step,duration-step),0,.31)
+      const turn=smooth(step-duration,0,.59)-smooth(step,leg-.59,leg)
+      const dir=reverse?-1:1
+      // Step aside in advance of a walker, keeping clear of the parked cars.
+      const avoid=smooth(1.55-Math.hypot(a.x-x,a.y-z),0,1.03)
+      const depth=z+(delivery?.78:-.55)*avoid
+      root.position.set(x,.978,depth)
+      shadow.position.set(x,.063,depth)
+      root.rotation.y=Math.PI-dir*Math.PI/2*(1-smooth(step-duration,0,.59)-smooth(step,leg-.59,leg))
+      crew.stride(actor,4.41*d,move,0)
+      const glance=Math.sin(clock*2.4)
+      head.rotation.set(.11*glance+turn*(delivery?.19:.07),dir*(.39*move+.31*glance*turn),-.076*turn)
+      if(delivery){
+        parcel.position.y=.133+.016*Math.sin(d*8.82)
+        parcel.rotation.x=-chest.rotation.x
+        for(const side of [-1,1]){
+          handle.position.copy(parcel.position);handle.position.x=.224*side
+          handle.quaternion.copy(parcel.quaternion)
+          gripWeapon(T,actor,side,handle,-.094)
+        }
+      }else{
+        const point=turn*(.69+.31*glance)
+        hands[1].rotation.x-=1.11*point
+        elbows[1].rotation.x-=.26*point
+        chest.rotation.y+=.23*turn*glance
+      }
+    }
+  }
+  const routes=[route(hall,-8,-3.63,-5.07,7,0),route(hall,3.39,7.64,-5.64,6,4.2),
+    route(service,3.83,12.79,-20.56,4,2)]
   function inRange(p,a){
     return Math.abs(p.x-a.x)<36&&Math.abs(p.y-a.y)<(p.y< -16?29:40)
   }
@@ -13004,6 +13508,7 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
     hall.visible=Math.abs(a.x)<51&&a.y> -49&&a.y<48
     service.visible=Math.abs(a.x)<49&&a.y<6&&a.y> -72
     if(!service.visible&&!hall.visible)return
+    for(const walk of routes)walk(t,a,w.site)
     updateDisplays(s,t)
     if(hall.visible&&Math.abs(a.x)<34&&a.y<2&&a.y> -23){
       replay(s,t)
@@ -13037,19 +13542,11 @@ function createDealership({T,lot,V,group,mesh,box,cyl,beam,mat,basic,batch,textu
     truss.visible=!w.site.damaged.has(0)
     for(const f of fans){f.rotation.y=t*.88;f.visible=truss.visible}
     stand.cable.visible=stand.truck.base.visible=!w.claimed.has(Wreck.stand)
-    for(const {p,bay,arms,figure,vehicle,id} of lifts){
+    for(const {p,bay,arms,work,vehicle,id} of lifts){
       if(!p.visible)continue
-      vehicle.visible=figure.root.visible=!w.claimed.has(id)
-      if(!vehicle.visible){arms.position.y=-.28;continue}
-      const phase=t*1.74+bay
-      arms.position.y=bay===1?.027:bay===2?.94+.55*Math.sin(t*.32):1.29
-      figure.head.rotation.x=.19*Math.sin(phase)
-      const reach=bay===1?-.42:-1.52
-      figure.hands[1].rotation.x=reach+.32*Math.cos(phase*2)
-      figure.hands[0].rotation.x=reach+.13*Math.sin(phase)
-      figure.root.rotation.y=1.99+.173*Math.sin(phase)
-      figure.head.rotation.x+=bay===1?.42:-.29
-      figure.chest.rotation.x=.136+.06*Math.sin(phase)
+      vehicle.visible=!w.claimed.has(id)
+      arms.position.y=!vehicle.visible?-.28:bay===1?.027:bay===2?.94+.55*Math.sin(t*.32):1.05
+      work(t,arms.position.y,vehicle.visible)
     }
     if(s.atStand){
       const {x,y:z}=Wreck.props[Wreck.stand]
@@ -14112,10 +14609,61 @@ function createRidgeView({D,T,scene,V,group,mesh,box,cyl,beam,mat,basic,batch,te
     batch(cab)
     return {rig,cab,tyres,lights,beams,riders,load}
   }
-  const vehicles=[]
+  function elk(calf){
+    const base=group(root),body=group(base),head=group(body,.56,1.27,0),legs=[]
+    const hide=mat(calf?0xbc7943:0x9d6438),mane=mat(0x583628),cream=mat(0xf3d6a1)
+    const shape=new T.DodecahedronGeometry()
+    const part=(parent,m,x,y,z,w,h,d)=>mesh(parent,shape,m,x,y,z,w,h,d)
+    base.name=calf?'Elk calf':'Elk bull'
+    if(calf)base.scale.setScalar(.68)
+    pool(base,0,0,3.1,1.6,0,.7,.045)
+    part(body,hide,0,1.13,0,1.07,.47,.42)
+    part(body,cream,-.85,1.16,0,.27,.33,.33)
+    part(body,mane,.56,1.19,0,.47,.52,.43)
+    part(head,mane,.25,.33,0,.35,.69,.325).rotation.z=-.5
+    part(head,hide,.54,.85,0,.42,.29,.26)
+    part(head,mane,.85,.73,0,.34,.2,.19).rotation.z=-.32
+    part(head,ink,1.08,.66,0,.13,.13,.17)
+    for(const side of [-1,1]){
+      part(head,ink,.69,.9,side*.22,.058,.058,.045)
+      part(head,hide,.34,1.05,side*.31,.115,.105,.28).rotation.x=-side*.59
+      if(!calf){
+        const a=V(.45,1.03,.13*side),b=V(.24,1.36,.49*side)
+        beam(head,cream,a,b,.074)
+        beam(head,cream,b,V(-.45,1.72,.7*side),.064)
+        for(let k=0;k<3;k++)beam(head,cream,V(.23-k*.25,1.36+k*.13,(.49+.073*k)*side),
+          V(.37-k*.27,1.68+k*.125,(.53+.073*k)*side),.045)
+      }
+      for(const end of [-1,1]){
+        const leg=group(body,end*.61,1.16,side*.22)
+        part(leg,end<0?hide:mane,0,-.2,0,.237,.423,.16)
+        beam(leg,mane,V(0,-.31,0),V(-.12,-.68,0),.133)
+        beam(leg,mane,V(-.12,-.68,0),V(0,-1.08,0),.093)
+        box(leg,ink,.03,-1.105,0,.175,.11,.123)
+        batch(leg);legs.push({leg,phase:end*side})
+      }
+    }
+    batch(body);batch(head)
+    return {base,body,head,legs}
+  }
+  const vehicles=[],family=[]
   return (m,cam,t,car,night)=>{
     root.visible=Math.hypot(cam.position.x-440,cam.position.z+150)<425
     if(!root.visible)return
+    if(!m.elk)for(const rig of family)rig.base.visible=false
+    else for(const [i,b] of m.elk.animals.entries()){
+      const {base,body,head,legs}=family[i]??=elk(b.calf)
+      const x=b.x,z=b.y,c=Math.cos(b.yaw),s=Math.sin(b.yaw)
+      const walk=b.moving?Math.sin(b.stride):0
+      base.visible=true
+      base.position.set(x,D.ground(x,z),z)
+      base.rotation.set(0,-b.yaw,Math.atan((D.ground(x+c,z+s)-D.ground(x-c,z-s))*.5),'YXZ')
+      body.position.y=.072*Math.abs(walk)
+      const grazing=!b.moving&&m.elk.phase!=='watch'
+      head.rotation.z=grazing?-1.34+.19*Math.sin(t*2+i):.074*Math.sin(b.stride)
+      head.rotation.y=m.elk.phase==='watch'?.55*Math.sin(t*3):0
+      for(const {leg,phase} of legs)leg.rotation.z=walk*phase*.54
+    }
     for(const [i,v] of m.rtvs.entries()){
       if(Math.hypot(cam.position.x-v.x,cam.position.z-v.y)>170){
         if(vehicles[i])vehicles[i].rig.visible=false
@@ -14585,6 +15133,59 @@ function createSummitView({D,T,scene,spruce,bark,crew,V,group,mesh,box,cyl,beam,
   const flame=basic(0xff5316),warm=basic(0xffd58c),teal=mat(0x11757e),rust=mat(0xcc4a20)
   const pin=new T.SphereGeometry(1,8,6),rock=new T.DodecahedronGeometry()
   const at=(p,x,z)=>group(p,x,D.ground(x,z),z)
+  // Seeded clusters along both shoulders. Two instanced draws add tall
+  // stands, saplings and low berry scrub without per-plant scene updates.
+  function timber(){
+    let seed=732
+    const sample=()=>((seed=seed*16807%2147483647)/2147483647)
+    const pines=[],brush=[]
+    for(const route of [D.trail,...D.ridge.paths]){
+      for(let i=2;i<route.length;i+=3){
+        const a=route[i],b=route[i-1],yaw=Math.atan2(a.y-b.y,a.x-b.x)
+        const offset=(sample()<.5?-1:1)*(11+sample()*13)
+        for(let j=0;j<7;j++){
+          const x=a.x-offset*Math.sin(yaw)+sample()*13-6.5
+          const z=a.y+offset*Math.cos(yaw)+sample()*13-6.5
+          if(x<320||D.ridge.onRoad(x,z,8.6)||Math.abs(z-D.trailY(x))<13||
+            S.onTrack(x,z,12)||D.shore(x,z)<10||D.recoveryClearing(x,z)||Grizzly.clearing(x,z)||
+            D.crossings.some(q=>Math.hypot(x-q.x,z-q.y)<16)||D.distance({x,y:z},D.dance)<19||
+            Math.abs(x-348)<14&&z>32||Math.hypot(x-509,z+51)<15)continue
+          const h=D.ground(x,z)
+          if(h>107)continue
+          const size=sample()
+          if(j<3&&Math.abs(z-D.trailY(x))>16&&!D.ridge.onRoad(x,z,12)){
+            const height=3+size*7
+            pines.push([x,h,z,height*.8,height,0xc1d5c5])
+          }else brush.push([x,h+.18,z,.35+size,.32+.58*size,
+            [0x49603a,0x52735c,0x854733,0xb28447][Math.floor(sample()*4)]])
+        }
+      }
+    }
+    const tree=new T.Object3D(),bush=new T.BufferGeometry(),leaves=[],tints=[]
+    for(let j=0;j<7;j++){
+      const angle=j*2.4,x=j?.53*Math.cos(angle):0,z=j?.53*Math.sin(angle):0
+      const h=j?.44+sample()*.53:1.12
+      for(let k=0;k<4;k++){
+        const a=angle+k*Math.PI/2,c=.45*Math.cos(a),s=.45*Math.sin(a)
+        leaves.push(x+c,-.26,z+s,x*1.39,h,z*1.39,x-s,-.26,z+c)
+        tints.push(.38,.38,.38,1.35,1.35,1.08,.38,.38,.38)
+      }
+    }
+    bush.setAttribute('position',new T.Float32BufferAttribute(leaves,3))
+    bush.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+    bush.computeVertexNormals()
+    const scrub=new T.MeshLambertMaterial({vertexColors:true})
+    for(const [plants,shape,finish] of [[pines,spruce,bark],[brush,bush,scrub]]){
+      const stand=new T.InstancedMesh(shape,finish,plants.length)
+      plants.forEach(([x,y,z,width,height,tint],i)=>{
+        tree.position.set(x,y,z);tree.rotation.y=i*2.4
+        tree.scale.set(width,height,width*.89);tree.updateMatrix()
+        stand.setMatrixAt(i,tree.matrix)
+        stand.setColorAt(i,new T.Color(tint).multiplyScalar(.72+sample()*.42))
+      })
+      root.add(stand)
+    }
+  }
   function camp(){
     const p=at(root,S.camp.x,S.camp.y),set=group(p)
     // A windbreak above the tents and a second stand behind the jump.
@@ -14883,7 +15484,7 @@ function createSummitView({D,T,scene,spruce,bark,crew,V,group,mesh,box,cyl,beam,
       return
     }
     if(!root.parent)scene.add(root)
-    if(!show){trails();show=camp();throwMud=spray()}
+    if(!show){trails();timber();show=camp();throwMud=spray()}
     show(t,Math.hypot(x-S.camp.x,z-S.camp.y),night)
     throwMud(t,car,!m.walk&&!m.craft)
   }
@@ -16753,10 +17354,148 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
   }
   const arcadeView=createRetroView({T,group,mesh,plane,box,cyl,mat,basic,batch,texture,pool,glow},scene)
   const buildings=[]
+  // Local +u points toward the outside wall. Keep each counter, display
+  // and pedestal inside its existing walking footprint on either side.
+  const venues={
+    'TURBO LAB':['BOOST  /  FLOW TEST',ice],'GARAGE':['WRENCHES  /  METRIC',red],
+    'IRONWORKS':['CUT  /  BEND  /  WELD',gold],'PIT STOP':['COFFEE  /  PIE',red],
+    'MOTEL':['ROOMS  /  VACANCY',pink],'WASH':['RINSE  /  WAX',mint]
+  }
+  const coil=new T.TorusGeometry(1,.14,5,20)
+  function furnish(parent,b){
+    const [title,accent]=venues[b.name],room=group(parent)
+    room.name=b.name+' interior'
+    const plaque=new T.MeshBasicMaterial({map:texture(512,96,g=>{
+      g.fillStyle='#111421';g.fillRect(0,0,512,96)
+      g.fillStyle='#fff4de';g.font='italic 900 59px Arial';g.textAlign='center'
+      g.fillText(title,256,69,480)
+    })})
+    const lab=b.name==='TURBO LAB',wash=b.name==='WASH',motel=b.name==='MOTEL'
+    const diner=b.name==='PIT STOP',forge=b.name==='IRONWORKS'
+    for(const f of b.lounge){
+      const a=f.x-b.x,k=f.y-b.y,s=f.side
+      const block=(m,u,h,v,w,y,d)=>box(room,m,a+s*u,h,k+v,w,y,d)
+      const drum=(m,u,h,v,r,y,base=r)=>cyl(room,m,a+s*u,h,k+v,r,y,base,12)
+      const hoop=(m,u,h,v,r)=>mesh(room,coil,m,a+s*u,h,k+v,r,r,r).rotation.y=Math.PI/2
+      function compressor(u,h,v){
+        drum(steel,u,h,v,.39,.33).rotation.z=Math.PI/2
+        hoop(accent,u-.17,h,v,.351)
+        drum(trim,u-.177,h,v,.29,.032).rotation.z=Math.PI/2
+        for(let i=0;i<8;i++){
+          const angle=i*Math.PI/4
+          block(steel,u-.206,h+.147*Math.cos(angle),v+.147*Math.sin(angle),.04,.224,.067).rotation.x=angle+.37
+        }
+        drum(white,u-.23,h,v,.069,.051).rotation.z=Math.PI/2
+      }
+      if(f.table){
+        if(wash||forge){
+          // Paired pressure tanks with the valve and regulator between them.
+          for(const j of [-1,1]){
+            drum(j===1?steel:accent,0,.64,.224*j,.201,1.18)
+            drum(steel,0,1.29,.224*j,.069,.124,.2)
+            block(trim,0,1.41,.224*j,.25,.092,.108)
+          }
+          hoop(trim,-.241,.91,0,.298)
+        }else{
+          drum(steel,0,.417,0,.157,.79)
+          drum(accent,0,.789,0,.54,.071)
+          drum(trim,0,.846,0,.543,.061)
+          if(lab)compressor(0,1.28,0)
+          else if(motel){
+            drum(steel,0,1.21,0,.041,.67)
+            drum(white,0,1.56,0,.168,.39,.34)
+          }else if(diner){
+            for(const j of [-1,1]){
+              drum(white,0,.895,.245*j,.182,.033)
+              drum(accent,0,1.014,.245*j,.086,.21)
+              drum(trim,0,1.122,.245*j,.066,.011)
+            }
+          }else for(let j=0;j<3;j++){
+            drum(trim,0,1.007+j*.27,0,.437,.251)
+            drum(steel,0,1.142+j*.27,0,.291,.034)
+          }
+        }
+        continue
+      }
+      // Upholstered booth opposite the coffee counter and a turned-down
+      // guest bed opposite reception. The aisle through the middle stays open.
+      if(s<0&&(motel||diner)){
+        block(trim,0,.25,0,1.42,.43,3.76)
+        block(accent,0,.41,0,1.44,.052,3.77)
+        if(motel){
+          block(white,0,.569,0,1.35,.22,3.69)
+          block(brick,0,.697,.38,1.369,.1,2.866)
+          block(white,0,.769,-1.417,.985,.193,.56)
+          block(steel,0,.777,-1.81,1.423,1.48,.139)
+        }else{
+          block(brick,.5,.92,0,.352,1.19,3.77)
+          for(let j=-3;j<=3;j++)block(brick,-.179,.566,j*.531,1.04,.24,.49)
+          block(white,.307,1.39,0,.047,.047,3.68)
+        }
+        continue
+      }
+      block(trim,.56,1.357,0,.155,2.67,3.74)
+      block(accent,.441,2.62,0,.106,.058,3.69)
+      mesh(room,plane,plaque,a+s*.469,2.308,k,3.268,.57).rotation.y=-s*Math.PI/2
+      if(wash){
+        // Twin striped rotary brushes on a wash skid, with a coiled hose.
+        block(steel,0,.104,0,1.411,.158,3.72)
+        for(const side of [-1,1]){
+          drum(steel,0,1.084,side*1.14,.099,1.896)
+          for(let j=0;j<7;j++)drum(j%2?ice:accent,0,.362+j*.26,side*1.14,.449,.259,.514)
+        }
+        hoop(steel,.23,1.28,0,.493)
+        hoop(steel,.17,1.28,0,.398)
+        continue
+      }
+      block(steel,0,.517,0,1.349,1.01,3.71)
+      block(accent,0,1.012,0,1.425,.064,3.78)
+      block(trim,0,1.097,0,1.44,.116,3.8)
+      if(lab){
+        for(const j of [-1,0,1]){
+          compressor(-.113,1.569,j*1.168)
+          for(let i=0;i<4;i++)block(i===3?red:ice,-.68,.331+i*.124,j*1.168,.026,.057,.86-.135*i)
+        }
+      }else if(diner){
+        for(let j=-5;j<=5;j++)block(j%2?white:trim,-.686,.801,j*.33,.028,.208,.33)
+        for(const j of [-1,1]){
+          drum(steel,0,1.53,j*.94,.288,.751)
+          drum(trim,0,1.931,j*.94,.307,.078)
+          block(accent,-.32,1.47,j*.94,.203,.084,.091)
+          drum(white,-.426,1.245,j*.94,.082,.181)
+        }
+      }else if(motel){
+        for(let j=-4;j<=4;j++){
+          block(steel,.413,1.783,j*.353,.121,.048,.047)
+          block(gold,.353,1.645,j*.353,.046,.239,.123)
+        }
+        drum(gold,-.306,1.232,0,.124,.14,.181)
+        drum(white,-.306,1.331,0,.05,.06)
+      }else if(forge){
+        for(let j=-2;j<=2;j++){
+          const v=j*.634
+          drum(steel,.071,1.473,v,.244,1.088).rotation.z=Math.PI/2
+          drum(trim,-.482,1.473,v,.177,.043).rotation.z=Math.PI/2
+          hoop(accent,-.505,1.473,v,.214)
+        }
+      }else{
+        for(let j=0;j<7;j++){
+          const v=(j-3)*.491
+          hoop(steel,.354,1.84,v,.107)
+          block(steel,.354,1.575,v,.047,.331+j*.037,.069)
+          block(accent,-.685,.39,v,.078,.095,.311)
+        }
+        for(let j=0;j<3;j++)block(trim,-.685,.529+j*.183,0,.039,.058,3.48)
+      }
+    }
+    batch(room)
+    return room
+  }
   for(const [i,b] of D.blocks.entries()){
     if(!b.name)continue
     const {x,y:z,w,d,h}=b,p=group(scene,x,0,z),light=[pink,ice,red,gold,mint][i%5]
-    buildings.push({p,b})
+    const interior=venues[b.name]?furnish(p,b):null
+    buildings.push({p,b,interior})
     box(p,[brick,trim,cement][i%3],0,(h+3.86)/2,0,w,h-3.86,d)
     box(p,trim,0,.013,0,w,.026,d)
     for(const post of Wreck.plan.bases){
@@ -16769,7 +17508,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
         box(p,light,sign*2.1,3.8,0,.1,.08,d-1)
         box(p,light,sign*1.81,.034,0,.035,.018,d-.12)
       }
-      for(const f of b.lounge){
+      if(!interior)for(const f of b.lounge){
         const a=f.x-x,k=f.y-z,s=f.side
         if(f.table){
           cyl(p,steel,a,.26,k,.13,.5)
@@ -17013,8 +17752,9 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     stone.uniforms.headlights.value=!m.walk&&!m.craft&&!car.height
     stone.uniforms.driver.value.set(actor.x,actor.y,Math.cos(actor.yaw),Math.sin(actor.yaw))
     pickup.visible=!m.job;drop.visible=!!m.job
-    for(const [i,{p,b}] of buildings.entries()){
+    for(const [i,{p,b,interior}] of buildings.entries()){
       p.visible=!site.damaged.has(Wreck.buildings.length+i)&&(walking||Math.abs(cam.position.x-b.x)>b.w/2+1||Math.abs(cam.position.z-b.y)>b.d/2+1||cam.position.y>b.h+2)
+      if(interior)interior.visible=Math.abs(actor.x-b.x)<b.w/2+19&&Math.abs(actor.y-b.y)<b.d/2+19
     }
     for(let i=0;i<m.cars.length;i++){
       const b=m.cars[i]
@@ -17524,88 +18264,151 @@ function buildBike(body,spec,{T,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,g
 
 </script>
 <script>
-// Each road contact carries a sprung corner. Local -X is the nose and +Z
-// the left side. Keep this response visual: it never feeds back into the
-// collision hull, player controls, launch direction or trick rotations.
-function createRide(wheels,pickup=false){
+// Local -X is the nose and +Z the left side. Spring travel is measured
+// relative to the road plane, so a steady climb doesn't compress the nose.
+function rideState(corners,range,rate){
+  const center=corners.reduce((s,c)=>s+c.x,0)/corners.length
+  const sx=corners.reduce((s,c)=>s+(c.x-center)**2,0)
+  const sz=corners.reduce((s,c)=>s+c.z**2,0)
+  return {corners,center,sx,sz,range,rate,heave:0,pitch:0,lean:0,grounded:true,
+    front:1,rear:1,braking:1,settling:0,fall:0}
+}
+function rideRoad(a,k,ground,range){
+  const c=Math.cos(a.yaw),s=Math.sin(a.yaw),cs=Math.cos(a.slope),ss=Math.sin(a.slope)
+  const cb=Math.cos(a.bank),sb=Math.sin(a.bank)
+  const u=cs*k.x,w=cb*k.z-ss*sb*k.x
+  const X=a.x-c*u+s*w,Y=a.y-s*u-c*w
+  let road=(ground(X,Y)-a.ground+ss*cb*k.x+sb*k.z)/Math.max(.5,cs*cb)
+  // Ruts stay fixed in the dirt. A stationary vehicle settles completely.
+  if(a.dirt)road+=(a.trail?.007:.017)*(Math.sin(1.4*X+Y)+.65*Math.sin(2.7*Y-X))
+  return Math.max(-range,Math.min(range,road))
+}
+function solveRide(p,a,dt,ground,depth,contactSpeed){
   const clamp=(x,bound)=>Math.max(-bound,Math.min(bound,x))
+  const reset=!dt||dt>.24||p.x==null||Math.hypot(a.x-p.x,a.y-p.y)>4+dt*(12+(a.speed||0))
+  if(reset)dt=0
+  const {corners,center,sx,sz,rate,range}=p
+  const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+  const airborne=a.airborne||a.summitJump?.flying||a.roof==='drop'||a.hop>0
+  const grounded=!(airborne||a.hover||a.barrel||a.flip||a.height>0&&a.roof!=='top')
+  const landed=grounded&&!reset&&a.bounce>p.bounce+.12
+  const ax=dt?clamp(((a.vx-p.vx)*c+(a.vy-p.vy)*s)/dt,24):0
+  const az=dt?clamp(((a.vy-p.vy)*c-(a.vx-p.vx)*s)/dt,24):0
+  const pitch=grounded?clamp(a.pitch*.56+ax*range*.009,.081):0
+  const lean=grounded?clamp(a.lean*.61+az*range*.013,.117):0
+  const steps=Math.ceil(dt*120),h=steps?dt/steps:0
+  // An uneven landing puts more of the first impulse through the low corner.
+  // A heavy, short-travel car takes longer to recover its contact patch.
+  // On a matching descent the normal speed can be nearly zero even when
+  // world vertical speed is high. Flat roof jumps use their last fall speed.
+  const impact=contactSpeed==null?a.bounce+.06*p.fall:.155*contactSpeed
+  const severity=landed?Math.min(1.8,impact):0
+  const shock=severity*Math.sqrt(a.spec.mass)*(.15/range)**.3
+  p.settling=reset?0:Math.max(0,p.settling-dt*2.6,Math.min(1,shock*.57))
+  let sum=0,rake=0,tilt=0,front=0,rear=0,frontCount=0,mud=0,split=0
+  for(const k of corners){
+    k.depth=depth&&grounded&&a.summit?depth(a.x-c*k.x+s*k.z,a.y-s*k.x-c*k.z):0
+    mud+=k.depth;split+=k.depth*Math.sign(k.z)
+    let road=grounded&&!a.height&&a.outer?rideRoad(a,k,ground,range):0
+    // The whole rig already sinks with the centre of the bog. Only apply
+    // the difference between that depth and each tyre's actual footprint.
+    road=clamp(road+((a.mud||0)-k.depth)*.115,range)
+    if(grounded||reset)k.hub=road
+    else k.hub+=((airborne?-range*.73:0)-k.hub)*(1-Math.exp(-dt*15))
+    const target=road-clamp(pitch*k.x+lean*k.z,.76*range)
+    if(reset){k.h=target;k.v=0}
+    if(landed)k.v-=severity*rate*range*1.7*(1+clamp(a.pitch*k.x+a.lean*k.z,.6))
+    // Separate compression and rebound damping with progressive bump stops.
+    for(let j=0;j<steps;j++){
+      const compression=road-k.h,stop=Math.max(0,compression-.84*range)
+      const force=(target-k.h+stop*3)*rate*rate
+      k.v+=(force-k.v*rate*(k.v<0?.89:1.26))*h
+      k.h+=k.v*h
+      if(k.h<road-range){k.h=road-range;k.v=Math.max(0,k.v)}
+    }
+    sum+=k.h;rake+=(k.x-center)*k.h;tilt+=k.z*k.h
+    // Load in multiples of static weight. The outside tyre gains less
+    // cornering force than the unloaded inside tyre loses.
+    k.load=grounded?Math.max(0,1+(.93*(road-k.h)-.34*k.v/rate)/range):0
+    const support=Math.sqrt(Math.min(1.4,k.load))
+    if(k.x<0){front+=support;frontCount++}
+    else rear+=support
+  }
+  p.front=front/frontCount;p.rear=rear/(corners.length-frontCount)
+  p.braking=Math.min(1,p.front*.61+p.rear*.39)
+  p.mud=mud/corners.length;p.split=split*2/corners.length
+  p.grounded=grounded
+  p.pitch=grounded?-rake/sx:0
+  p.lean=grounded&&sz?-tilt/sz:0
+  p.heave=grounded?sum/corners.length+center*p.pitch:0
+  p.x=a.x;p.y=a.y;p.vx=a.vx;p.vy=a.vy;p.bounce=a.bounce
+  p.fall=Math.max(0,-(a.summitJump?.vz??a.vh??0))
+  return shock
+}
+// Fixed-step driving uses the same spring model as the showroom. The
+// simulation owns only numbers, independent of WebGL and the render clock.
+function stepRide(a,dt,ground,depth,contactSpeed){
+  const v=a.spec
+  if(!v||v.tracked)return
+  let p=a.suspension
+  if(!p||p.tune!==a.tune||p.id!==v.id){
+    const pickup=v.id==='pickup',truck=pickup||v.mass>1.15||v.offroad
+    const travel=pickup?.156+.032*(a.tune||0):v.offroad?.2:truck?.135:.065
+    const width=v.bike?0:truck?.925:.81
+    const xs=pickup?[-1.65,1.65]:v.id==='tanker'?[-2.32,1.32,2.56]:[-v.front,v.rear]
+    const corners=xs.flatMap(x=>(width?[-width,width]:[0]).map(z=>({x,z})))
+    p=a.suspension=rideState(corners,travel,truck?10.8:19.5)
+    p.id=v.id;p.tune=a.tune
+  }
+  const shock=solveRide(p,a,dt,ground,depth,contactSpeed)
+  if(shock>0){
+    const skew=Math.min(1,Math.abs(a.pitch)+Math.abs(a.lean))
+    const scrub=Math.exp(-Math.min(.23,shock*(.019+.092*skew)))
+    a.vx*=scrub;a.vy*=scrub;a.speed=Math.hypot(a.vx,a.vy)
+    a.spin*=scrub*scrub
+  }
+}
+
+function createRide(wheels,pickup=false){
   const corners=wheels.map(node=>({
     node,x:node.position.x,z:node.position.z,r:node.userData.radius||.51,
     front:node.position.x<0,hub:0,h:0,v:0,angle:0
   }))
-  const n=corners.length,first=corners[0],last=corners[n-1]
-  const span=last.x-first.x
-  const center=corners.reduce((s,c)=>s+c.x,0)/n
-  const sx=corners.reduce((s,c)=>s+(c.x-center)**2,0)
-  const sz=corners.reduce((s,c)=>s+c.z**2,0)
-  const pose={corners,heave:0,pitch:0,lean:0,grounded:true}
-  let prev,then,x,y,vx,vy,yaw,roll,spin,bounce,fall=0
+  const first=corners[0],span=corners.at(-1).x-first.x
+  const big=pickup||first.r>.42,truck=big&&first.r>.49
+  const pose=rideState(corners,truck?.135:big?.079:.048,truck?10.8:big?13:19.5)
+  let prev,then,x,y,yaw,roll,spin
   function sample(a,time,ground){
     const delta=(time??0)-then,travel=(a.roll||0)*.5,burn=(a.spinRoll||0)*.5
     const reset=prev!==a||delta<0||delta>.24||Math.hypot(a.x-x,a.y-y)>4+delta*(12+(a.speed||0))
     const dt=reset?0:delta
     if(!reset&&!dt)return pose
-    const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
-    const big=pickup||first.r>.42,truck=big&&first.r>.49
-    const radius=pickup?1+.07*a.tune:1
-    const range=pickup?.156+.032*a.tune:truck?.135:big?.079:.048
-    const rate=truck?10.8:big?13:19.5
-    const airborne=a.airborne||a.summitJump?.flying||a.roof==='drop'||a.hop>0
-    const grounded=!(airborne||a.hover||a.barrel||a.flip||a.height>0&&a.roof!=='top')
-    const landed=grounded&&!reset&&a.bounce>bounce+.12
-    const ax=dt?clamp(((a.vx-vx)*c+(a.vy-vy)*s)/dt,24):0
-    const az=dt?clamp(((a.vy-vy)*c-(a.vx-vx)*s)/dt,24):0
-    const pitch=grounded?clamp(a.pitch*.56+ax*range*.009,.081):0
-    const lean=grounded?clamp(a.lean*.61+az*range*.013,.117):0
-    // A hill already rotates the entire rig. Sample the remaining height at
-    // each footprint (including across a diagonal seam), not the slope twice.
-    const rough=grounded&&!a.height&&a.outer
-    const cs=Math.cos(a.slope),ss=Math.sin(a.slope),cb=Math.cos(a.bank),sb=Math.sin(a.bank)
-    const steps=Math.ceil(dt*120),h=steps?dt/steps:0
+    const radius=pickup?1+.07*(a.tune||0):1
+    if(pickup)pose.range=.156+.032*(a.tune||0)
+    // Recovery can rotate a stopped vehicle while the drive loop is paused.
+    const p=a.barrel||a.flip?null:a.suspension
+    if(p){
+      pose.pitch=p.pitch;pose.lean=p.lean;pose.heave=p.heave;pose.grounded=p.grounded
+      for(const k of corners){
+        // The mesh may have a slightly different track width or extra axle.
+        const contact=p.corners.reduce((best,r)=>
+          Math.abs(r.x-k.x)+Math.abs(r.z-k.z)<Math.abs(best.x-k.x)+Math.abs(best.z-k.z)?r:best)
+        k.hub=contact.hub
+      }
+    }else solveRide(pose,a,dt,ground)
     const turn=reset?0:Math.atan2(Math.sin(a.yaw-yaw),Math.cos(a.yaw-yaw))
     const distance=reset?0:travel-roll
-    let sum=0,rake=0,tilt=0
     for(const k of corners){
-      let road=0
-      if(rough){
-        const u=cs*k.x,w=cb*k.z-ss*sb*k.x
-        const X=a.x-c*u+s*w,Y=a.y-s*u-c*w
-        road=(ground(X,Y)-a.ground+ss*cb*k.x+sb*k.z)/Math.max(.5,cs*cb)
-        // Small ruts are anchored to the dirt. A stationary truck stays put.
-        if(a.dirt)road+=(a.trail?.007:.017)*(Math.sin(1.4*X+Y)+.65*Math.sin(2.7*Y-X))
-        road=clamp(road,range)
-      }
-      if(grounded)k.hub=road
-      else k.hub+=((airborne?-range*.73:0)-k.hub)*(1-Math.exp(-dt*15))
-      const target=road-clamp(pitch*k.x+lean*k.z,.76*range)
-      if(reset){
-        k.h=target;k.v=0
-        k.angle=(travel+(k.front?0:burn))/(k.r*radius)
-      }
-      // One kick per touchdown. Compression and extension have different
-      // damping so the rebound is visible without a repeated arcade bounce.
-      if(landed)k.v-=Math.min(1.8,a.bounce+.06*fall)*rate*range*1.7
-      for(let j=0;j<steps;j++){
-        const compression=road-k.h,stop=Math.max(0,compression-.84*range)
-        const force=(target-k.h+stop*3)*rate*rate
-        k.v+=(force-k.v*rate*(k.v<0?.89:1.26))*h
-        k.h+=k.v*h
-        if(k.h<road-range){k.h=road-range;k.v=Math.max(0,k.v)}
-      }
-      sum+=k.h;rake+=(k.x-center)*k.h;tilt+=k.z*k.h
-      // Inside tyres steer tighter and travel a shorter arc. Preserve the
-      // authored rear spin on burnouts, with actual radius on lifted tunes.
+      if(reset)k.angle=(travel+(k.front?0:burn))/(k.r*radius)
+      // Inside tyres steer tighter and travel a shorter arc.
       const wheelTurn=k.front?Math.atan2(span*Math.sin(a.steer*.49),span*Math.cos(a.steer*.49)+k.z*Math.sin(a.steer*.49)):0
-      const arc=grounded?clamp(turn*k.z,.37*Math.abs(distance)):0
+      const bound=.37*Math.abs(distance)
+      const arc=pose.grounded?Math.max(-bound,Math.min(bound,turn*k.z)):0
       k.steer=-wheelTurn
       k.angle+=((distance+arc)/Math.cos(wheelTurn)+(k.front||reset?0:burn-spin))/(k.r*radius)
     }
-    pose.grounded=grounded
-    pose.pitch=grounded?-rake/sx:0
-    pose.lean=grounded?-tilt/sz:0
-    pose.heave=grounded?sum/n+center*pose.pitch:0
-    prev=a;then=time??0;x=a.x;y=a.y;vx=a.vx;vy=a.vy;yaw=a.yaw
-    roll=travel;spin=burn;bounce=a.bounce;fall=Math.max(0,-(a.summitJump?.vz??a.vh??0))
+    prev=a;then=time??0;x=a.x;y=a.y;yaw=a.yaw
+    roll=travel;spin=burn
     return pose
   }
   function restore(){
@@ -17627,6 +18430,7 @@ function createRide(wheels,pickup=false){
   }
   return {sample,apply,restore}
 }
+createRide.step=stepRide
 if(typeof module!=='undefined')module.exports=createRide
 
 </script>
@@ -19769,7 +20573,7 @@ function createDirector(parts){
   const sparks=Array.from({length:74},(_,i)=>box(gate,i%2?gold:sun,0,0,0,.015,.17,.015))
   const smoke=Array.from({length:26},(_,i)=>glow(stage,0,0,0,0xadc2e4,2+i%5,.22))
   const agents=group(stage),rook=makeAgent({root:agents,crew,ball,navy,ink,cyan:blue,cyl,gold,box,steel,ring,hot:sun})
-  const forge=crew.worker(agents,3)
+  const forge=crew.worker(agents,3,false,false,false,false,true)
   // Forge's raised welding visor and crossed white pistons are his shop mark.
   box(forge.head,ink,0,.072,.173,.34,.117,.081)
   box(forge.head,gold,0,.07,.22,.274,.043,.02)
@@ -19910,6 +20714,7 @@ function createDirector(parts){
     agents.visible=one('breach','armour','gate','beyond','storm','scorch','scramble')
     pose(rook,mini?-1.21:-3.12,mini?.19:1.98,mini?1.24:.72)
     pose(forge,mini?2.7:3.73,mini?-1:1.45,-.67)
+    forge.expression(t,c.clip[2]==='Forge'&&u<.9&&(n!=='scramble'||t<1.24))
     if(n==='armour'){rook.root.position.z=3.76;forge.root.position.z=3.58}
     if(n==='breach'){
       const enter=clamp((t-.3)/2.3,0,1)
@@ -20079,6 +20884,100 @@ function createRunView(parts,paint){
     glow(wall,0,2.1,2*i,0xff3a1b,1.5)
   }
   batch(wall)
+  // Keep this geometry out of the opening and ordinary free roam. A breach
+  // takes place at the actual gate in the yard, behind the arriving units.
+  let stand
+  function buildStand(){
+    const yard=group(root),hole=group(yard,0,3.75,14)
+    const spin=group(hole),outer=group(hole)
+    const violet=basic(0xde32ae)
+    // Paint the rotating tunnel once. The skyline at the far end lights up
+    // district by district as the crew wins back the power grid.
+    const tunnel=parts.texture(512,512,c=>{
+      c.translate(256,256)
+      const sky=c.createRadialGradient(0,0,0,0,0,256)
+      ;['#ffdda7','#f06c71','#4c245b','#101237','#182453','#086486','#bd58c3'].forEach((col,i)=>sky.addColorStop(i/6,col))
+      c.fillStyle=sky;c.fillRect(-256,-256,512,512)
+      for(let j=0;j<350;j++){
+        const a=j*2.4,r=65+(j*43%186)
+        c.strokeStyle=['#58efff77','#ffbf964f','#778bff77','#ffa4f583'][j%4]
+        c.lineWidth=.6+(j%3)*.45
+        c.beginPath();c.arc(0,0,r,a,a+.02+.026*(j%8));c.stroke()
+      }
+      c.fillStyle='#fffeec';c.beginPath();c.arc(0,0,19,0,Math.PI*2);c.fill()
+    })
+    const swirl=mesh(hole,new T.CircleGeometry(4.7,64),new T.MeshBasicMaterial({map:tunnel}),0,0,-.06)
+    const valley=group(hole),windows=[0,1,2].map(()=>group(valley))
+    for(let i=-9;i<=9;i++){
+      const h=.56+Math.abs(i)*.11+.47*Math.sin(10*i)
+      box(valley,black,i*.34,-1.29+h/2,0,.35,h,.06)
+      for(let j=0;j<h*6-1;j++)box(windows[(i+j+10)%3],j%3?sun:blue,i*.34,-1.21+.16*j,.05,.21,.044,.018)
+    }
+    windows.forEach(w=>batch(w))
+    ring(hole,4.64,.075,violet);ring(hole,4.75,.032,sun)
+    ring(hole,5.2,.026,blue)
+    for(let i=0;i<54;i++){
+      const tooth=group(i%3?spin:outer)
+      tooth.rotation.z=i*Math.PI/27
+      box(tooth,i%3?blue:gold,0,i%3?4.43:5,0,.07,i%3?.35:.73,.07).rotation.z=.51
+      if(i%9===0)glow(tooth,0,4.67,.1,0xff4390,2.4,.78)
+    }
+    const gates=[-1,1].map(side=>{
+      const post=group(yard,side*5.6,0,26)
+      box(post,ink,0,.64,0,.54,1.28,.54)
+      box(post,steel,0,1.4,0,.48,.34,.48)
+      const light=box(post,blue,0,1.85,0,.32,.58,.32)
+      pool(post,0,0,2.3,3,0x44ffff,.52,.21)
+      const worker=parts.crew.worker(yard,side===1?3:1)
+      worker.root.position.set(side*5.1,.98,24.15)
+      worker.root.rotation.y=-side*1.84
+      return {light,worker}
+    })
+    const pods=Array.from({length:6},()=>{
+      const p=group(yard)
+      ring(p,.69,.047,violet).rotation.x=-Math.PI/2
+      return p
+    })
+    const crown=group(yard)
+    for(let j=0;j<3;j++){
+      const shield=group(crown)
+      box(shield,gold,0,0,0,.49,.093,.045)
+      glow(shield,0,0,0,0xff9220,.53,.59)
+      shield.position.x=(j-1)*.59
+    }
+    const sparks=Array.from({length:32},(_,i)=>box(yard,i%2?blue:gold,0,0,0,.04,.04,.26))
+    return f=>{
+      yard.visible=!!f
+      if(!f)return
+      const p=f.siege,t=f.time
+      swirl.rotation.z=t*.29
+      windows.forEach((w,i)=>w.visible=i<f.wave||i===f.wave&&!!f.next)
+      const close=f.next&&f.wave===2?Math.min(1,(f.next-t)/2):1
+      hole.scale.setScalar(Math.max(.03,close)*(.98+.021*Math.sin(t*6)))
+      spin.rotation.z=t*.91;outer.rotation.z=-t*1.48
+      for(const [i,spark] of sparks.entries()){
+        const u=(t*.57+i*.387)%1,r=4.65*(1-u*.65)*close
+        spark.position.set(Math.sin(i*25+t)*r,3.75+Math.cos(i*25+t)*r-u*1.8,14+5*u)
+      }
+      for(const [i,o] of gates.entries()){
+        o.light.material=p.hull<35?red:blue
+        o.worker.hands[0].rotation.x=-1.4+.21*Math.sin(5*t+i)
+        o.worker.hands[1].rotation.x=-1.24
+        o.worker.chest.rotation.y=.42*Math.sin(2*t+i)
+      }
+      const boss=f.bots.find(b=>b.chief&&Scrap.live(b))
+      crown.visible=!!boss&&boss.armour>0
+      if(crown.visible){
+        crown.position.set(boss.x,2.72,boss.y)
+        crown.children.forEach((k,i)=>k.visible=i<boss.armour)
+      }
+      pods.forEach((p,i)=>{
+        const b=f.bots[i]
+        p.visible=!!b?.drop
+        if(p.visible)p.position.set(b.x,.17,b.y)
+      })
+    }
+  }
   return (q,s,t)=>{
     root.visible=!!q
     if(!q)return
@@ -20086,9 +20985,13 @@ function createRunView(parts,paint){
     run.visible=phase==='launch'
     night.visible=phase==='blackout'
     gunner.visible=phase==='turrets'
-    finish.visible=phase==='run'||phase==='sprint'
+    const f=phase==='fight'&&q.chapter===6?s.world.town.patrol.fight:null
+    if(f?.siege)stand??=buildStand()
+    stand?.(f?.siege?f:null)
+    const help=f?.siege?.support
+    finish.visible=phase==='run'||phase==='sprint'||!!help
     link.visible=phase==='link'
-    road.visible=run.visible||night.visible||finish.visible
+    road.visible=run.visible||night.visible||finish.visible&&!help
     if(road.visible)arch.position.set(run.visible?252:night.visible?54:phase==='sprint'?227:200,0,14)
     if(run.visible&&!ramps[0].children.length)ramps.forEach((g,i)=>deck(g,s.world.town.ramps[i]))
     if(night.visible){
@@ -20112,6 +21015,15 @@ function createRunView(parts,paint){
     }
     if(finish.visible){
       wall.visible=phase==='run'
+      vin.root.visible=!help
+      allies.forEach((r,i)=>r.base.visible=!help||i===f.wave)
+      if(help){
+        const r=allies[f.wave]
+        r.car.roll=help.x*2.33;r.update(r.car,t,false)
+        r.base.rotation.y=help.dir>0?Math.PI:0
+        r.base.position.set(help.x*help.dir,0,help.y)
+        return
+      }
       race.rival.d=c.x;vin(race,t,false)
       vin.root.rotation.y=Math.PI
       vin.root.position.set(c.x-3,.08,5)
@@ -20169,20 +21081,40 @@ const Campaign=(()=>{
     m.ramps=m.grid=m.jammer=null
     detach()
   }
-  function checkpoint(n){
+  // Keep the storage format compatible with earlier chapter saves. The step
+  // includes its owning chapter so stale metadata can never skip a mission.
+  let savedStep=''
+  const steps={4:['hunt'],5:['run','sprint'],6:['yard0','yard1','yard2','outro']}
+  const names={hunt:'Drone hunt',run:'Escort',sprint:'Final sprint',yard0:'Yard 1/3',yard1:'Yard 2/3',yard2:'Yard 3/3',outro:'Homecoming'}
+  function stepTitle(n){
+    return steps[n]?.includes(savedStep)?names[savedStep]:storySteps[n-1]
+  }
+  function checkpoint(n,step=''){
+    if(s.saved)return
+    savedStep=step
     try{
       if(n)localStorage.setItem('dieselnet.chapter',String(n))
       else localStorage.removeItem('dieselnet.chapter')
+      if(step)localStorage.setItem('dieselnet.step',n+'/'+step)
+      else localStorage.removeItem('dieselnet.step')
+      if(n!==4||step!=='hunt')localStorage.removeItem('dieselnet.sky')
     }catch{}
   }
   function run(n,phase){
-    if(!s.saved)checkpoint(n)
+    checkpoint(n,steps[n]?.includes(phase)?phase:'')
     const q=s.campaign={active:true,chapter:n,phase,time:0,wasDay:s.day}
     if(n===3||n===5){s.day=false;$('lightKey').textContent='Dusk'}
     return q
   }
   function play(name){
     const q=s.campaign
+    // Save before the victory shot. Reloading during dialogue must never
+    // force another fight, jump or blackout run.
+    const earned={recruit:2,armour:3,scorch:4,free:5,ignite:6}[name]
+    if(earned)checkpoint(earned)
+    if(name==='scramble')checkpoint(4,'hunt')
+    if(name==='dead')checkpoint(5,'sprint')
+    if(name==='beyond')checkpoint(6,'outro')
     clearHeld();engine.stopLine();say('')
     q.shot={name,t:0,clip:cuts[name]}
     engine.hit(.35,name==='dead'?48:116,.21)
@@ -20195,10 +21127,17 @@ const Campaign=(()=>{
     District.step(s.world,s.car,0);lotControls()
     return run(n,phase)
   }
-  function fight(n){
+  function fight(n,wave=0){
     startScrap(n===1?'lesson':'final')
     const q=run(n,'fight'),f=currentFight()
     f.chapter=q.chapter
+    if(n===6){
+      s.day=false;$('lightKey').textContent='Dusk'
+      Scrap.startSiege(f,wave)
+      saveWave(f)
+      scrapHud(f);hud()
+      return
+    }
     if(n===5){
       Scrap.startParty(f);Scrap.select(f,3)
       s.world.drift={arc:0,lamp:-1,laps:0,link:0,grace:0,bonus:0,party:f.party}
@@ -20208,9 +21147,33 @@ const Campaign=(()=>{
     }
     play(n===1?'breach':'convoy')
   }
+  function saveWave(f){
+    if(f.siege&&f.siege.saved!==f.wave){
+      f.siege.saved=f.wave
+      checkpoint(6,'yard'+f.wave)
+    }
+  }
+  function defend(wave){
+    detach()
+    s.campaign={chapter:6}
+    fight(6,wave)
+  }
+  function escort(sprint=false){
+    const q=road(5,sprint?'sprint':'run',sprint?200:52,1)
+    q.seconds=sprint?3:12
+    if(sprint)Object.assign(s.car,{nitro:1,bottleLocked:false})
+    engine.beep(630,1200,.35)
+  }
   function chapter(n){
     detach()
     s.briefed=s.metRook=true
+    if(n===4&&savedStep==='hunt'){
+      road(4,'hunt',54,1)
+      return flight()
+    }
+    if(n===5&&['run','sprint'].includes(savedStep))return escort(savedStep==='sprint')
+    if(n===6&&savedStep==='outro')return replay()
+    if(n===6&&savedStep.startsWith('yard'))return defend(Number(savedStep.at(-1)))
     if(n===1||n===5){s.campaign={chapter:n};fight(n)}
     if(n===2){
       road(2,'launch',52,1)
@@ -20237,10 +21200,7 @@ const Campaign=(()=>{
   function resume(){
     if(s.saved){jobs.story();return}
     if(s.campaign?.active){action();return}
-    if(s.campaign?.wasFlight&&storyMission(s)===4){
-      run(4,'hunt')
-      flight()
-    }else chapter(storyMission(s))
+    chapter(storyMission(s))
   }
   function afterFight(f,won){
     // A recovered head delivered on foot also counts as the first chapter.
@@ -20256,10 +21216,10 @@ const Campaign=(()=>{
       s.core=s.tenMil=true;s.story='recruit'
       f.bots[0].core=null
       play('recruit')
+    }else if(f.siege){
+      play('beyond')
     }else{
-      const q=road(5,'run',52,1,0)
-      q.seconds=12
-      engine.beep(630,1200,.35)
+      escort()
     }
     return true
   }
@@ -20267,17 +21227,23 @@ const Campaign=(()=>{
     const q=s.campaign
     q.phase='hunt';q.shot=null
     q.wasFlight=true
+    checkpoint(4,'hunt')
     try{localStorage.setItem('dieselnet.sky','1')}catch{}
     Object.assign(s.car,{vx:0,vy:0,speed:0,spin:0,boosting:false})
     s.rpm=s.load=s.boost=0
     startHunt(false,false,'pump',true)
   }
+  function flightWon(){
+    if(s.campaign?.active&&s.campaign.phase==='hunt'){
+      checkpoint(5)
+      s.campaign.wasFlight=false
+    }
+  }
   function leaveFlight(won){
     const q=s.campaign
     if(!q?.active||q.phase!=='hunt')return
     if(won){
-      q.wasFlight=false
-      try{localStorage.removeItem('dieselnet.sky')}catch{}
+      flightWon()
       play('free')
     }else{
       detach();hud()
@@ -20290,7 +21256,7 @@ const Campaign=(()=>{
     'Pack charged. Get back to the shop before the blackout catches you.',
     'The Order took over Ten Mil. Dodge the shop turrets, then shoot down the drones controlling him.',
     'Ten Mil wired the rally generator to our relay. Keep the drift show running until the convoy gets through!',
-    'The engines are running. Take Rook and Forge home through the portal.'
+    'Get the convoy home. The Order is following it to Diesel N. Defend the shop.'
   ]
   function next(q,n){
     clearHeld()
@@ -20342,7 +21308,7 @@ const Campaign=(()=>{
     if(q.phase==='retry'){
       chapter(q.chapter)
     }else if(q.phase==='link'&&Math.abs(s.car.x)<14&&Math.abs(s.car.y-14)<10){
-      play('beyond')
+      defend(0)
     }else if(q.phase==='turrets'||q.phase==='run'||q.phase==='blackout'||q.phase==='launch')say('Follow the amber gates along Motor Row')
   }
   // Keep each story beat skippable with a single press. Captions and voice
@@ -20379,6 +21345,13 @@ const Campaign=(()=>{
     if(q.phase==='fight'&&m.patrol.fight?.party?.failed){
       retry(q,'Bots cut the power. Hold Attack to protect the relay.')
       return true
+    }
+    if(q.phase==='fight'&&m.patrol.fight?.siege){
+      const f=m.patrol.fight
+      if(f.siege.hull<=0){
+        retry(q,'Bays breached. Retry wave '+(f.wave+1)+' with full power.')
+        return true
+      }
     }
     if(q.phase==='fight')return false
     if(q.phase==='retry'||q.phase==='next')return true
@@ -20442,21 +21415,45 @@ const Campaign=(()=>{
     }
     return !!q.shot
   }
+  function waypoint(q){
+    if(!q?.active||q.shot)return
+    const c=s.car
+    switch(q.phase){
+      case 'launch':return q.boosted?252:c.x<118?118:208
+      case 'blackout':return 54
+      case 'run':return 200
+      case 'sprint':return 227
+      case 'link':if(Math.abs(c.x)>=14||Math.abs(c.y-14)>=10)return 0
+    }
+  }
+  function route(){
+    const x=waypoint(s.campaign)
+    const c=s.car,dx=x-c.x,dy=14-c.y
+    const bearing=Math.atan2(dy,dx)-c.yaw
+    const side=Math.sin(bearing)
+    const dir=Math.cos(bearing)<-.45?'Turn around':Math.abs(side)<.17?'Straight':side<0?'↖ Left':'↗ Right'
+    return dir+' · '+Math.ceil(Math.hypot(dx,dy))+' m'
+  }
   function prompt(q){
     const m=s.world.town,c=m.craft
     if(q.phase==='next')return [orders[q.next],storySteps[q.next-1]]
-    if(q.phase==='retry')return [q.reason,'Retry · R']
+    if(q.phase==='retry')return [q.reason,'Retry']
+    if(q.phase==='fight'&&m.patrol.fight?.siege){
+      const f=m.patrol.fight,b=f.bots.find(b=>b.chief&&Scrap.live(b))
+      const cue=f.next?'Wave clear':b?'Gold visor · '+(b.armour?b.armour+(b.armour===1?' plate':' plates'):'Exposed'):'Hold Attack'
+      return [cue+'  •  '+f.count+'/15  •  Bays '+Math.ceil(f.siege.hull)+'%']
+    }
     if(q.phase==='fight'&&m.patrol.fight?.party){
       const {party,count}=m.patrol.fight
       return ['Hold Attack (J)  •  '+count+'/11   •   Power '+Math.ceil(party.signal)+'%'+(party.assists?'   •   '+party.assists+' drift assists':'')]
     }
     if(q.phase==='fight')return [q.chapter===1?'Hold Attack (J) to take Unit 10’s head':'Break the blockade  /  '+(currentFight()?.count||0)+' of 11']
-    if(q.phase==='launch')return [q.boosted?'Clear Motor Row  /  '+Math.max(0,Math.ceil(252-s.car.x))+' m':'Hold gas straight • Auto nitro on the ramps']
-    if(q.phase==='blackout')return ['Outrun the dark  /  '+Math.ceil(q.wall-s.car.x)+' m behind']
+    if(q.phase==='launch')return [q.boosted?'Finish  /  '+route():'Hold Gas · Auto boost  /  '+route()]
+    if(q.phase==='blackout')return ['Gas + Nitro • '+route()+' • Dark '+Math.ceil(q.wall-s.car.x)+' m behind']
     if(q.phase==='turrets')return ['Dodge red circles  /  '+Math.ceil(q.timer)+'s  /  '+q.shield+' shields']
-    if(q.phase==='run')return ['Escort the convoy  /  06:15:'+String(60-Math.ceil(q.seconds)).padStart(2,'0')]
+    if(q.phase==='run')return ['Escort the convoy  /  '+route()]
     if(q.phase==='sprint')return ['GAS + NITRO NOW  /  '+q.seconds.toFixed(1)+'s']
-    if(q.phase==='link')return Math.abs(s.car.x)<14&&Math.abs(s.car.y-14)<10?['Relay charged','Open portal']:['Drive to the gold ring in the yard']
+    if(q.phase==='link')return waypoint(q)==null?['Last stand • Defend Diesel N','Open portal']:['Gold ring  /  '+route()]
     return ['']
   }
   function hud(){
@@ -20476,17 +21473,25 @@ const Campaign=(()=>{
         red:'SHOP LOCKDOWN   /   TURRETS ARMED',
         scramble:'FORGE FLIES   /   SHOOT 12 DRONES TO FREE TEN MIL',
         convoy:'DRIFT SHOW   /   HOLD ATTACK TO DEFEND THE RELAY',
-        beyond:'THE OTHER SIDE   /   ALL CLEAR'
+        gate:'LAST STAND   /   GET TO THE RING. KEEP THEM OUT OF THE BAYS.',
+        beyond:a.t<3.1?'DIESEL N   /   TUNING FILES RESTORED · 2030':'2030   /   EVERY SHOP HAS A COPY',
+        cinder:'PARKING ENFORCEMENT   /   REASSIGNED TO SANITATION'
       })[a.name]||''
       film.querySelector('b').textContent=who
       film.querySelector('span').textContent=words
       film.style.setProperty('--played',Math.min(1,a.t/d))
     }else if(!bar.hidden){
       const [label,action]=prompt(q)
-      bar.querySelector('b').textContent=q.next?'0'+q.chapter+' COMPLETE   /   NEXT   0'+q.next:'0'+q.chapter+'  /  '+storySteps[q.chapter-1]
+      const pointer=$('guideTurn'),x=waypoint(q)
+      pointer.hidden=x==null
+      if(!pointer.hidden)pointer.style.transform='rotate('+(Math.atan2(14-s.car.y,x-s.car.x)-s.car.yaw)+'rad)'
+      const phase=stepTitle(q.chapter)
+      const name=phase===storySteps[q.chapter-1]?phase:storySteps[q.chapter-1]+' · '+phase
+      bar.querySelector('b').textContent=q.next?'0'+q.chapter+' COMPLETE   /   NEXT   0'+q.next:q.chapter+' / 6   '+name
+      bar.style.setProperty('--chapter',q.chapter)
       bar.querySelector('span').textContent=label
       btn.hidden=!action
-      if(action)btn.textContent=action+' · P'
+      if(action)btn.textContent=action+(matchMedia('(any-pointer:coarse)').matches?'':q.phase==='retry'?' · R':' · P')
     }
   }
   function bind(){
@@ -20497,16 +21502,18 @@ const Campaign=(()=>{
         $('startStory').firstChild.nodeValue='Replay story '
       }
       if(Number.isInteger(n)&&n>1&&n<=6){
-        s.campaign={chapter:n,active:false,wasFlight:n===4&&localStorage.getItem('dieselnet.sky')==='1'}
+        const key=localStorage.getItem('dieselnet.step')
+        savedStep=steps[n]?.find(k=>key===n+'/'+k)||(n===4&&localStorage.getItem('dieselnet.sky')==='1'?'hunt':'')
+        s.campaign={chapter:n,active:false,wasFlight:savedStep==='hunt'}
         s.briefed=s.core=s.tenMil=true;s.fleetUnlocked=n>=3;s.airClear=n>=5
-        $('startStory').firstChild.nodeValue='Resume '+n+'/6 · '+storySteps[n-1]+' '
+        $('startStory').firstChild.nodeValue='Resume '+n+'/6 · '+stepTitle(n)+' '
       }
     }catch{}
     $('act').onclick=action
     $('cutSkip').onclick=exitShot
     $('pauseRun').onclick=()=>{
       pause();lotControls();hud()
-      say('Story paused  /  P to start '+storySteps[storyMission(s)-1])
+      say('Story paused  /  Resume '+stepTitle(storyMission(s)))
     }
     document.addEventListener('keydown',e=>{
       if(!s.campaign?.shot||e.ctrlKey||e.metaKey||e.altKey)return
@@ -20516,7 +21523,7 @@ const Campaign=(()=>{
     },true)
   }
   function replay(){run(6,'link');play('beyond')}
-  return {cuts,hud,bind,leaveFlight,retryRun,update,afterFight,resume,detach,pause,replay}
+  return {cuts,hud,bind,saveWave,leaveFlight,flightWon,retryRun,update,afterFight,resume,detach,pause,replay,stepTitle,waypoint}
 })()
 
 </script>
@@ -21149,6 +22156,12 @@ function createScrapView({T,lot,V,group,mesh,box,ball,cyl,mat,basic,ink,steel,ch
     if(f.mode!=='street'){
       const shake=f.impacts.at(-1)
       const bump=shake?.age<.21?.067*(1-shake.age/.21)*Math.cos(t*148):0
+      if(f.siege){
+        cam.fov=aspect<1?65:52
+        cam.position.set(a.x*.55+1+bump,4.55+bump,a.y+Math.max(6.2,6.45/aspect))
+        cam.lookAt(a.x*.4,1.38,22)
+        return
+      }
       if(f.party){
         cam.fov=aspect<1?65:54
         const back=Math.max(7.3,8.25/aspect)
@@ -21753,6 +22766,100 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
     const x=Math.min(1,Math.max(0,(t-start)/(end-start)))
     return x*x*(3-2*x)
   }
+  // The two former patrol drivers now run a rear loader and a small
+  // municipal tractor. Keep the cab open so the operator is visible.
+  const service=[]
+  function worksRig(kind){
+    const loader=kind==='collection',body=group(lot),frame=group(body),wheels=[]
+    const paint=mat(loader?0x058669:0xf79d16,.09),amber=basic(0xffb72b)
+    const cx=loader?1.86:-.42,roof=loader?2.59:2.53
+    body.name=loader?'Robot collection truck':'Robot sweeper tractor'
+    pool(body,0,0,7,3.8,0,.78,.06)
+    box(frame,ink,0,.56,0,loader?5.64:4.36,.4,1.69)
+    box(frame,paint,cx,1.05,0,1.71,.73,1.79)
+    box(frame,shell,cx,roof,0,1.94,.16,2.02)
+    box(frame,ink,cx-.7,1.88,0,.14,1.35,1.62)
+    for(const side of [-1,1]){
+      for(const u of [-.71,.81])box(frame,paint,cx+u,1.95,.86*side,.09,1.23,.083)
+      box(frame,white,loader?2.74:2.13,1.17,side*.6,.08,.17,.34)
+      box(frame,amber,cx-.25,roof+.18,.76*side,.22,.21,.28)
+      for(const x of loader?[-1.93,-.8,1.93]:[-1.24,1.35]){
+        const r=loader?.49:x<0?.81:.5,z=(loader?.89:.96)*side
+        const pivot=group(body,x,r,z)
+        cyl(pivot,ink,0,0,0,r,.45).rotation.x=Math.PI/2
+        cyl(pivot,loader?chrome:paint,0,0,side*.232,r*.61,.061).rotation.x=Math.PI/2
+        cyl(pivot,steel,0,0,side*.275,r*.31,.08).rotation.x=Math.PI/2
+        if(!loader)for(let k=0;k<12;k++){
+          const q=k*Math.PI/6
+          box(pivot,ink,r*Math.cos(q),r*Math.sin(q),0,.11,r*.29,.49).rotation.z=q
+        }
+        box(frame,paint,x,2*r+.12,z,2*r+.15,.1,.6)
+        batch(pivot)
+        wheels.push({r,pivot})
+      }
+    }
+    // Ceramic helmet, lit visor, forearms and steering wheel.
+    ball(frame,shell,cx,1.69,0,.24,.35,.31)
+    ball(frame,shell,cx+.06,2.18,0,.25,.27,.253)
+    ball(frame,glass,cx+.18,2.18,0,.207,.226,.254)
+    box(frame,mint,cx+.349,2.21,0,.087,.055,.35)
+    const wheel=new T.TorusGeometry(.24,.036,6,16)
+    mesh(frame,wheel,ink,cx+.47,1.73,0).rotation.y=1.57
+    for(const d of [-1,1]){
+      cyl(frame,mint,cx+.03,2.14,d*.248,.079,.036).rotation.x=1.57
+      box(frame,shell,cx+.23,1.73,d*.261,.43,.135,.154)
+      ball(frame,ink,cx+.461,1.73,d*.248,.09,.09,.09)
+    }
+    const beacon=glow(body,cx-.25,roof+.23,0,0xffa21f,2.28)
+    const tool=group(body)
+    if(loader){
+      box(frame,paint,-.88,1.92,0,3.58,2,2.07)
+      box(frame,shell,-.88,2.75,0,3.6,.17,2.11)
+      box(frame,ink,-2.68,1.65,0,.07,1.45,1.65)
+      for(const d of [-1,1]){
+        box(frame,mint,-.87,1.35,d*1.04,3.55,.114,.033)
+        for(let k=0;k<5;k++)box(frame,steel,-2.41+k*.74,2.02,d*1.055,.08,1.68,.13)
+        box(frame,amber,-2.736,1.92,d*.93,.067,1.81,.155)
+      }
+      tool.position.set(-2.77,1.36,0)
+      box(tool,steel,0,-.51,0,.18,1.29,1.59)
+      box(tool,mat(0x22583c),-.17,-.71,0,.59,.85,1.21)
+      box(tool,mint,-.17,-.3,0,.61,.09,1.24)
+      for(const d of [-1,1])cyl(tool,ink,-.28,-1.12,d*.59,.12,.12).rotation.x=1.57
+    }else{
+      box(frame,paint,1.24,1.12,0,1.79,.83,1.44)
+      box(frame,black,2.14,1.14,0,.1,.72,.72)
+      for(let i=0;i<4;i++)box(frame,chrome,2.2,.924+i*.12,0,.03,.051,.67)
+      cyl(frame,black,.74,1.99,.52,.077,1.26)
+      box(frame,steel,2.28,.61,0,.79,.16,1.23)
+      tool.position.set(2.55,.336,0)
+      cyl(tool,ink,0,0,0,.3,2.74).rotation.x=1.57
+      for(let i=0;i<12;i++){
+        const q=i*Math.PI/6
+        box(tool,i%2?steel:amber,.29*Math.cos(q),.29*Math.sin(q),0,.082,.098,2.7).rotation.z=q
+      }
+    }
+    batch(frame);batch(tool)
+    return {body,update(b,t){
+      body.position.set(b.x,District.ground(b.x,b.y),b.y)
+      body.rotation.y=-b.yaw
+      for(const {pivot,r} of wheels)pivot.rotation.z=-b.roll/r
+      beacon.material.opacity=.24+.61*Math.max(0,Math.sin(8*t))
+      const phase=b.tipTime||0
+      tool.rotation.z=loader?-2.35*(ease(phase,.12,1.32)-ease(phase,1.95,3.12)):b.roll*4.3
+    }}
+  }
+  function showWorks(m,cam,t){
+    for(const rig of service)if(rig)rig.body.visible=false
+    if(!m.peace||!m.patrol.fleet)return
+    for(const b of m.patrol.fleet){
+      if(Math.hypot(cam.position.x-b.x,cam.position.z-b.y)>134)continue
+      const i=b.service==='collection'?0:1
+      const rig=service[i]??=worksRig(b.service)
+      rig.body.visible=true
+      rig.update(b,t)
+    }
+  }
   const stage=group(root),driver=crew.worker(stage,2),paper=group(stage)
   pool(stage,-.54,0,1.27,.86,0,.78)
   const slip=mesh(paper,plane,new T.MeshBasicMaterial({map:texture(256,320,c=>{
@@ -21851,8 +22958,41 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
   // These share the palette of the foot patrol. A low interceptor, a
   // wedge-shaped armoured truck and a six-wheel EMP carrier enter in order.
   const response=[[],[],[]]
+  // A hit folds the struck end or door into the chassis. Leave the axles
+  // and opposite panels at full size. Reuse the rest pose on reassignment.
+  function bodywork(frame,len){
+    const panels=[]
+    const wear=[0,0,0,0]
+    return dents=>{
+      if(wear.every((v,i)=>v===dents[i]))return
+      if(!panels.length)for(const part of frame.children){
+        if(!part.isMesh)continue
+        // Unbatched boxes may still share geometry with the entire scene.
+        part.updateMatrix()
+        if(part.geometry.index){
+          part.geometry=part.geometry.clone().applyMatrix4(part.matrix)
+          part.position.set(0,0,0);part.scale.setScalar(1);part.rotation.set(0,0,0)
+        }
+        const pos=part.geometry.attributes.position
+        panels.push({pos,rest:pos.array.slice()})
+      }
+      for(let i=0;i<4;i++)wear[i]=dents[i]
+      for(const {pos,rest} of panels){
+        for(let j=0;j<rest.length;j+=3){
+          const x=rest[j],y=rest[j+1],z=rest[j+2]
+          const end=Math.max(0,Math.abs(x)-len+1.04)*wear[x>0?0:1]
+          const door=Math.max(0,1-Math.abs(x)/1.56)*Math.max(0,Math.abs(z)-.18)*wear[z>0?2:3]
+          pos.array[j]=x-Math.sign(x)*end*.52
+          pos.array[j+1]=y+Math.sin(x*7+y*3+z*4)*(.108*end+.065*door)
+          pos.array[j+2]=z-Math.sign(z)*door*.46
+        }
+        pos.needsUpdate=true
+      }
+    }
+  }
   function rig(type){
     const rig=group(lot),frame=group(rig),lights=[],wheels=[]
+    frame.name=Pursuit.names[type]+' body'
     const heavy=type===2,armour=type!==0
     const finish=heavy?black:armour?steel:shell
     const len=heavy?2.53:2.17,width=armour?1.01:.935
@@ -21920,7 +23060,7 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
     box(health,black,0,0,0,1.86,.15,.023)
     const meter=box(health,mint,0,0,.018,1.8,.086,.016)
     const spark=glow(rig,0,1.54,0,0xff8538,4,.9)
-    return {rig,wheels,lights,gate,zap,health,meter,spark}
+    return {rig,wheels,lights,gate,zap,health,meter,spark,crumple:bodywork(frame,len)}
   }
   // One pooled stencil for the squad. The fixed outer edge is the hit
   // radius. The inner ring closes on the same deadline as the HUD.
@@ -21977,11 +23117,38 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
       }
     }
   }
+  let laneMarker
+  function markLane(){
+    const arrow=group(lot),road=group(arrow),board=group(arrow)
+    arrow.name='Roadblock escape lane'
+    // The raised arrows point across the road. The matching green arrows
+    // on the asphalt point forward down the unobstructed lane.
+    box(board,basic(0x09172a),0,0,0,.14,.922,3.48)
+    for(const j of [-1,1]){
+      box(board,mint,-.079,j*.434,0,.038,.057,3.48)
+      for(let i=0;i<3;i++){
+        box(board,mint,-.091,j*.16,-1.03+i,.04,.15,.57).rotation.x=j*.71
+        box(road,mint,1.4-i*3,0,j*.67,1.99,.047,.24).rotation.y=j*.742
+      }
+    }
+    batch(road);batch(board)
+    return {arrow,place(b,t){
+      const {dx,dy,side,gap}=b.block
+      arrow.visible=true
+      arrow.position.set(b.x,District.ground(b.x,b.y),b.y)
+      arrow.rotation.y=-Math.atan2(dy,dx)
+      board.position.y=3.1+.08*Math.sin(t*6)
+      board.scale.z=-side
+      road.position.set(0,.172,((gap.y-b.y)*dx-(gap.x-b.x)*dy))
+    }}
+  }
   function showResponse(s,cam,t){
     const m=s.world.town,impact=m.heat?.after
+    if(laneMarker)laneMarker.arrow.visible=false
     if(stencil||m.heat?.emp||impact)(stencil??=createStencil())(m.heat)
     const used=[0,0,0]
     for(const b of m.heat?.units||[]){
+      if(b.block&&!b.leave)(laneMarker??=markLane()).place(b,t)
       const models=response[b.type],i=used[b.type]++
       const o=models[i]??=rig(b.type)
       const floor=District.ground(b.x,b.y),age=b.portal||0
@@ -21997,7 +23164,8 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
       o.rig.position.set(b.x,floor+drop+(b.disabled?.9*Math.sin(vanish*Math.PI):vanish*3.67),b.y)
       o.rig.rotation.set(b.disabled?vanish*6.28:0,-b.yaw,0,'YXZ')
       const k=Math.min(1,(1.08-age)*3.4,2-2*vanish)
-      o.rig.scale.set(k*(1-b.damage*.0017),k,k)
+      o.rig.scale.setScalar(k)
+      o.crumple(b.dents)
       for(const {pivot} of o.wheels)pivot.rotation.z=-b.roll
       o.lights.forEach(({bar,beam},j)=>{
         bar.visible=beam.visible=!b.disabled&&(Math.floor(t*7+b.seq)+j)%2===0
@@ -22028,6 +23196,7 @@ function createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batc
   return (s,cam,aspect,t)=>{
     const p=s.world.town.patrol,a=s.car
     showGrizzly(s.world.town.grizzly,t)
+    showWorks(s.world.town,cam,t)
     showResponse(s,cam,t)
     const fight=s.world.town.walk&&!s.hunt&&p.fight
     carried.visible=false
@@ -23871,7 +25040,8 @@ function createShowroom(canvas) {
   wave.rotation.x=Math.PI/2
   const shopTeam=group(lot)
   const team=Banter.crew.map(person=>{
-    const f=crew.worker(shopTeam,person.i)
+    const f=crew.worker(shopTeam,person.i,false,false,false,true,true)
+    f.root.name=person.role
     f.root.position.set(person.x,.963,person.y)
     const label=texture(512,96,g=>{
       g.fillStyle='#0d1221';g.fillRect(0,0,512,96)
@@ -24505,49 +25675,39 @@ function createShowroom(canvas) {
       }
       if(shopTeam.visible)team.forEach((f,i)=>{
         const p=Banter.crew[i],talking=wreck.town.dialog?.person===p
+        f.expression(t,talking)
         f.tag.visible=talking||District.distance(foot,p)<2.5
-        f.head.rotation.y=Math.max(-1,Math.min(1,Math.atan2(foot.x-p.x,foot.y-p.y)))
-        f.head.rotation.x=talking?.147*Math.sin(t*13):0
-        f.hands[0].rotation.x=talking?-1.12+.226*Math.cos(t*8):0
+        const phase=t*1.65+i*2.57,breath=Math.sin(phase)
+        const attention=THREE.MathUtils.smoothstep(5-District.distance(foot,p),0,3)
+        const look=Math.atan2(foot.x-p.x,foot.y-p.y)
+        const yaw=attention*look+(1-attention)*(.43*breath+(i%2?-.42:.42))
+        const wave=talking?1:attention*Math.max(0,Math.cos(phase*.62))**3
+        const hand=i%2,side=hand?1:-1
+        f.chest.rotation.set(.035+.026*breath,.57*yaw,.047*Math.cos(phase*.55))
+        f.head.rotation.set(talking?.124*Math.sin(t*11):.054*breath,.43*yaw,-.06*wave)
+        f.hands[hand].rotation.set(-wave*(talking?.89:1.68),0,side*wave*.47)
+        f.elbows[hand].rotation.set(-.55*wave,0,side*wave*.51*Math.sin(t*8))
+        f.hands[1-hand].rotation.x=.12*breath-.24*wave
+        f.elbows[1-hand].rotation.x=-.38*(1+Math.cos(phase*.57))
       })
       walker.root.visible=!!foot
       footShadow.visible=!!foot&&!wreck.town.patrol.fight
       if(foot){
-        const rag=foot.ragdoll,weight=rag?.weight||0,amp=rag?0:Math.min(1,foot.speed/5)
+        const rag=foot.ragdoll,weight=rag?.weight||0
         const height=rag?.hip.y??.964,air=Math.max(0,height-.964)+(foot.lift||0)
         const turn=rag?Math.atan2(rag.s,rag.c)-foot.yaw:0
         const yaw=foot.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*weight
-        const run=foot.run||0,jump=!!foot.jumpV,climb=foot.mantle
-        const sink=.124*Math.sin(Math.PI*(foot.landed||0)/.19)
-        const lift=jump||climb?0:amp*(.026+run*.047)*Math.cos(2*foot.stride)
+        const jump=!!foot.jumpV,climb=foot.mantle
         // Keep the camera and contact shadow on raised walking surfaces,
         // even while the player's boots leave the deck during a jump.
         const deck=foot.deck||0,support=deck||(jump||climb?0:foot.lift||0)
-        walker.root.position.set(foot.x,foot.ground+.964+(height-.964)*weight+(foot.lift||0)+lift-sink,foot.y)
+        walker.root.position.set(foot.x,foot.ground+.964+(height-.964)*weight+(foot.lift||0),foot.y)
         walker.root.rotation.set(0,Math.PI/2-yaw,0,'YXZ')
         footShadow.position.set(foot.x,foot.ground+support+.11,foot.y)
         footShadow.rotation.set(-Math.PI/2,Math.PI/2-yaw,0,'YXZ')
         footShadow.scale.set(1.5,1.5+weight*1.6,1)
         footShadow.material.opacity=.74/(1+air-support)
-        walker.chest.rotation.x=rag?rag.pitch*weight:climb?.51:amp*(.11+.21*run)+sink
-        walker.chest.rotation.y=amp*.14*Math.sin(foot.stride)
-        walker.chest.rotation.z=0
-        for(const [i,{thigh,shin,ankle}] of walker.legs.entries()){
-          shin.rotation.y=shin.rotation.z=ankle.rotation.y=ankle.rotation.z=0
-          // Two-link leg solve. Return the boot high, then plant it through
-          // the support phase. Running adds a short flight between contacts.
-          const phase=foot.stride+i*Math.PI,limb=rag?.limbs[i]
-          const swing=Math.sin(phase),recovery=Math.max(0,Math.cos(phase))
-          const reach=amp*(.26+.182*run)*swing
-          const drop=.84+lift-sink-amp*((.14+.255*run)*recovery+.121*swing*swing)
-          const bend=Math.acos(Math.min(1,Math.hypot(drop,reach)/.84))
-          thigh.rotation.x=limb?limb.thigh*weight:climb?-1.33+i*.79:jump?-.38-i*.84:-Math.atan2(reach,drop)-bend
-          thigh.rotation.z=(i?1:-1)*weight*.29
-          shin.rotation.x=limb?limb.shin*weight:jump||climb?1.07:bend*2
-          ankle.rotation.x=limb?0:-(thigh.rotation.x+shin.rotation.x)*(1-.7*recovery)
-          walker.hands[i].rotation.x=limb?limb.arm*weight:climb?-1.9+climb.t:jump?-.69+i*.76:amp*(.42+.28*run)*swing
-          walker.elbows[i].rotation.x=limb?limb.bend*weight:climb?-.32:-.39*run*(1-.36*swing)
-        }
+        crew.move(walker,foot)
         if(walking){
           footCamera(s,aspect,dt,shake)
           walker.root.visible=!s.firstPerson
@@ -24605,7 +25765,17 @@ function createShowroom(canvas) {
       seeThroughRamp(foot||a)
       if(foot?.ragdoll){
         const r=foot.ragdoll
-        walker.hands.forEach((arm,i)=>arm.rotation.z=(i?1:-1)*r.weight*(.72+.32*Math.sin(8*r.age+i)))
+        const loose=Math.tanh((r.head.vy-r.hip.vy)*.16)*r.weight
+        walker.head.rotation.set(.39*loose+.25*r.weight,-.33*r.weight*Math.sin(6*r.age),0)
+        walker.hands.forEach((arm,i)=>{
+          const limb=r.limbs[i]
+          arm.rotation.z=(i?1:-1)*r.weight*(.68+.45*Math.tanh((limb.hand.vy-limb.elbow.vy)*.29))
+        })
+      }else if(foot&&!f&&!foot.sky&&!foot.dive&&!foot.swim){
+        // Keep the gaze level through a sprint and look down to find the edge.
+        walker.head.rotation.x=foot.mantle?.22:-.74*walker.chest.rotation.x
+        walker.head.rotation.y=-.71*walker.chest.rotation.y
+        if(foot.jumpV)walker.hands.forEach((arm,i)=>arm.rotation.z=(i?1:-1)*(.35+.43*Math.max(0,Math.min(1,-foot.jumpV/6))))
       }
     }else if(room.visible){
       const f=s.fight,b=f.players[1],finishing=f.mode==='truck'
@@ -25183,7 +26353,7 @@ function startScrap(mode,powered=false){
   const power=mode==='final'&&powered===true
   if(mode==='replay'){Campaign.replay();return}
   if(mode==='briefing'){openStory();return}
-  if(mode==='final'&&!power&&s.campaign?.chapter!==5)return
+  if(mode==='final'&&!power&&![5,6].includes(s.campaign?.chapter))return
   if(mode==='bench'&&(!atCounter()||s.tenMil))return
   wake();finishDelivery()
   if(s.atlas)closeMap()
@@ -25275,12 +26445,16 @@ function scrapStep(f,input,dt){
     f.canStand??=(x,y)=>Wreck.clearFooting(s.world,x,y,true)
   }
   Scrap.step(f,a,input.attack&&!a.ragdoll,dt)
+  if(f.siege)Campaign.saveWave(f)
   if(f.mode!=='street'){
     const v=f.truck
     Object.assign(s.car,{x:v?.x??-16,y:v?.y??26,roll:s.car.roll+(v?dt*45:0)})
     s.load=v?.8:0;s.rpm=v?3200:800
   }
   for(const e of f.events){
+    if(e.type==='backup'){
+      engine.beep(164,215,.35);engine.hit(.44,72,.63)
+    }
     if(e.type==='blast'){
       Wreck.blast(s.world,a,e)
       if(e.radius>1)engine.hit(.84,75,.42)
@@ -25372,6 +26546,7 @@ function scrapHud(f){
   $('scrapStage').textContent=f.power?'God mode  '+f.count+'/11':street?(s.saved?'Community service':'Street patrol'):
     f.chapter===1?(f.next?'1/6 · Unit 10 recovered':'1/6 · Break-in  '+f.count+'/2'):
     f.chapter===5?'5/6 · Drift defence  '+f.count+'/11':
+    f.siege?'6/6 · Last stand  '+f.count+'/15':
     f.mode==='lesson'?'Protect Ten Mil  '+f.count+'/2':
     f.mode==='final'?'Defend shop  '+f.count+'/11':
     Scrap.titles[f.wave]+'   '+f.down+'/'+f.bots.length
@@ -25380,7 +26555,7 @@ function scrapHud(f){
   $('scrapCombo').textContent=f.power?'Rockets • '+Math.round(s.world.town.walk.lift)+' m • Invincible':
     f.score+' pts'+(f.chain?'  /  ×'+f.chain:'')+(action?'  /  '+action:'')
   // Voice replay follows the caption clock even after mute, resume or a delayed decode.
-  const script=f.bench?benchLines:f.handoff?briefing:f.mode==='final'&&f.time<11.6?gloveLines:null
+  const script=f.bench?benchLines:f.handoff?briefing:f.mode==='final'&&!f.party&&f.time<11.6&&(!f.siege||f.siege.opening)?gloveLines:null
   const time=f.bench||f.handoff||f.time
   const i=script?.findLastIndex(([mark])=>mark<=time)
   if(script&&!f.handoff){
@@ -26137,7 +27312,7 @@ let flightTap
 document.addEventListener('pointerup',e=>{
   if(e.pointerType!=='touch'||Bindings.open)return
   if(e.isPrimary&&!e.target.closest('#flightPanel'))return
-  const b=e.target.closest('#footAction,#quickJump,#footJump,#aimKey,#runKey,#quickDrive,#weaponBar button,#quickRocket,#quickGrenade,#loadout,#ram,#flightPanel button:not([data-hold])')
+  const b=e.target.closest('#footAction,#quickJump,#footJump,#dodgeKey,#loadGun,#pulse,#aimKey,#runKey,#quickDrive,#weaponBar button,#quickRocket,#quickGrenade,#loadout,#ram,#flightPanel button:not([data-hold])')
   if(!b||b.disabled||!b.contains(document.elementFromPoint(e.clientX,e.clientY)))return
   if(currentFight()?.airLink&&(b.id==='footJump'||b.id==='runKey'))return
   if(b.closest('#flightPanel'))flightTap={button:b,time:performance.now(),x:e.clientX,y:e.clientY}
@@ -26483,6 +27658,7 @@ const taps=new Set()
 let toastUntil=0,clock=0
 function say(msg,duration=2,hazard=false){
   $('toast').classList.toggle('hazard',hazard)
+  $('toast').classList.remove('driveWelcome')
   $('toast').textContent=msg;toastUntil=clock+duration
 }
 function enable(on=true){
@@ -26733,7 +27909,7 @@ function storyPrompt(fight){
   const m=s.world?.town,b=$('storyNext')
   if(s.campaign?.chapter&&!s.campaign.active&&!s.saved&&s.mode==='lot'&&!m.arrival&&!fight&&!s.hunt&&!s.atlas&&!s.garage&&!m.tow&&!m.craft&&!m.race&&!m.dance&&!m.patrol.ticket){
     b.hidden=false;b.dataset.step='Story '+storyMission(s)+' / 6'
-    b.firstChild.textContent='Resume '+storySteps[storyMission(s)-1]
+    b.firstChild.textContent='Resume '+Campaign.stepTitle(storyMission(s))
     return
   }
   b.hidden=!s.guiding||s.saved||s.tenMil||s.mode!=='lot'||!!(fight||s.hunt||s.atlas||s.garage||s.air.shot>=0||
@@ -26870,6 +28046,7 @@ function finishDelivery(){
   s.load=0
   lotControls();showStrip(false);follow(false)
   say('Drive now  /  P or Map for Story  •  E to walk',4)
+  $('toast').classList.add('driveWelcome')
 }
 $('driveNow').onclick=()=>{finishDelivery();wake()}
 $('peaceDrive').onclick=()=>{
@@ -27075,7 +28252,7 @@ function openMap(){
   $('atlas').hidden=false
   const mission=storyMission(s)
   $('storyMap').firstChild.nodeValue=s.saved?'Story complete ':s.briefed?
-    'Story '+mission+'/6 · '+storySteps[mission-1]+' ':'Story / 2030 '
+    'Story '+mission+'/6 · '+Campaign.stepTitle(mission)+' ':'Story / 2030 '
   $('linkKey').textContent=s.world.town.walk?.god?'Disconnect':'Drone link'
   drawAtlas($('routeMap').getContext('2d'),true)
 }
@@ -27485,7 +28662,7 @@ function endPass(){
 $('rotorSkip').onclick=endPass
 $('rotorWatch').onclick=beginPass
 function startHunt(ace=false,rush=false,weapon=s.hunt?.weapon||s.shotgun||'pump',guided=!!s.hunt?.guided){
-  if(s.mode!=='lot'||s.world.town.patrol.ticket)return
+  if(s.mode!=='lot'||s.world.town.patrol.ticket||s.hunt?.combat&&s.hunt.phase==='won')return
   wake();clearHeld();say('');drag=null
   engine.quietCrowd()
   if(!s.hunt)s.lotHint=$('hint').textContent
@@ -27508,7 +28685,7 @@ function startHunt(ace=false,rush=false,weapon=s.hunt?.weapon||s.shotgun||'pump'
     rush?fire+' the centre drone when the links turn gold. Drop all three in one shot.':
     ace?fire+' to fire. Stop 24 drones before two photos leak. Jam to cut through shields.':
     fire+' drones to protect Neel. Three photos lose. '+(weapon==='pump'?'Tight spread, five shots.':'Wide spread, two quick shots.')
-  $('hint').textContent='Aim with mouse or arrows  •  Click or Space to fire  •  F reload  •  R retry'
+  $('hint').textContent=guided?'Aim at gold pods • F reload • E jam • Esc land':'Aim with mouse or arrows  •  Click or Space to fire  •  F reload  •  R retry'
   huntHud()
 }
 function leaveHunt(){
@@ -27530,6 +28707,7 @@ function shoot(){
     if(g.phase==='play'&&g.reload&&!g.cool)engine.shotgun(g.weapon,'empty')
     return
   }
+  if(g.combat&&g.phase==='won')Campaign.flightWon()
   engine.shotgun(g.weapon)
   if(g.reload)engine.shotgun(g.weapon,'load')
   if(shot.hit){
@@ -27600,6 +28778,7 @@ function huntHud(){
   if(g.combat){
     $('scoop').hidden=true
     const win=g.phase==='won'
+    if(win)$('hint').textContent='Skyline complete  •  Restore Ten Mil to continue'
     $('huntTitle').textContent=win?'Control signal broken':'Emergency landing'
     $('huntDetail').textContent=win?tally+' • Restore Ten Mil to protect the convoy.':
       g.down+' / 12 down • Shoot the flashing drones first. Jam clears every incoming bolt.'
@@ -27754,7 +28933,7 @@ window.addEventListener('keydown',e=>{
     if(e.repeat)return
     if(key==='m')$('audio').click()
     if(key==='escape'||key==='n'||key==='h')leaveHunt()
-    else if(key==='r')startHunt(s.hunt.ace,s.hunt.rush)
+    else if(key==='r'&&(!s.hunt.combat||s.hunt.phase==='lost'))startHunt(s.hunt.ace,s.hunt.rush)
     else if(key==='f')$('loadGun').click()
     else if(key==='e')$('pulse').click()
     else if(key===' ')shoot()
