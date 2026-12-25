@@ -1020,6 +1020,10 @@ body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
  #atlas #districtOptions button{min-height:25px}
  #atlas #destinations{gap:3px}
 }
+/* Keep Cliff Jump and Resume in view on short landscape phones. */
+@media(max-height:350px){
+ #atlas #stops button,#atlas #resume{min-height:26px}
+}
 
 /* Persistent X4 instrument and flight inputs. The left stick remains free. */
 #flightPanel{
@@ -1046,39 +1050,31 @@ body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
  #lot.piloting #driftTip{display:none}
  main:has(#lot.piloting) #nitro{bottom:calc(var(--edgeY) + var(--pad) + 9px);left:5%;right:auto}
 }
-@media(max-height:545px){
- #flightPanel{width:166px;bottom:3%;gap:3px;padding:4px}
- #flightPanel button{font-size:10px;min-height:clamp(28px,9svh,36px)}
- #flightPanel strong{font-size:13px;padding:2px 0}
- #pilotHelp{font-size:10px}
- main:has(#lot.piloting) #nitro{bottom:3%;left:5%;right:auto;min-height:34px}
-}
 #lot.piloting #flightPanel{bottom:max(11%,68px)}
-#flightPanel #levelKey:first-child{grid-column:1/-1}
 @media(max-height:580px){
- #lot.piloting #flightPanel{bottom:3%;width:172px}
- #lot.piloting #flightPanel button{min-height:clamp(26px,8svh,36px)}
- #lot.piloting #flightPanel strong{font-size:12px}
+ #lot.piloting #flightPanel{bottom:3%;width:172px;gap:3px;padding:4px}
+ #lot.piloting #flightPanel button{min-height:clamp(26px,8svh,36px);font-size:10px}
+ #lot.piloting #flightPanel strong{font-size:12px;padding:2px 0}
  #lot.piloting #flightPanel kbd{display:none}
+ #pilotHelp{font-size:10px}
+ @media(orientation:landscape){
+  main:has(#lot.piloting) #nitro{bottom:4%;left:4%;right:auto;min-height:34px}
+ }
 }
-@media(max-height:415px) and (orientation:landscape){
- #lot.piloting #flightPanel{grid-template-columns:repeat(3,1fr);width:245px;right:1%}
- #flightPanel :is(#bailKey,#canopyKey){grid-column:auto}
- #flightPanel #pilotHelp{grid-column:1/-1}
+@media(max-height:580px) and (orientation:landscape) and (any-pointer:coarse){
+ main:has(#lot.piloting) #nitro{left:calc(var(--pad) + 9%)}
+ #lot.piloting .details{display:none}
 }
 @media(min-width:651px) and (min-height:751px){
  #atlas{grid-template-columns:minmax(0,1fr) max(265px,26%)}
  #destinations,#stops{gap:4px}
  #destinations button{min-height:clamp(30px,4.65svh,49px)}
 }
-@media(max-height:545px){
- main:has(#lot.piloting) #nitro{left:calc(var(--pad) + 9%);bottom:4%}
-}
 @media(min-width:901px) and (min-height:581px){
  #lot.piloting #flightPanel{bottom:calc(5% + 54px)}
 }
 @media(max-height:415px) and (orientation:landscape){
- #lot.piloting #flightPanel{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:165px}
+ #lot.piloting #flightPanel{width:165px;right:1%}
  #lot.piloting #flightPanel button{min-height:clamp(25px,8.6svh,37px)}
  #flightPanel :is(#bailKey,#canopyKey){grid-column:1/-1}
  #lot.piloting .details{display:none}
@@ -1334,7 +1330,7 @@ body:has(#storyNext:not([hidden])) #lot :is(#pit,#jump,#flip){display:none}
     <div><b>Badlands Towing &amp; Recovery</b><span id="towStage"></span></div>
     <button id="skipTow">Skip <kbd>Enter</kbd></button>
   </div>
-  <button id="nitro" data-hold="nitro" title="Hold Shift to boost, release to recharge" hidden>Nitro <kbd>Shift</kbd></button>
+  <button id="nitro" data-hold="nitro" title="Hold Shift for up to 10 seconds of boost. Release to refill in 7 seconds." hidden>Nitro <kbd>Shift</kbd></button>
   <div id="stripHud" hidden>
     <div id="trackKeys"><button id="stripExit">Exit <kbd>E</kbd></button><button id="stripRetry">Retry <kbd>R</kbd></button><button id="rivalView">Driver</button></div>
     <div id="raceClock"><small id="raceName">DIESEL N • 1/4 MILE</small><b id="raceTime"></b>
@@ -3023,9 +3019,21 @@ const District=(()=>{
     return {terrain:true,flying:true,x:a.fromX,y:a.fromY,z,vz,distance:0}
   }
   function terrainFlight(w,a,dt,jump,ramp){
+    if(jump.recovery)return winchToShore(w,a,jump,dt)
     jump.z+=jump.vz*dt-gravity*dt*dt*.5
     jump.vz-=gravity*dt
     jump.distance=distance(jump,a)
+    // The bed is up to four metres below the lake. Catch the wheels at the
+    // surface, then bring this same truck back with its damage intact.
+    if(jump.z<=lake.h&&shore(a.x,a.y)<0){
+      const target=dryBank(a),m=w.town
+      jump.recovery={x:a.x,y:a.y,target,time:0,duration:1+target.distance/26}
+      m.diveSplash={x:a.x,y:a.y,time:m.time}
+      m.notice='Badlands  /  Nice boat. Winching you out.'
+      w.shake=.6
+      w.events.push({kind:'splash',force:7})
+      return winchToShore(w,a,jump,0)
+    }
     a.height=jump.z-a.ground
     const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
     if(a.height>(ramp?.h||0)){
@@ -3136,6 +3144,36 @@ const District=(()=>{
     const nx=shore(x+.1,y)-shore(x-.1,y),ny=shore(x,y+.1)-shore(x,y-.1)
     const length=Math.hypot(nx,ny)
     return length?{x:nx/length,y:ny/length}:{x:1,y:0}
+  }
+  function dryBank(a){
+    // Choose the shortest pull to open beach, clear of the pier, cliff
+    // platform and the mountain boundary. All candidates sit on flat sand.
+    let best
+    for(let i=0;i<96;i++){
+      const q=i*tau/96,r=lakeRadius(q)+10
+      const x=lake.x+r*Math.cos(q),y=lake.y+r*Math.sin(q)
+      if(Math.hypot(x,y)>limit-8||shore(x,y)<7||Math.hypot(x-dock.x,y-dock.y)<18||
+          x<cliff.lip+8&&Math.abs(y-cliff.y)<16)continue
+      const d=Math.hypot(x-a.x,y-a.y)
+      if(!best||d<best.distance)best={x,y,distance:d}
+    }
+    return best
+  }
+  function winchToShore(w,a,jump,dt){
+    const pull=jump.recovery,p=pull.target
+    pull.time+=dt
+    const t=ramp((pull.time-.35)/pull.duration)
+    a.x=pull.x+(p.x-pull.x)*t;a.y=pull.y+(p.y-pull.y)*t
+    const turn=Math.atan2(p.y-pull.y,p.x-pull.x)-a.yaw
+    a.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*6))
+    a.vx=a.vy=a.speed=a.spin=a.lean=a.pitch=a.barrel=a.steer=jump.vz=0
+    surface(a)
+    jump.z=Math.max(lake.h,a.ground+(t===1?0:.02))
+    a.height=jump.z-a.ground
+    if(t===1){
+      a.summitJump=null;a.bounce=.5;a.reverse=false
+      w.town.notice='Badlands  /  Back on dry ground.'
+    }
   }
   const dock={x:350,y:92,yaw:Math.PI/4}
   const chief={x:-18,y:-9.2}
@@ -3452,13 +3490,42 @@ const District=(()=>{
     site.update(0)
     return site
   }
+  // Scenic heavy recoveries stay independent of the two towable RV calls.
+  // Local +Y points off the shoulder. The tractor and trailer pivot together
+  // about the outside tires, taking their traffic contacts with them.
+  const heavySites=[
+    {kind:'liner',x:223,y:-7,yaw:Math.PI},
+    {kind:'tanker',x:446,y:25,yaw:-.6}
+  ]
+  function recoveryClearing(x,y){
+    return heavySites.some(site=>Math.hypot(site.x-x,site.y-y)<16)
+  }
+  function rollover({kind,x,y,yaw}){
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    const position=(p,u,v)=>{p.x=x+u*c-v*s;p.y=y+u*s+v*c;return p}
+    const rig=position({rv:true,yaw},1,-5.5)
+    const load=[-8,-1.8,4.4].map(u=>({u,rv:true,yaw}))
+    const site={kind,x,y,yaw,rig,load,elapsed:0,tilt:Math.PI/2,update(actor,dt){
+      const d=distance(actor,site)
+      if(d>140)site.elapsed=0 // Already outside the rendered radius.
+      else if(site.elapsed||d<42)site.elapsed=Math.min(14,site.elapsed+dt)
+      const tilt=Math.PI/2*(1-ramp((site.elapsed-2)/11))
+      site.tilt=tilt
+      const offset=1.23*(1-Math.cos(tilt))+2.1*Math.sin(tilt)
+      for(const p of load)position(p,p.u,offset)
+    }}
+    site.update(site,0)
+    return site
+  }
   function create(active){
     const cars=Array.from({length:10},(_,i)=>({t:i*97,damage:0,dents:[0,0,0,0],reverse:i%2===0,wrecker:i===2||i===7,...route(i*97,i%2===0)}))
     cars.push({t:970,damage:0,dents:[0,0,0,0],ridge:true,wrecker:true,...ridgeRoute(970)})
     const sites=[recoverySite(301,41,1.04,0),recoverySite(503,-51,Math.PI,5)]
+    const rollovers=heavySites.map(rollover)
     const stops=life.populate(cars)
     const rtvs=ridge.create()
-    return {cars,sites,stops,rtvs,traffic:[...cars,...sites.flatMap(s=>[s.rig,s.rv]),...rtvs],
+    return {cars,sites,rollovers,stops,rtvs,
+      traffic:[...cars,...sites.flatMap(s=>[s.rig,s.rv]),...rtvs,...rollovers.flatMap(s=>[s.rig,...s.load])],
       mudLap:0,mudNext:null,
       parking:parking.concat(deliveryRun.parking.filter(p=>p.index!==active),showcase,bikes,summit.parking)
         .map(p=>({yaw:0,...p,ground:ground(p.x,p.y),vx:0,vy:0,spin:0,height:0,roll:0,damage:0,dents:[0,0,0,0]})),
@@ -3495,6 +3562,7 @@ const District=(()=>{
     m.canWatch=m.distanceToDance<24&&(m.walk||a.speed<=1)&&!a.airborne&&!a.rollout
     m.time=(m.time||0)+dt
     for(const site of m.sites)site.update(m.time)
+    for(const site of m.rollovers)site.update(m.craft||listener,dt)
     life.step(w,a,dt)
     ridge.step(m,a,dt)
     for(const b of m.cars){
@@ -3545,7 +3613,7 @@ const District=(()=>{
     m.near=m.walk&&!m.walk.usedGlove&&distance(actor,chief)<3.95?'chief':distance(actor,dock)<21?'boat':distance(actor,port)<10?'quad':null
     m.swap=null
     let closest=m.walk?Math.min(4.8,distance(a,m.walk)):8
-    if(a.speed<3&&!a.airborne&&!a.hover&&!a.hop&&!a.rollout&&!a.summitJump){
+    if(a.speed<3&&!a.height&&!a.airborne&&!a.hover&&!a.hop&&!a.rollout&&!a.summitJump&&!a.roof&&w.stunt?.phase!=='ramp'){
       for(const p of m.parking){
         if(p.display&&(!m.walk||actor.y>0||actor.y< -14.96||Math.abs(actor.x)>16))continue
         const d=distance(actor,p)
@@ -3554,7 +3622,7 @@ const District=(()=>{
     }
   }
   return {ridge,cliff,dance,turnout,clearing,rocks,office,chief,waves,water,lake,lakeRadius,shore,shoreNormal,port,dock,spur,buoys,crates,rings,board,sail,N,side,heights,spacing,ground,trailY,limit,open,blocks,roads,gates,nodes,length,trail,peak,summit,
-    places,parking,showcase,bikes,depot,delivery,create,step,surface,distance,onRing,heading,radius}
+    places,parking,showcase,bikes,depot,delivery,create,step,surface,distance,onRing,heading,radius,recoveryClearing}
 })()
 if(typeof module!=='undefined')module.exports=District
 
@@ -4207,7 +4275,7 @@ const Wreck=(()=>{
     const special=trick==='climb'||trick==='glide'
     if(!special&&trick!=='roll'&&trick!=='flip')return false
     const a=w.bodies[0]
-    if(a.airborne||a.rollout||a.hop||a.summitJump||w.stunt?.phase==='ramp')return false
+    if(a.roof||a.airborne||a.rollout||a.hop||a.summitJump||w.stunt?.phase==='ramp')return false
     if(special?(trick==='climb'?a.spec?.id!=='fan':a.spec?.id!=='veneno'):!a.spec?.electric)return false
     if(trick==='climb'&&(Math.abs(a.x)>10||a.y<4||a.y>44||Math.cos(a.yaw+Math.PI/2)<.99))return false
     const dx=Math.cos(a.yaw),dy=Math.sin(a.yaw)
@@ -4218,7 +4286,9 @@ const Wreck=(()=>{
       const nx=y-v,ny=u-x,closing=-(dx*nx+dy*ny)
       if(closing>1e-6)reach=Math.min(reach,((a.x-x)*nx+(a.y-y)*ny-7*Math.hypot(nx,ny))/closing)
     }
-    const clear=(x,y,h)=>Math.hypot(x,y)<town.limit-5&&!town.blocks.some(b=>Math.abs(x-b.x)<b.w/2+3&&Math.abs(y-b.y)<b.d/2+3&&b.h+1>h)&&!buildings.some(([cx,cy,w,d,top])=>
+    const clear=(x,y,h)=>Math.hypot(x,y)<town.limit-5&&
+      (town.shore(x,y)>=3||h>.15&&town.ground(x,y)+h>town.lake.h+.4)&&
+      !town.blocks.some(b=>Math.abs(x-b.x)<b.w/2+3&&Math.abs(y-b.y)<b.d/2+3&&b.h+1>h)&&!buildings.some(([cx,cy,w,d,top])=>
       h<top+1&&Math.abs(cx-x)<w*.5+2.65&&Math.abs(cy-y)<d*.5+2.65)
     if(!clear(a.x,a.y,start))return false
     // Sample takeoff and descent against the shop, including the cab radius.
@@ -4377,6 +4447,7 @@ const Wreck=(()=>{
         j.phase='air'
         a.vx=j.lateral
         a.vh=19.2
+        a.rampRoll=a.rampTrim=0
         a.airborne=true
       }
     }else if(j.phase==='air'){
@@ -4386,7 +4457,18 @@ const Wreck=(()=>{
         a.vh-=14*dt
         a.height+=a.vh*dt
         j.distance=r.lip-a.y
-        a.pitch+=((a.vh>0?.034:.017)*a.vh-a.pitch)*dt*5
+        // Leave time to level out. A late input must never snap an inverted
+        // truck upright at touchdown or change the landing coordinates.
+        const left=(a.vh+Math.sqrt(a.vh*a.vh+28*Math.max(0,a.height)))/14
+        if(!j.rollDir&&a.rampRoll&&left>1){
+          j.rollStart=j.time;j.rollDir=a.rampRoll;j.rollTime=Math.min(1.47,left-.13)
+        }
+        if(j.rollDir){
+          const u=clamp((j.time-j.rollStart)/j.rollTime,0,1)
+          a.barrel=u===1?0:j.rollDir*2*Math.PI*u*u*(3-2*u)
+        }
+        const trim=(a.rampTrim||0)*Math.min(1,left*2)
+        a.pitch+=((a.vh>0?.034:.017)*a.vh+trim-a.pitch)*dt*5
       }
       j.peak=Math.max(j.peak,a.height)
       if(a.height<=0){
@@ -4884,7 +4966,7 @@ const Wreck=(()=>{
       if(!i){
         const range=Math.hypot(a.x,a.y)
         const coast=town.shore(a.x,a.y)
-        if(coast<3&&!a.airborne&&(!a.summitJump?.flying||a.height<.25)){
+        if(coast<3&&!a.airborne&&!a.summitJump?.flying){
           const {x:nx,y:ny}=town.shoreNormal(a.x,a.y)
           const inward=Math.min(0,a.vx*nx+a.vy*ny)
           if(inward< -4){damage(w,a,a.x-nx,a.y-ny,-inward*.66);alert(w,'wall',-inward)}
@@ -5258,19 +5340,129 @@ if(typeof module!=='undefined')module.exports=Wreck
 <script>
 // Each ride owns its bottle. Holding through empty cannot pulse the boost.
 const Nitro=(()=>{
+  const duration=10,recharge=7
   function step(a,input,dt,allowed=true){
     const was=a.boosting
     a.nitro??=1
     if(!input.nitro&&a.nitro>=.15)a.bottleLocked=false
     a.boosting=!!(allowed&&input.nitro&&!input.brake&&!a.bottleLocked&&a.nitro>0)
-    a.nitro=Math.min(1,Math.max(0,a.nitro+dt*(a.boosting?-1/3:1/7)))
+    // Snap accumulated floating point error at both endpoints. This keeps
+    // the final powered tick and first fully charged tick frame-rate stable.
+    const level=a.nitro+(a.boosting?-dt/duration:dt/recharge)
+    a.nitro=level<1e-10?0:level>1-1e-10?1:level
     if(a.nitro<=0)a.bottleLocked=true
     a.surge=(a.surge||0)+(Number(a.boosting)-(a.surge||0))*(1-Math.exp(-dt*6))
     return a.boosting&&!was
   }
-  return {step}
+  return {step,duration,recharge}
 })()
 if(typeof module!=='undefined')module.exports=Nitro
+
+</script>
+<script>
+// A port is [local x, y, z, elevation, scale]. Road models face -X.
+// Port coordinates belong to the moving chassis, including its roll and dents.
+function twinJets(x,y,z,pitch=0,size=1){
+  return [[x,y,-z,pitch,size],[x,y,z,pitch,size]]
+}
+function createBoostView(T,glow,lot){
+  // Parked vehicles clone the base model. Keep the live exhaust separate
+  // so switching vehicles never leaves fire on a parked clone.
+  const mount=new T.Group()
+  mount.matrixAutoUpdate=false
+  lot.add(mount)
+  const jets=[]
+  const pipe=new T.CylinderGeometry(1,1,1,12,16,true).translate(0,.5,0).rotateZ(-Math.PI/2)
+  // One shared tube. Animate the gas along its axis so the flame breaks up
+  // towards the tip but stays pinned to the tailpipe, even at low frame rates.
+  function build(){
+    const root=new T.Group()
+    mount.add(root)
+    const uniforms={clock:{value:0},plasma:{value:0},fade:{value:0}}
+    const material=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,side:T.DoubleSide,uniforms,
+      vertexShader:`
+        uniform float clock;
+        varying float along, ripple, rim;
+        void main(){
+          float u=position.x;
+          along=u;
+          float f=clock*38.-u*16.;
+          float a=atan(position.z,position.y);
+          ripple=sin(f+a*3.)*.58+cos(f*1.67-a*2.)*.42;
+          float r=(.079+.137*sin(3.14159*sqrt(u)))*(1.-u*u);
+          vec2 centre=vec2(.095+sin(f*.61)*.067,.086*cos(f*.7))*u*u;
+          vec3 p=vec3(u*2.28,centre+position.yz*r*(1.+.43*u*ripple));
+          vec4 view=modelViewMatrix*vec4(p,1.);
+          rim=abs(dot(normalize(normalMatrix*normal),normalize(view.xyz)));
+          gl_Position=projectionMatrix*view;
+        }`,
+      fragmentShader:`
+        uniform float plasma,fade;
+        varying float along,ripple,rim;
+        void main(){
+          float v=along*(1.+.24*ripple)+.19*(1.-rim);
+          vec3 tip=mix(vec3(1.,.16,.025),vec3(.42,.21,1.),plasma);
+          vec3 mid=mix(vec3(1.,.68,.12),vec3(.06,.73,1.),plasma);
+          vec3 color=mix(vec3(.89,1.,1.),mid,smoothstep(.18,.44,v));
+          color=mix(color,tip,smoothstep(.42,.74,v));
+          color=mix(vec3(.18,.45,1.),color,smoothstep(.0,.145,v));
+          gl_FragColor=vec4(color,fade*(1.-smoothstep(.53,1.,v))*(.56+.44*rim));
+        }`
+    })
+    const flame=new T.Mesh(pipe,material)
+    flame.frustumCulled=false
+    root.add(flame)
+    const halo=glow(root,.53,0,0,0xff7617,1.54)
+    const embers=new T.BufferGeometry()
+    embers.setAttribute('position',new T.BufferAttribute(new Float32Array(6*9),3))
+    const sparks=new T.LineSegments(embers,new T.LineBasicMaterial({
+      color:0xffb03a,transparent:true,depthWrite:false,blending:T.AdditiveBlending
+    }))
+    sparks.frustumCulled=false
+    root.add(sparks)
+    return {root,uniforms,halo,sparks}
+  }
+  return (body,ride,t)=>{
+    const parent=body?.boostMount||body
+    const power=ride?.boosting?1:Math.min(1,(ride?.surge||0)**2)
+    const ports=power>.035&&parent?.boostPorts
+    mount.visible=!!ports?.length
+    if(!mount.visible)return
+    parent.updateWorldMatrix(true,false)
+    lot.updateWorldMatrix(true,false)
+    mount.matrix.copy(lot.matrixWorld).invert().multiply(parent.matrixWorld)
+    mount.matrixWorldNeedsUpdate=true
+    const cold=!!parent?.plasma
+    for(let i=0;i<Math.max(jets.length,ports?.length||0);i++){
+      const {root,uniforms,halo,sparks}=jets[i]??=build()
+      if(!ports?.[i]){root.visible=false;continue}
+      const [x,y,z,pitch=0,k=1]=ports[i]
+      root.visible=true
+      const phase=t+i*1.723
+      root.position.set(x,y,z)
+      root.rotation.z=pitch
+      const pulse=.96+.115*Math.sin(phase*25)+.081*Math.sin(phase*47)
+      root.scale.set(power*k*pulse,k*Math.sqrt(power),k*Math.sqrt(power))
+      uniforms.clock.value=phase
+      uniforms.fade.value=power
+      uniforms.plasma.value=+cold
+      halo.material.opacity=.74*power*pulse
+      halo.material.color.setHex(cold?0x19bcff:0xff7617)
+      const dots=sparks.geometry.attributes.position
+      sparks.material.color.setHex(cold?0x75eaff:0xffb03a)
+      sparks.material.opacity=power*.84
+      for(let j=0;j<9;j++){
+        const q=(phase*(2.65+.07*j)+j*.618)%1
+        const angle=j*2.4+phase*2.27
+        const h=q*(.37+.29*Math.sin(angle)),l=q*q*Math.cos(angle)*.58
+        dots.setXYZ(2*j,.37+q*2.8,h,l)
+        dots.setXYZ(2*j+1,.37+q*2.8+(1-q)*.39,h+.018,l*1.12)
+      }
+      dots.needsUpdate=true
+    }
+  }
+}
 
 </script>
 <script>
@@ -5319,13 +5511,14 @@ const Motor = (() => {
   function park(index=0){
     return {spec:fleet[index],battery:1,effect:0,cool:0,intensity:0,phase:0,hop:0,ground:0,slope:0,bank:0,hover:0,lift:0,mud:0,summitJump:null,tracks:[0,0],x:0,y:0,vx:0,vy:0,yaw:0,spin:0,gear:1,rpm:800,speed:0,slip:0,
       points:0,chain:0,grace:0,hit:0,reverse:false,burn:0,spinRoll:0,launch:0,
+      roof:null,handHeld:false,nitro:1,bottleLocked:false,boosting:false,surge:0,
       steer:0,slide:0,angle:0,spool:0,shift:0,lean:0,pitch:0,bounce:0,rollout:0}
   }
   function drive(car,input,tune,dt){
     const c=Math.cos(car.yaw), s=Math.sin(car.yaw)
     car.fromX=car.x;car.fromY=car.y
     let forward=car.vx*c+car.vy*s, side=-car.vx*s+car.vy*c
-    const hand=input.hand&&!car.spec.electric, gas=input.gas||car.boosting, brake=input.brake, steer=+input.right-+input.left
+    const hand=input.hand&&!car.spec.electric, gas=input.gas||car.boosting, brake=input.brake, steer=(input.right||0)-(input.left||0)
     const id=car.spec.id
     const rollTap=input.hand&&!car.handHeld
     car.handHeld=!!input.hand
@@ -5352,7 +5545,11 @@ const Motor = (() => {
           jump.rollBuffer=.32
         }
         car.lean+=(-steer*.32-car.lean)*(1-Math.exp(-dt*4.5))
-      }else car.lean+=((car.spec.electric?0:-.16*steer)-car.lean)*dt*5
+      }else{
+        car.rampTrim=(Number(!!gas)-Number(!!brake))*.21
+        car.rampRoll=rollTap&&Math.abs(steer)>.15?-Math.sign(steer):0
+        car.lean+=((car.spec.electric?0:-.16*steer)-car.lean)*dt*5
+      }
       car.rpm+=((gas?tune.limit*.91:1300)-car.rpm)*dt*3
       car.slip=car.slide=car.chain=0
       return
@@ -5506,7 +5703,9 @@ const Motor = (() => {
       Math.min(tune.limit,engine()+(gas?400:0)+(hand&&gas?1300:0)+car.launch*1800)
     car.rpm+=(target-car.rpm)*(1-Math.exp(-dt*11))
   }
-  return {read,tunes,fleet,park,drive,fire:(a,launch)=>!a.summitJump&&moves.fire(a,launch)}
+  // Off-road hops measure height from the road plane. Starting one on a
+  // roof or its access ramp would put the chassis back inside the building.
+  return {read,tunes,fleet,park,drive,fire:(a,launch)=>!a.summitJump&&!(a.roof&&a.spec.offroad)&&moves.fire(a,launch)}
 })()
 if(typeof module!=='undefined') module.exports=Motor
 
@@ -6631,6 +6830,16 @@ function drawStreetPlan(g,s,scale,full){
     g.fillStyle='#963036';g.fillRect(-4,-1,8,.31)
     g.restore()
   }
+  for(const {kind,rig,load,tilt} of m.rollovers){
+    const bed=load[1],width=2.5+1.6*Math.sin(tilt)
+    g.save();g.translate(bed.x,bed.y);g.rotate(bed.yaw)
+    g.fillStyle='#526079';g.fillRect(-10,-1.25,5.8,2.5)
+    g.fillStyle=kind==='liner'?'#aab9c8':'#eeeae0';g.fillRect(-4,-width/2,13,width)
+    g.fillStyle='#76899d'
+    for(let x=-3;x<9;x+=kind==='liner'?1:3)g.fillRect(x,-width/2,.17,width)
+    g.restore()
+    line([rig,bed],'#f0363e',.66);wrecker(rig)
+  }
   for(const c of m.cars){
     if(c.wrecker){wrecker(c);continue}
     g.save();g.translate(c.x,c.y);g.rotate(c.yaw)
@@ -7301,6 +7510,26 @@ const Art=(()=>{
       ctx.strokeStyle=v?'#fff189':'#37ffce';ctx.lineWidth=.6
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(end.x,end.y);ctx.stroke()
       ctx.beginPath();ctx.arc(end.x,end.y,v?3:7,0,Math.PI*2);ctx.stroke()
+    }
+    const boosting=w.town.craft||s.car
+    if(full&&!w.town.walk&&boosting.boosting){
+      const cold=w.town.craft||boosting.spec.ev||boosting.spec.electric
+      const jets=boosting.spec?.bike||boosting.id==='ski'?[0]:[-.58,.58]
+      ctx.save()
+      ctx.translate(boosting.x,boosting.y)
+      ctx.rotate(boosting.yaw)
+      for(const z of jets){
+        const x=jets.length===1?-1.1:-2.4
+        const reach=2.9+.68*Math.cos(w.town.time*39+z*3)
+        const g=ctx.createLinearGradient(x,0,x-reach,0)
+        g.addColorStop(0,'#fff')
+        g.addColorStop(.44,cold?'#15ebff':'#ffbd26')
+        g.addColorStop(1,cold?'#6946f933':'#ff350055')
+        ctx.fillStyle=g
+        ctx.beginPath();ctx.moveTo(x,z-.25);ctx.lineTo(x-1,z-.45)
+        ctx.lineTo(x-reach,z);ctx.lineTo(x-1,z+.45);ctx.lineTo(x,z+.25);ctx.fill()
+      }
+      ctx.restore()
     }
     w.bodies.forEach((a,i)=>{
       ctx.save();ctx.translate(a.x,a.y);ctx.rotate(a.yaw)
@@ -10158,6 +10387,13 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
     return o
   })
   const shadow=pool(lot,0,0,8,7,0,.66)
+  // Local +X is forward on the water and aircraft models.
+  const thrust=createBoostView(T,glow,lot)
+  quad.boostPorts=twinJets(-2.87,.37,.61,Math.PI,1.36)
+  board.boostPorts=twinJets(-.63,.078,1.08,Math.PI,.7)
+  boat.boostPorts=twinJets(-3.47,.224,.61,Math.PI-.11,1.34)
+  ski.boostPorts=[[-1.69,.192,0,Math.PI-.095,.94]]
+  for(const p of [quad,board,boat,ski])p.plasma=true
   return (m,cam,t,aspect,orbit)=>{
     const c=m.craft,fly=c?.flying,wet=c&&!fly
     const surf=m.time||0,boarding=c?.id==='board'
@@ -10192,6 +10428,7 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
       water.uniforms.boat.value.set(c.x-dx*reach,c.y-dy*reach,dx*power,dy*power)
     }else water.uniforms.boat.value.set(0,0,0,0)
     const inside=c?.id==='quad'&&c.cockpit
+    if(!c)thrust(null,null,t)
     board.visible=!!boarding;quad.visible=!boarding&&!inside
     if(cockpit)cockpit.root.visible=!!inside
     for(const [p,id] of [[board,'board'],[quad,'quad'],[boat,'boat'],[ski,'ski']]){
@@ -10235,6 +10472,7 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
       const tilt=boarding?-.034:-.09
       p.position.set(c.x,c.h+(fly&&!c.grounded?.15*Math.sin(t*3):0),c.y)
       p.rotation.set(c.lean+c.roll,-c.yaw,c.grounded?0:fly?tilt*c.forward/37+.017*Math.cos(t*4):c.pitch,'YXZ')
+      thrust(p,inside?null:c,t)
       skater.chest.rotation.z=c.lean*.71
       skater.head.rotation.y=-c.spin*.135
       const portrait=Math.max(0,1-aspect)
@@ -11448,6 +11686,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     if(Math.hypot(x,z)-D.radius(Math.atan2(z,x))<21)return
     const u=x/D.spacing+D.N,v=z/D.spacing+D.N
     const size=3.2+random()*8
+    if(D.recoveryClearing(x,z))return // Consume the size roll to preserve other groves.
     patchAt(u,v).trees.push({x,y,z,size})
     // Shade the ground below the crown without individual shadow draws.
     for(let j=Math.floor(v);j<=Math.ceil(v);j++)for(let i=Math.floor(u);i<=Math.ceil(u);i++){
@@ -11901,6 +12140,9 @@ function buildExotic(p,spec,{T,V,group,mesh,box,cyl,beam,mat,basic,batch,glow,pa
   for(let i=-12;i<=12;i++)box(base,steel,L+.081,tail-.242,i*endZ*.071,.027,.213,.012).rotation.x=.219
   for(let i=-4;i<=4;i++)box(base,carbon,L+.017,.182,i*.179,.452,.156,.033).rotation.z=.28
   const flames=[],wingParts=[],fans=[]
+  p.boostMount=base
+  base.boostPorts=fan?twinJets(L+.21,.458,.357):ev?twinJets(L+.14,.32,.6):[]
+  base.plasma=ev||fan
   function pipe(x,y,z,r,up=false){
     for(const [finish,d,offset] of [[chrome,r,0],[black,r*.787,.016]]){
       if(up)cyl(base,finish,x,y+offset,z,d,.547)
@@ -11908,6 +12150,8 @@ function buildExotic(p,spec,{T,V,group,mesh,box,cyl,beam,mat,basic,batch,glow,pa
     }
     const nozzle=group(base,x+(up?0:.09),y+(up?.274:0),z)
     if(!up)nozzle.rotation.z=-Math.PI/2
+    const tip=nozzle.position
+    base.boostPorts.push([tip.x,tip.y,tip.z,up?Math.PI/2:0,pg?.72:1])
     const fire=cyl(nozzle,accent,0,.365,0,.009,.73,r*.85)
     glow(nozzle,0,.177,0,diesel?0xff7720:brightColor,.444,.8)
     flames.push(nozzle)
@@ -12012,7 +12256,7 @@ function buildExotic(p,spec,{T,V,group,mesh,box,cyl,beam,mat,basic,batch,glow,pa
     base.position.y=lift+(rally?.17*power:0)+A*Math.sin(wheelie)
     base.rotation.z=-wheelie
     for(const item of flames){
-      item.visible=!!flare
+      item.visible=!!flare&&!a.boosting
       item.scale.y=.76+.27*Math.sin(t*91)
     }
     for(const o of fans)o.rotation.x=-t*(5+power*40)
@@ -12038,6 +12282,9 @@ function buildBike(body,spec,{T,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,g
   const carbon=mat(0x191e27,.27),visor=mat(0x193752,.45),gold=mat(0xf7a542,.38)
   const front=group(body,-.72),rear=group(body,.72),frame=group(body),rider=group(body)
   rider.userData.occupant=true
+  body.boostMount=frame
+  frame.boostPorts=ev?twinJets(.79,.826,.145,.06,.53):[[.75,mx?.715:.536,.216,mx?.32:.16,.81]]
+  frame.plasma=ev
   const hubs=[],r=mx?.355:.319
   const tube=(p,m,a,b,w)=>beam(p,m,V(...a),V(...b),w)
   for(const fork of [front,rear]){
@@ -12166,6 +12413,7 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     if(!tracked)mesh(person.root,new T.TorusGeometry(.21,.023,6,20),ink,0,.31,.36).rotation.x=-.3
   }
   function loader(p){
+    p.boostPorts=twinJets(1.7,1.04,.52,.14,.77)
     const arm=group(p,1.16,2.02,0),boom=group(arm,-1.16,-2.02,0)
     const bucket=group(boom,-2.01,.49,0),q=SVLProfile
     const beltMount=group(p),belts=[],hubs=[],pistons=[]
@@ -12467,6 +12715,12 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     const y=tank?1.72:high?1.93:classic?.94:1.19,base=high?1.15:tank?.9:classic?.175:.39
     const color=display?mat(0x710919,.29):classic?coal:snow,edge=classic?chrome:color
     const end=tank?-.45:length,front=-length
+    p.boostPorts=tank?twinJets(-.456,3.2,1.087,Math.PI/2,1.27):
+      twinJets(length+.168,base+.062,.658,.074,high?1.24:1)
+    if(!tank)for(const [x,h,z] of p.boostPorts){
+      cyl(p,chrome,x-.143,h,z,.098,.289).rotation.z=Math.PI/2
+      cyl(p,ink,x,h,z,.076,.018).rotation.z=Math.PI/2
+    }
     const back=tank?-.55:camper?.61:high?1.01:.244,cowl=tank?-2.036:-1.11
     const roof=y+(tank?.99:classic?.62:.834),w=1.01
     const roll=wheels(p,axles,r,high?1.12:tank?1.01:.91,classic?coal:chrome,high||tank,tank)
@@ -12584,6 +12838,8 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     const senna=id==='senna',ev=id==='tesla',wing=rs||drift||senna
     const paint=rs?grey:drift?blue:bug?mat(0x0767dc,.27):lambo?mat(0x98e513,.18):senna?orange:crimson
     const r=.35,axles=[-1.35,1.35],l=ev?2.23:lambo?2.48:senna?2.38:bug?2.33:2.26
+    p.boostPorts=twinJets(l+.175,lambo?.587:senna?.7:.353,lambo||senna?.127:.6,.035)
+    p.plasma=ev
     const h=rs||drift?1.32:lambo?1.114:1.2,front=lambo?.432:drift?.63:.53
     const waist=rs?.897:drift?.868:.784,tail=rs?.848:drift?.976:lambo?.93:.873
     const roll=wheels(p,axles,r,.866,rs?crimson:bug?silver:coal,false)
@@ -12693,6 +12949,8 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
   }
   // Wedge roof, stadium lamps, twin deck speakers and snap-off valances.
   function interceptor(p){
+    p.plasma=true
+    p.boostPorts=twinJets(1.66,1.627,.528,.033,1.35)
     const axles=[-1.79,1.79],roll=wheels(p,axles,.51,1.02,steel,true)
     const pink=basic(0xff188f),cyan=basic(0x358dff),strobes=[]
     shell(p,[[-2.91,.93,1.22,1.17],[-2.75,1.065,1.29,1.23],[-1.51,1.08,1.42,1.35],
@@ -12731,6 +12989,7 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
   }
   // Topsy tribute. Tractor only, with the near service door open in the showroom.
   function topsy(p){
+    p.boostPorts=twinJets(.021,3.412,1.027*.772,Math.PI/2,1.33)
     const axles=[-2.27,1.62,2.91],roll=wheels(p,axles,.56,1.03,chrome,true,true)
     const graphite=mat(0x1e2429,.19),alloy=mat(0xa8a89f,.3)
     const mast=group(p),guard=group(p),hatch=group(p,-2.96,2.042,.813)
@@ -13096,6 +13355,183 @@ function createRecoveryTruck({T,scene,V,group,mesh,box,beam,cyl,mat,basic,ink,gl
     batch(worker)
     return {base,body,lead,worker}
   }
+  // Two fixed job sites share the heavy rotator design. Create them on
+  // approach, then reuse their geometry when a new trip restarts the lift.
+  const jobs=new Map()
+  function heavyRecovery(site){
+    const root=group(scene),rig=group(root,1,0,-5.5),pivot=group(root,0,0,1.23)
+    const semi=group(pivot,0,0,-1.23),white=mat(0xf5f1e7,.16),lamps=[]
+    // Sample across the full wheelbase, not the nearest terrain triangle.
+    const {x,y,yaw}=site,c=Math.cos(yaw),s=Math.sin(yaw)
+    const h=(u,v)=>District.ground(x+u*c-v*s,y+u*s+v*c)
+    const slope=Math.atan((h(5,-5.5)-h(-3,-5.5))/8),bank=Math.atan((h(0,-5.5)-h(0,0))/5.5)
+    const grade=h(0,-5.5)-Math.sin(bank)*5.5
+    root.position.set(x,grade,y)
+    root.rotation.set(bank,-yaw,slope,'YZX')
+    function axle(body,u){
+      box(body,steel,u,.55,0,.18,.19,2.05)
+      for(const side of [-1,1]){
+        disc(body,ink,u,.55,side*.99,.55,.47)
+        disc(body,chrome,u,.55,side*1.23,.327,.055)
+        disc(body,steel,u,.55,side*1.27,.17,.06)
+      }
+    }
+    function cab(body,u,colour){
+      box(body,colour,u,1.6,0,2.24,1.83,2.35)
+      box(body,glass,u,2.78,0,2.18,1.04,2.33)
+      box(body,colour,u,3.35,0,2.28,.14,2.39)
+      box(body,colour,u-2,1.72,0,1.83,1.14,1.65)
+      box(body,chrome,u-2.96,1.63,0,.13,1.6,1.52)
+      box(body,ink,u-3.04,1.66,0,.05,1.37,1.37)
+      for(let k=-4;k<=4;k++)box(body,silver,u-3.08,1.66,k*.14,.055,1.39,.037)
+      box(body,chrome,u-3.03,.68,0,.21,.46,2.44)
+      for(const d of [-1,1]){
+        box(body,colour,u-1.95,1.28,d*.98,1.83,.29,.48)
+        box(body,bright,u-2.89,1.28,d*.99,.05,.23,.39)
+        for(const k of [-1,1])box(body,colour,u+k,2.79,d*1.12,.12,1.1,.12)
+        box(body,chrome,u-.91,2.68,d*1.33,.18,.42,.16)
+        box(body,chrome,u,.68,d*1.16,1.84,.11,.29)
+        box(body,steel,u+.54,2.09,d*1.18,.32,.072,.055)
+        box(body,steel,u,1.1,d*1.18,1.38,.27,.18)
+        box(body,chrome,u,1.1,d*1.28,1.42,.11,.06)
+        cyl(body,chrome,u+.87,2.17,d*1.21,.085,3.35)
+        box(body,beacon,u-1,3.46,.75*d,.19,.09,.25)
+      }
+      axle(body,u-1.92)
+    }
+    // Tractor, fifth wheel, tri-axle semi-trailer.
+    box(semi,ink,-2,.79,0,17,.35,1.28)
+    cab(semi,-8.7,site.kind==='liner'?steel:paint)
+    for(const u of [-6.76,-5.53,3.91,5.11,6.31])axle(semi,u)
+    box(semi,silver,1,1.21,0,12.28,.24,2.46)
+    if(site.kind==='liner'){
+      box(semi,silver,1,2.69,0,12.25,2.84,2.44)
+      // Vent rows in the aluminum panels, drawn as one texture per model.
+      const vents=mat(0xd8e4ef,.11)
+      vents.map=texture(1024,256,g=>{
+        g.fillStyle='#cdd5db';g.fillRect(0,0,1024,256)
+        g.fillStyle='#142335'
+        for(let row=0;row<6;row++)for(let i=0;i<48;i++)
+          g.fillRect(i*21+10,24+row*31+(row>=3?33:0),15,13)
+      })
+      for(const d of [-1,1]){
+        mesh(semi,plane,vents,1,2.7,d*1.225,12.22,2.79).rotation.y=d<0?Math.PI:0
+        for(let u=-5;u<=7;u+=1.5)box(semi,chrome,u,2.68,1.23*d,.058,2.89,.05)
+        for(const h of [1.39,2.7,4.06])box(semi,chrome,1,h,d*1.23,12.23,.09,.06)
+      }
+      mesh(semi,plane,vents,7.14,2.69,0,2.39,2.67).rotation.y=Math.PI/2
+      box(semi,steel,7.16,2.67,0,.08,2.83,.09)
+    }else{
+      // Pneumatic bulk tank with tapered discharge hoppers and an access rail.
+      cyl(semi,white,1,2.61,0,1.2,11.74,1.2,24).rotation.z=Math.PI/2
+      for(const u of [-4.87,6.87])
+        mesh(semi,new T.SphereGeometry(1,20,10),white,u,2.61,0,.58,1.2,1.2)
+      for(const u of [-3.11,-.48,2.15]){
+        cyl(semi,white,u,1.66,0,1.19,1.95,.27)
+        cyl(semi,steel,u,.61,0,.26,.24)
+        cyl(semi,steel,u,3.83,0,.33,.18)
+      }
+      for(const u of [-4.1,-1.55,1,3.55,6.1]){
+        cyl(semi,silver,u,2.61,0,1.225,.12,1.225,24).rotation.z=Math.PI/2
+        box(semi,chrome,u,4.03,.42,.047,.63,.05)
+      }
+      box(semi,chrome,1,4.34,.42,10.23,.068,.068)
+      box(semi,chrome,.72,.72,-.69,9.75,.14,.14)
+    }
+    for(const d of [-1,1]){
+      for(let k=0;k<11;k++)box(semi,k%2?bright:red,-4.71+k*1.12,1.21,d*1.24,.68,.081,.029)
+      box(semi,red,7.16,1.22,d*.91,.066,.18,.43)
+    }
+    batch(semi)
+    pool(root,-2,1,25,8,0,.85,.07)
+    // Badlands tandem rotator, extended outriggers, and alternating amber bar.
+    cab(rig,-1.83,white)
+    box(rig,ink,.86,.73,0,6.87,.34,1.64)
+    box(rig,white,2,1.68,0,5.45,1.05,2.45)
+    for(const u of [1.13,2.36,3.59])axle(rig,u)
+    for(const d of [-1,1]){
+      mesh(rig,plane,wrap,2,1.69,d*1.23,4.71,.96).rotation.y=d<0?Math.PI:0
+      for(const u of [-.39,4.4]){
+        box(rig,steel,u,.75,d*1.61,.31,.34,2.17)
+        cyl(rig,boom,u,.82,d*2.63,.16,1.47)
+        cyl(rig,steel,u,.11,d*2.63,.33,.19)
+        box(rig,beacon,u,1.56,d*2.63,.27,.1,.27)
+      }
+      for(let j=0;j<6;j++)box(rig,yellow,-.25+j*.87,1.13,d*1.24,.097,.075,.063)
+      const lamp=box(root,beacon,-.55,3.58,-5.5+d*.56,.39,.22,.98)
+      const flare=glow(root,-.55,3.77,-5.5+d*.85,0xff9613,3.45,.91)
+      lamp.userData.side=flare.userData.side=d
+      lamps.push(lamp,flare)
+    }
+    box(rig,ink,-1.55,3.46,0,.39,.1,2.25)
+    cyl(rig,boom,1.49,2.35,0,1,.39)
+    const jib=group(rig,1.49,2.52,0)
+    box(jib,boom,0,0,2.63,.76,.81,5.77)
+    box(jib,boom,0,0,7.09,.62,.59,3.66)
+    for(const l of [5.55,8.92])box(jib,steel,0,0,l,.79,.82,.21)
+    box(jib,beacon,0,0,9.09,.69,.53,.2)
+    beam(jib,chrome,V(0,-.98,-.09),V(0,-.46,4.22),.22)
+    box(jib,bright,0,-.28,8.68,.64,.07,.27)
+    glow(jib,0,-.41,8.68,0xf5efe4,2.79,.62)
+    batch(jib);batch(rig)
+    pool(root,1,-5.5,13,5,0,.86,.08)
+    pool(root,1,-2,13,10,0xffdaa0,.28,.09)
+    const arms=[]
+    for(const d of [-1,1]){
+      const worker=group(root,d<0?-5.1:6.72,0,-3)
+      worker.rotation.y=d*.8
+      box(worker,paint,0,1.13,0,.43,.65,.31)
+      for(const s of [-1,1]){
+        box(worker,ink,s*.13,.44,0,.18,.86,.24)
+        box(worker,signal,s*.13,.32,0,.195,.08,.25)
+        box(worker,signal,s*.14,1.17,0,.077,.58,.33)
+      }
+      box(worker,silver,0,1.04,0,.45,.105,.36)
+      box(worker,signal,0,.89,0,.46,.078,.35)
+      box(worker,ink,0,1.57,0,.25,.27,.23)
+      cyl(worker,yellow,0,1.72,0,.123,.16,.19)
+      cyl(worker,yellow,0,1.66,0,.207,.042)
+      beam(worker,paint,V(.18,1.36,0),V(.31,.87,.23),.159)
+      const arm=group(worker,-.19,1.35,0)
+      box(arm,paint,-.32,0,0,.64,.16,.16)
+      box(arm,signal,-.54,0,0,.11,.18,.18)
+      arms.push(arm)
+      batch(worker)
+      for(const v of [-7.2,-4.3,-1.4]){
+        const u=d<0?-6.41:7.52
+        box(root,ink,u,.057,v,.55,.1,.55)
+        cyl(root,boom,u,.48,v,.065,.79,.23,8)
+        cyl(root,bright,u,.54,v,.117,.125,.15,8)
+      }
+    }
+    batch(root)
+    // Both slings follow their own anchors through the full 90-degree lift.
+    const lift=site.kind==='liner'?4.1:3.43
+    const hook=group(jib,0,0,9.19)
+    const slings=[-2.75,4.83].map(u=>({
+      eye:group(semi,u,lift,site.kind==='liner'?-1.21:-.86),
+      line:box(root,ink,0,0,0,.057,1,.057)
+    }))
+    const up=V(0,1,0),a=V(),b=V()
+    return {root,update(site,time){
+      // The mountain shoulder twists slightly between the ditch and the
+      // road. Follow its grade as the load rolls from its side to its tires.
+      const v=3.3*Math.sin(site.tilt),front=h(-10.6,v),rear=h(6.3,v)
+      const pitch=Math.atan((rear-front)/16.9)
+      pivot.rotation.set(site.tilt,0,pitch-slope,'ZXY')
+      pivot.position.y=front+10.6*Math.tan(pitch)-grade+v*Math.sin(bank)
+      jib.rotation.x=-.99+site.tilt*.23
+      for(const [i,arm] of arms.entries())arm.rotation.z=site.tilt?-.81+.42*Math.sin(time*3.1+i):1.27
+      flash(lamps,time)
+      root.worldToLocal(hook.getWorldPosition(a))
+      for(const {eye,line} of slings){
+        root.worldToLocal(eye.getWorldPosition(b))
+        line.position.addVectors(a,b).multiplyScalar(.5)
+        line.scale.y=a.distanceTo(b)
+        line.quaternion.setFromUnitVectors(up,b.sub(a).normalize())
+      }
+    }}
+  }
   function align(o,b){
     District.surface(b)
     o.position.set(b.x,b.ground,b.y)
@@ -13114,7 +13550,15 @@ function createRecoveryTruck({T,scene,V,group,mesh,box,beam,cyl,mat,basic,ink,gl
     }
     let n=0,j=0
     const near=b=>actor&&District.distance(b,actor)<133
+    for(const job of jobs.values())job.root.visible=false
     if(town){
+      for(const site of town.rollovers){
+        if(!near(site))continue
+        if(!jobs.has(site.kind))jobs.set(site.kind,heavyRecovery(site))
+        const job=jobs.get(site.kind)
+        job.root.visible=true
+        job.update(site,town.time)
+      }
       for(const b of town.traffic){
         if(!b.wrecker||!near(b))continue
         if(!units[n])units.push(copyTruck())
@@ -15534,6 +15978,8 @@ function createShowroom(canvas) {
       const pipe=group(body,1.27,1.55,d*.63)
       cyl(pipe,steel,0,.405,0,.101,.82);cyl(pipe,ink,0,.82,0,.086,.012)
       stacks.push(pipe)
+      for(const [finish,x,r] of [[steel,2.81,.108],[ink,2.83,.085]])
+        cyl(body,finish,x,.553,d*.672,r,.243).rotation.z=Math.PI/2
     }
     box(body,ink,-2.816,1.30,0,.18,.67,1.22)
     for(let j=0;j<6;j++)box(body,j%2?chrome:steel,-2.92,1.04+.10*j,0,.046,.035,1.22)
@@ -15638,6 +16084,9 @@ function createShowroom(canvas) {
     }}
   }
   const truck=pickup(scene)
+  const stackPorts=twinJets(1.27,2.375,.63,Math.PI/2,1.1)
+  const pickupPorts=[twinJets(2.91,.553,.672,.055,1.08),[stackPorts[0]],stackPorts]
+  const tailFire=createBoostView(T,glow,lot)
   const convoy=createConvoy({T,lot,truck,fleet,V,group,mesh,box,cyl,mat,basic,batch,glow,ink,steel,red,ice,yellow,beam})
   const driver=crew.worker(truck.body,0,true)
   driver.root.position.set(-.24,1.34,.635)
@@ -16314,6 +16763,8 @@ function createShowroom(canvas) {
     const chosen=garage?s.garage.car:lot.visible?s.car:null
     const activeBody=fleet(chosen,t,garage,lot.visible?s.world.town:null)
     convoy(lot.visible?s:null,activeBody,t)
+    const driving=lot.visible&&!s.atStand&&!s.hunt&&!s.world.town.walk&&!s.world.town.craft
+    truck.body.boostPorts=pickupPorts[chosen?.tune||0]
     if(!lot.visible)fleet.dance(null)
     // The deck and landing paint belong to the lot. Roof jump just lines
     // up the vehicle, and an active aerial trick gets a temporary target.
@@ -16644,6 +17095,7 @@ function createShowroom(canvas) {
         o.scale.y=(.32-age)*5;o.rotation.z=ang-1.57
       })
     }
+    tailFire(activeBody||truck.body,driving?chosen:null,t)
     nightView(s,t,cam,lot.visible,streetFog)
     const high=lot.visible?T.MathUtils.smoothstep(cam.position.y,160,1000):0
     streetFog.density=.00163-.00123*high
@@ -18125,19 +18577,25 @@ function walkAxis(axis,x,y,outer=1){
 
 // Browsers only synthesize click for the primary touch. A second thumb
 // can still jump, change weapons or bail while the first holds a pedal.
+let flightTap
 document.addEventListener('pointerup',e=>{
   if(e.pointerType!=='touch'||Bindings.open)return
   if(e.isPrimary&&!e.target.closest('#flightPanel'))return
   const b=e.target.closest('#footAction,#quickJump,#footJump,#aimKey,#runKey,#quickDrive,#weaponBar button,#quickRocket,#quickGrenade,#loadout,#ram,#flightPanel button:not([data-hold])')
   if(!b||b.disabled||!b.contains(document.elementFromPoint(e.clientX,e.clientY)))return
   if(currentFight()?.airLink&&(b.id==='footJump'||b.id==='runKey'))return
+  if(b.closest('#flightPanel'))flightTap={button:b,time:performance.now(),x:e.clientX,y:e.clientY}
   b.click()
 })
 
 // A quick tap after panning can lose its synthesized click. Handle flight
 // taps on release above, ignoring the browser's duplicate touch click.
 document.getElementById('flightPanel').addEventListener('click',e=>{
-  if(e.pointerType==='touch')e.stopPropagation()
+  // Some mobile WebKit versions report this as an ordinary MouseEvent.
+  // A real keyboard activation or the .click() above has detail zero.
+  const duplicate=!e.pointerType&&e.detail>0&&flightTap&&performance.now()-flightTap.time<450&&
+    (flightTap.button.contains(e.target)||Math.hypot(e.clientX-flightTap.x,e.clientY-flightTap.y)<18)
+  if(e.pointerType==='touch'||duplicate)e.stopPropagation()
 },true)
 
 </script>
@@ -18564,6 +19022,7 @@ function changeMode(mode,walkUp=false){
   $('shopJobs').hidden=mode!=='bay'
   $('crew').hidden=mode!=='bay'||(!stage&&!s.atStand)
   $('hood').hidden=mode!=='bay'||!stage
+  if(mode!=='lot')$('nitro').hidden=true
   $('map').hidden=$('target').hidden=mode!=='lot'
   all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))
   all('section').forEach(panel=>panel.hidden=panel.id!==mode)
@@ -18620,7 +19079,8 @@ $('flip').onclick=()=>{
   if(m.craft){board(({ski:'boat',boat:'ski',quad:'board',board:'quad'})[m.craft.id]);return}
   if(a.armoured){fireSalvo();return}
   if(!a.spec.move){jump('flip');return}
-  if(a.cool>0||a.airborne||a.rollout)return
+  if(a.cool>0||a.airborne||a.rollout||a.summitJump)return
+  if(a.roof&&a.spec.offroad){say('Drive off the roof before hopping');return}
   if(s.world.stunt?.phase==='ramp'||s.jump&&s.world.stunt?.phase!=='landed'){say('Finish the ramp first');return}
   if(a.spec.id==='fan'||a.spec.id==='veneno'){
     if(!Wreck.jetJump(s.world,a.spec.id==='fan'?'climb':'glide')){
@@ -18697,6 +19157,7 @@ function showGarage(){
   $('hint').textContent='← → to browse. Enter starts a fresh run. Esc keeps this run.'
   document.querySelector('.garageLabel').hidden=true
   $('lot').hidden=$('flyby').hidden=$('map').hidden=$('target').hidden=true
+  $('nitro').hidden=true
   $('garage').hidden=false
   previewVehicle(s.vehicle)
 }
@@ -18731,7 +19192,7 @@ function openMap(){
   if(s.mode!=='lot'||s.garage||s.hunt||s.atlas)return
   clearHeld();follow(false);s.atlas=true;drag=null
   $('lot').hidden=$('flyby').hidden=$('map').hidden=$('target').hidden=true
-  $('stripHud').hidden=true
+  $('nitro').hidden=$('stripHud').hidden=true
   $('atlas').hidden=false
   const mission=storyMission(s)
   $('storyMap').firstChild.nodeValue=s.saved?'Story complete ':s.briefed?
@@ -19838,7 +20299,8 @@ function hud(){
     bottle.classList.toggle('boosting',!!ride.boosting)
     bottle.classList.toggle('empty',!!ride.bottleLocked)
     bottle.classList.toggle('racing',!!town.race)
-    bottle.firstChild.nodeValue=ride.bottleLocked&&ride.nitro>=.15?'Release ':'Nitro '
+    const seconds=Math.ceil((ride.nitro??1)*Nitro.duration)
+    bottle.firstChild.nodeValue=ride.bottleLocked&&ride.nitro>=.15?'Release ':ride.boosting?'Nitro '+seconds+'s ':'Nitro '
   }
   shiftHud(f)
   if(f)return
@@ -19942,6 +20404,7 @@ function hud(){
       near==='chief'?'Snap the glove to rebuild the district and start a fresh run.':
       near?'Tap '+(m.near==='quad'?'Fly X4':'Boat')+' or press E to board.':
       swap?'Switch to '+Motor.fleet[swap.index].name+'  /  Tap SWITCH or E':
+      !foot&&car.summitJump?.recovery?'Badlands • Winching to shore':
       !foot&&car.summitJump?.flying?(car.summitJump.terrain?'Air time':'Mud Run')+'  •  '+Math.round(car.summitJump.distance)+' m  /  Steer + Slide to roll':
       !foot&&car.mud>.1?'Deep mud  •  Keep the throttle down':
       !foot&&m.mudNext!=null?'Mud Run  •  '+Math.round(District.distance(car,District.summit.route[m.mudNext]))+' m to '+(m.mudNext?'next gate':'camp')+'  •  Laps '+m.mudLap:
@@ -19960,7 +20423,7 @@ function hud(){
       car.airborne&&stunt.trick==='glide'?'Wings out  /  '+Math.round(stunt.distance)+' m':
       car.airborne&&stunt.trick==='flip'?'Backflip  /  '+Math.round(car.flip*180/Math.PI)+'°   •   '+Math.round(stunt.distance)+' m across':
       car.airborne&&stunt.trick?'Barrel roll  /  '+Math.round(car.barrel*180/Math.PI)+'°   •   '+Math.round(stunt.distance)+' m across':
-      car.airborne?Math.round(stunt.distance)+' m across  /  '+car.height.toFixed(1)+' m high':
+      car.airborne?Math.round(stunt.distance)+' m across  /  '+(stunt.rollDir?'Barrel roll':'Steer + Slide to roll'):
       stunt?.phase==='ramp'?'LAUNCH':
       stunt?.phase==='approach'?'Line up with the arrows. Hold Gas or W.':
       !s.jump&&!car.height&&Math.abs(car.x-Wreck.ramp.x)<6&&car.y>Wreck.ramp.start&&car.y<Wreck.ramp.start+20&&Math.sin(car.yaw)<-.58?'Roof jump  /  Hold Gas or W up the ramp':
