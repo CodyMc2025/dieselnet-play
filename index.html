@@ -1558,6 +1558,33 @@ background:linear-gradient(#04061a40,#09031a78,#04061a80)
 <style>
 #atlas #districtOptions :is(#godKey,#resetKey,#arcadeKey){grid-column:span 2}
 #atlas #districtOptions #arcadeKey{color:#64fff7;border-color:#3992aa}
+#mapActions{display:flex;gap:4px;grid-column:1/-1}
+#atlas #mapActions button{flex:1;min-height:44px;white-space:normal;font-size:11px;padding:0 3px}
+@media(max-height:350px) and (orientation:landscape){
+#atlas #mapActions #resume{min-height:28px}
+#atlas #restartMap{position:absolute;left:1%;bottom:3%;padding-inline:9px}
+}
+#atlas #restartMap,#titleActions #restartTitle,#streetSettings #restartSettings{
+color:#ffdb97;background:linear-gradient(#372c23,#191714);border-color:#b18547;min-height:44px
+}
+#titleActions:has(#restartTitle:not([hidden])){width:min(98%,920px);gap:clamp(5px,1vw,14px)}
+#titleActions:has(#restartTitle:not([hidden])) button{white-space:normal;line-height:1.3;min-width:0}
+#titleActions:has(#restartTitle:not([hidden])) #startStory{flex:1.8}
+@media(max-width:580px) and (orientation:portrait){
+#titleActions:has(#restartTitle:not([hidden])){width:min(92%,330px);display:grid;grid-template-columns:1fr 1fr}
+#titleActions:has(#restartTitle:not([hidden])) button{font-size:12px}
+#titleActions:has(#restartTitle:not([hidden])) :is(#startStory,#peaceDrive){grid-column:1/-1}
+}
+#restartDialog{
+width:min(92vw,400px);color:white;border:1px solid #616977;border-top:3px solid var(--amber);
+background:var(--metal),#111621;padding:20px;box-shadow:0 12px 44px #000a;text-align:left
+}
+#restartDialog::backdrop{background:#03060cce}
+#restartDialog strong{font:18px var(--pixel);color:var(--amber);text-transform:uppercase}
+#restartDialog p{font:15px/1.4 system-ui,sans-serif;margin:12px 0;color:#d8dfef}
+#restartDialog div{display:flex;gap:10px;margin-top:18px}
+#restartDialog button{min-height:46px;font-size:12px;flex:1;padding:0 6px}
+#restartDialog #restartConfirm{flex:1.5;white-space:normal;line-height:1.35}
 #lakeDive:not([hidden]){position:absolute;z-index:12;display:flex;gap:5px;left:50%;top:17%;transform:translateX(-50%);background:#081826ec;padding:5px;border:1px solid #73f5ff60;border-radius:10px}
 #lakeDive :is(select,button){padding:6px 10px;border-radius:5px;border:0;background:#143442;color:#e6ffff;font:700 13px system-ui;min-height:36px;white-space:nowrap}
 #lakeDive #sendDive{background:#8cfff1;color:#061822}
@@ -1645,10 +1672,17 @@ border-radius:5px;overscroll-behavior:contain;font:15px/1.35 Lato,Arial,sans-ser
 #controlsActions:has(#unstick:not([hidden])) button{padding:0 6px;font-size:11px;min-width:auto}
 }
 #invertSteer{min-height:29px;font-size:11px;line-height:1.2;padding:3px 7px;color:var(--ice)} #invertSteer[aria-pressed=true]{color:var(--amber)}
+@media(min-height:631px) and (max-height:760px) and (min-width:561px){
+#controlsTitle{padding-block:10px}
+#controlsBody{padding-block:9px}
+#controlsActions{margin-top:8px}
+}
 @media(max-width:390px) and (max-height:625px){
 #controlsTitle{padding-block:7px}
 #controlsBody{padding-block:5px}
-#controlsList>*{min-height:37px}
+#controlsList{grid-template:repeat(4,auto)/repeat(3,1fr)}
+#controlsList>*{min-height:44px;flex-direction:column;padding:2px 0;font-size:12px;gap:1px;justify-content:center}
+#controlsList kbd{padding-block:1px}
 #controlsChoices button{min-height:36px}
 #controlsHelp{margin:5px 0;padding-top:4px}
 }
@@ -1905,15 +1939,16 @@ box-shadow:0 5px 12px #0007;font:600 clamp(12px,1.05vw,15px)/1.3 Lato,Arial,sans
 #workOptions .priced{display:grid;text-align:left;line-height:1.25;padding-block:6px;height:auto}
 #workOptions .priced small{display:block;font:600 12px/1.3 Lato,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#ffd98a;white-space:normal}
 #workOptions .swatch{border-left:9px solid var(--swatch)}
-#streetSettings{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#streetSettings{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 #streetSettings button{min-width:0;min-height:29px;padding:3px 6px;font:bold 12px/1.2 Lato,Arial,sans-serif;color:var(--amber);text-transform:none}
-#streetSettings :is(#demoKey,#roastKey){min-height:44px;white-space:normal}
+#streetSettings :is(#demoKey,#roastKey,#restartSettings){min-height:44px;white-space:normal}
+@media(max-height:500px) and (min-width:520px){
+#streetSettings{grid-template-columns:1fr 1fr}
+}
 @media(max-height:500px) and (max-width:720px){
 #streetSettings button{font-size:11px;padding:2px;white-space:normal}
 }
-/* Upright phones have the width for one row but not the height for two. */
 @media(max-width:560px) and (orientation:portrait){
-#streetSettings{grid-template-columns:repeat(4,1fr)}
 #streetSettings button{font-size:11px;padding:2px;white-space:normal}
 }
 #pursuit strong{letter-spacing:.02em;font-size:15px}
@@ -1942,13 +1977,14 @@ main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
 
 /* Beside the truck on wide screens, so nobody flies behind the score. */
 @media(orientation:landscape){#chaos{left:77%}}
-@media(max-width:360px) and (orientation:portrait){
-#streetSettings{grid-template-columns:repeat(3,1fr) 82px}
-}
 @media(max-height:340px) and (orientation:landscape){
-#controlsDialog #controlsTitle{padding-block:6px}
-#controlsDialog #controlsBody{padding-block:4px}
+#controlsDialog #controlsTitle{padding-block:4px}
+#controlsDialog #controlsBody{padding-block:3px}
 #controlsDialog .touchGuide,#controlsGuide #controlsHelp{font-size:12px}
+#controlsGuide #controlsHelp{margin-top:2px;padding-top:1px}
+#controlsBody #lookSensitivity{min-height:25px}
+#controlsBody #controlsActions{margin-top:4px}
+#streetSettings{row-gap:3px}
 }
 
 </style>
@@ -2053,6 +2089,7 @@ main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
     <div id="titleActions">
       <button class="primary" id="startStory">Story &nbsp; / &nbsp; 2030 <kbd>P</kbd></button>
       <button id="driveNow">Drive now <kbd>Enter</kbd></button>
+      <button id="restartTitle" class="restartStory" aria-haspopup="dialog" hidden>Restart story</button>
       <button id="peaceDrive" hidden>Peaceful city</button>
     </div>
     <div id="deliveryStatus">Taber Trailers <b>/</b> <span id="arrivalTitle">Supercar delivery</span><i></i></div>
@@ -2109,7 +2146,11 @@ main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
     <button class="storyKey" id="scrapMap">Scrap run <kbd>X</kbd></button>
     <canvas id="routeMap" width="1100" height="950"></canvas>
     <div id="destinations"><strong>DieselR District</strong><div id="districtOptions"><button id="lightKey">Dusk</button><button id="roofKey">Roof</button><button id="linkKey">Drone link</button><button id="arcadeKey">Arcade</button><button id="godKey">God mode</button><button id="resetKey" title="Return to the lot and keep story progress">Reset</button></div>
-      <div id="stops"></div><button id="resume">Resume <kbd>Esc</kbd></button>
+      <div id="stops"></div>
+      <div id="mapActions">
+        <button id="resume">Resume <kbd>Esc</kbd></button>
+        <button class="restartStory" id="restartMap" aria-haspopup="dialog">Restart story</button>
+      </div>
     </div>
   </div>
   <div id="garage" hidden>
@@ -2260,6 +2301,12 @@ main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
   </div>
 </section>
 <footer><b class="player">1P</b><span id="hint">Choose a tune and run a pull. Hold W to rev.</span><span class="garageLabel">6.7 L <b>//</b> INLINE SIX<i></i></span></footer>
+<dialog id="restartDialog" aria-labelledby="restartHeading" aria-describedby="restartDetails">
+  <strong id="restartHeading">Restart story?</strong>
+  <p id="restartDetails">Start at Mission 1 · Break-in. This clears your checkpoint and story choices.</p>
+  <p>Keep your cash, vehicles, upgrades and best times.</p>
+  <div><button id="restartCancel" autofocus>Cancel</button><button id="restartConfirm" class="primary">Restart story</button></div>
+</dialog>
 <dialog id="invoice" aria-labelledby="billTitle">
   <strong id="billTitle">Karen’s work order  /  2026</strong>
   <button id="fixTruck">Fix her truck. No charge. <small>−$500</small></button>
@@ -24506,6 +24553,18 @@ else localStorage.removeItem('dieselnet.step')
 if(n!==4||step!=='hunt')localStorage.removeItem('dieselnet.sky')
 }catch{}
 }
+function restart(){
+pause()
+s.campaign=s.story=s.chat=null
+s.saved=s.briefed=s.metRook=s.core=s.tenMil=s.returns=false
+s.borrowed=s.futureTune=s.airClear=s.fleetUnlocked=false
+s.interrupted=s.metRay=false
+s.rayTune=1;s.karenChoice='billed'
+elapsed=0
+checkpoint(0)
+for(const key of ['run','losses','rayTune','karenChoice','interrupted'])delete Upgrades.story[key]
+Upgrades.save()
+}
 function run(n,phase){
 checkpoint(n,steps[n]?.includes(phase)?phase:'')
 const q=s.campaign={active:true,chapter:n,phase,time:0,wasDay:s.day}
@@ -25304,7 +25363,7 @@ try{
 const n=Number(localStorage.getItem('dieselnet.chapter'))
 if(localStorage.getItem('dieselnet.peace')==='1'){
 $('peaceDrive').hidden=false
-$('startStory').firstChild.nodeValue='Replay story '
+$('startStory').firstChild.nodeValue='Restart story '
 }
 if(n>1&&missionNumber(n)){
 const past=id=>missionNumber(n)>missionNumber(id)
@@ -25314,6 +25373,7 @@ s.campaign={chapter:n,active:false,wasFlight:savedStep==='hunt'}
 s.metRay=past(10)
 s.briefed=s.core=s.tenMil=true;s.fleetUnlocked=past(2);s.airClear=past(4)
 $('startStory').firstChild.nodeValue='Resume '+missionLabel(n)+' · '+stepTitle(n)+' '
+$('restartTitle').hidden=false
 }
 }catch{}
 $('stay').onclick=()=>$('tuneCard').close()
@@ -25332,7 +25392,7 @@ if(!e.repeat&&e.key.toLowerCase()==='m')$('audio').click()
 },true)
 }
 function replay(){run(6,'outro');play('beyond')}
-return {review,receiver,cuts,hud,bind,failure,saveWave,leaveFlight,flightWon,retryRun,update,afterFight,resume,detach,pause,replay,stepTitle,waypoint,hub,hubLabel,hubVisible,visitHub,approach,shieldCall}
+return {review,receiver,cuts,hud,bind,failure,saveWave,leaveFlight,flightWon,retryRun,update,afterFight,resume,detach,pause,restart,replay,stepTitle,waypoint,hub,hubLabel,hubVisible,visitHub,approach,shieldCall}
 })()
 
 </script>
@@ -31274,7 +31334,7 @@ window.Bindings=(()=>{
       <input type="range" id="lookSensitivity" min="25" max="200" step="5">
       <div id="controlsGuide">
         <p class="mouseGuide">Look with the arrows or drag. Hold right mouse to turn freely. Tap it to aim.<br>L or middle-click locks the mouse. Esc releases it.<br>Wheel or I / O zooms. Press 0 to reset.</p>
-        <p class="touchGuide">Move on the left. Drag on the right to look, or pinch there to zoom.</p>
+        <p class="touchGuide">Left to move. Drag right side to look or pinch to zoom.</p>
         <button id="invertSteer" aria-pressed="false"></button>
         <div id="controlsHelp" role="status"></div>
       </div>
@@ -32001,6 +32061,7 @@ const streetSettings=document.createElement('div')
 streetSettings.id='streetSettings'
 streetSettings.innerHTML='<button id="detailKey" type="button"></button><button id="pursuitKey" type="button" title="Toggle three or five stars for new chases"></button><button id="scoreKey" type="button"></button><button id="demoKey" type="button"></button><button id="roastKey" type="button"></button>'
 document.getElementById('invertSteer').after(streetSettings)
+streetSettings.insertAdjacentHTML('beforeend','<button type="button" id="restartSettings" class="restartStory" aria-haspopup="dialog">Restart story</button>')
 const [detail,chases,score,demoKey,roastKey]=streetSettings.children
 function showRoast(){
 const on=Upgrades.story.roast!==false
@@ -32163,6 +32224,7 @@ jobPanel.classList.toggle('won',!!q.won)
 'use strict'
 const $=id=>document.getElementById(id)
 const all=sel=>[...document.querySelectorAll(sel)]
+const restartDialog=$('restartDialog')
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 const engine=new DieselSound()
 const thunder=createThunder(engine)
@@ -32191,7 +32253,7 @@ $('waves').setAttribute('d',on?'M16 8q4 4 0 8M19 5q7 7 0 14':'m16 10 5 5m0-5-5 5
 let muted=false
 function wake(){if(!muted)enable()}
 function menuOpen(){
-return !!(s.garage||s.atlas||Bindings.open||lab.open||$('workshop').open||$('invoice').open||$('tuneCard').open||$('moves').open)
+return !!(s.garage||s.atlas||Bindings.open||lab.open||restartDialog.open||$('workshop').open||$('invoice').open||$('tuneCard').open||$('moves').open)
 }
 const radio=createRadio(engine,$('radio'),s,say,menuOpen)
 $('radio').onclick=()=>{
@@ -32455,14 +32517,29 @@ const number='Mission '+missionNumber(storyMission(s))+' / '+storyOrder.length
 if(b.dataset.step!==number)b.dataset.step=number
 if(b.firstChild.textContent!==label)b.firstChild.textContent=label
 }
+function askRestart(){
+clearHeld()
+restartDialog.showModal()
+}
+for(const b of all('.restartStory'))b.onclick=askRestart
+$('restartCancel').onclick=()=>restartDialog.close()
+$('restartConfirm').onclick=()=>{
+restartDialog.close()
+if(Bindings.open)Bindings.toggle()
+if(s.mode!=='lot')changeMode('lot')
+if(s.garage)closeGarage()
+openStory('restart')
+}
 function openStory(travelToHub=false){
-const fresh=s.world.town.arrival&&!s.campaign?.chapter&&!s.saved
-const trip=travelToHub===true||s.atlas||s.world.town.arrival
+const restart=travelToHub==='restart'
+const fresh=restart||s.world.town.arrival&&!s.campaign?.chapter&&!s.saved
+const trip=restart||travelToHub===true||s.atlas||s.world.town.arrival
 wake()
 if(!trip&&!s.hunt&&!s.campaign?.active&&!s.saved){Campaign.resume();return}
 clearHeld();drag=null;say('')
 finishDelivery()
-if(s.hunt?.combat){if(s.hunt.phase==='won')leaveHunt();return}
+if(restart)Campaign.restart()
+else if(s.hunt?.combat){if(s.hunt.phase==='won')leaveHunt();return}
 if(s.hunt)leaveHunt()
 if(s.atlas)closeMap()
 if(s.world.town.race)leaveStrip()
@@ -32481,6 +32558,7 @@ say('Drive to DieselR  /  Exit and walk into the cyan circle',10)
 else Campaign.resume()
 }
 function startStory(){
+if(s.world.town.arrival&&!s.campaign?.chapter&&!$('peaceDrive').hidden)return askRestart()
 if(!s.atlas&&s.guiding&&!s.saved&&!s.tenMil&&!s.campaign?.chapter&&!$('storyNext').hidden){
 wake()
 const head=nearestHead()
@@ -33461,7 +33539,7 @@ b.onclick=e=>{if(e.detail===0)finish(i)}
 })
 window.addEventListener('keydown',e=>{
 if(Retro.active())return
-if($('invoice').open||$('tuneCard').open)return
+if(restartDialog.open||$('invoice').open||$('tuneCard').open)return
 if($('moves').open){
 if(e.key.toLowerCase()==='h'&&!e.repeat)$('moves').close()
 return
@@ -34453,7 +34531,7 @@ $('view').onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
 let last=0,pending=0
 function advance(elapsed){
 if(Retro.active()){Retro.advance(elapsed);return}
-if(lab.open||Bindings.open||$('invoice').open||$('tuneCard').open||$('moves').open||s.mode==='room'&&!$('stations').hidden)return
+if(lab.open||Bindings.open||restartDialog.open||$('invoice').open||$('tuneCard').open||$('moves').open||s.mode==='room'&&!$('stations').hidden)return
 if($('workshop').open){jobs.tick(elapsed);return}
 pending+=elapsed<=.1&&s.mode==='lot'&&!s.hunt?elapsed*Chaos.rate(s.world):elapsed
 if(pending<1/120)return
