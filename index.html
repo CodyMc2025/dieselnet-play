@@ -9422,6 +9422,7 @@ roof:null,handHeld:false,nitro:1,bottleLocked:false,boosting:false,surge:0,
 steer:0,slide:0,angle:0,spool:0,shift:0,lean:0,pitch:0,bounce:0,rollout:0,suspension:null}
 }
 function thermal(car,tune,dt){
+if(car.strain!=null){car.limp=0;car.engineHeat=car.strain;return 1}
 if(car.limp){
 car.limp=Math.max(0,car.limp-dt)
 if(car.limp<1e-8)car.limp=0
@@ -23399,7 +23400,7 @@ function shot(c,cam,aspect){
 const {name:n,t}=c,u=Math.min(1,t/(c.name==='scorch'?2:c.clip[0])),v=u*u*(3-2*u)
 const one=(...keys)=>keys.includes(n)
 const yard=one('gate','beyond','cinder')
-ridge.visible=one('summit','taught')
+ridge.visible=one('taught')
 shop.visible=one('ray','breach','red','recruit','storm','scorch','call','forgot','double')
 street.visible=!shop.visible&&!ridge.visible
 lights.visible=!one('dead','dark')&&(n!=='frost'||u<.3||Math.sin(t*23)>.2&&u<.5)&&(!one('ignite')||u>.18)
@@ -23421,7 +23422,7 @@ if(one('frost','thaw')){fire.color.set(0x8fd4ff);}
 fire.position.set(0,2,one('beyond')?-4:n==='pack'?5:1);fire.intensity=one('cinder')?22:n==='pack'?34:70+Math.sin(t*27)*12
 if(n==='ignite')fire.intensity=490*v
 if(n==='dawn')fire.intensity=260+230*v
-hauler.root.visible=one('ray','summit','taught')
+hauler.root.visible=one('ray','taught')
 desk.visible=hauler.root.visible||one('call','forgot','double')||shop.visible&&keepsake.visible
 desk.position.x=hauler.root.visible||one('call','forgot','double')?0:-4.45
 neel.root.visible=!hauler.root.visible
@@ -24386,7 +24387,7 @@ m.cars.push(b);m.traffic.push(b);(m.cast??=[]).push(b)
 return b
 }
 function clear(m,c){
-if(c){c.ice=false;c.heatLoad=1}
+if(c){c.ice=false;c.heatLoad=1;c.strain=null}
 if(m?.closedLanes){
 Object.assign(m,m.closedLanes);m.closedLanes=null
 if(c)for(const b of m.cars){
@@ -24415,39 +24416,36 @@ m.traffic=m.traffic.filter(b=>!b.lane)
 function haul(m,q,c){
 closeRoads(m)
 const path=(node?require('./ridge.js'):RidgeRun).paths[0]
-const start=path[33]
-Object.assign(c,{x:start.x,y:start.y,yaw:start.yaw,heatLoad:1.75})
+const start=path[121]
+Object.assign(c,{x:start.x,y:start.y,yaw:start.yaw})
 q.trailer={yaw:c.yaw,x:c.x-6*Math.cos(c.yaw),y:c.y-6*Math.sin(c.yaw)}
-q.gates=path.slice(40,199).filter((p,i)=>i%7===0).map(p=>({...p,r:9}))
+q.gates=[128,135,142,149,156].map(i=>({...path[i],r:9}))
 q.goal=q.gates[0]
-q.seconds=85
-}
-function ride(q,c){
-const path=(node?require('./ridge.js'):RidgeRun).paths[0]
-const at=u=>{
-const i=Math.floor(u),a=path[i],b=path[i+1],k=u-i
-return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}
-}
-const u=44+3.6*q.time,p=at(u),ahead=at(u+1),back=at(u-3)
-Object.assign(c,p,{yaw:Math.atan2(ahead.y-p.y,ahead.x-p.x),speed:7.2})
-q.trailer={...back,yaw:Math.atan2(p.y-back.y,p.x-back.x)}
+q.span=dist(c,q.goal);q.strain=q.pull=0
 }
 function towing(q,c,tune,dt){
 const b=q.trailer
 const x=c.x-2.7*Math.cos(c.yaw),y=c.y-2.7*Math.sin(c.yaw)
 b.yaw=Math.atan2(y-b.y,x-b.x)
 b.x=x-3.4*Math.cos(b.yaw);b.y=y-3.4*Math.sin(b.yaw)
-const limit=[5.65,7.9,8.95][tune]*(c.limp?.46:tune===2?1-.55*c.engineHeat:1)
+if(q.quit!=null){
+q.quit+=dt
+Object.assign(c,{vx:0,vy:0,speed:0,spin:0,strain:1})
+return q.quit>1.8?'taught':''
+}
+const g=q.goal,last=q.gates.length===1,d=dist(c,g)
+const there=d<12&&(c.x-g.x)*Math.cos(g.yaw)+(c.y-g.y)*Math.sin(g.yaw)>-2
+if(!last&&(d<9||there)){q.gates.shift();q.goal=q.gates[0]}
+if(c.pedal)q.pull+=dt
+const passed=5-q.gates.length+Math.max(0,1-dist(c,q.goal)/q.span)
+q.strain+=(Math.max(q.strain,Math.min(1,passed/5),Math.min(1,q.pull/22))-q.strain)*Math.min(1,3*dt)
+c.strain=Math.min(.99,.2+.8*q.strain)
+const limit=[5.65,7.9,8.95][tune]*(1-.68*q.strain)
 if(c.speed>limit){
 const k=limit/c.speed
 c.vx*=k;c.vy*=k;c.speed=limit
 }
-if((q.seconds-=dt)<=0)return 'Time up. Follow the amber gates up Pine Ridge.'
-if(dist(c,q.goal)<9){
-q.gates.shift()
-q.goal=q.gates[0]
-if(!q.goal)return 'summit'
-}
+if(last&&there||q.pull>=22){q.quit=0;return 'quit'}
 }
 const warmup=3
 function cold(m,q){
@@ -24616,7 +24614,7 @@ if(!q.gates.length)return 'won'
 q.goal=q.gates[0]
 }else if(ax<-g.r)return 'Missed gate. Follow the amber arches.'
 }
-return {looks,haul,ride,towing,route,race,warmup,clear,cold,glowing,rescue,chase,pursue,show,perform}
+return {looks,haul,towing,route,race,warmup,clear,cold,glowing,rescue,chase,pursue,show,perform}
 })()
 if(typeof module!=='undefined')module.exports=Missions
 
@@ -24624,7 +24622,6 @@ if(typeof module!=='undefined')module.exports=Missions
 <script>
 const Roasts=(()=>{
 const lines={
-Coach:[['Ten Mil','Ray called. He wants a second opinion.','jabCoach0',2.4],['Ten Mil','I said lift. You let him cook.','jabCoach1',2.4]],
 Hill:[['Ten Mil','The hill won. It was stationary.','jabHill0',2.4],['Ten Mil','Good news. The trailer made it to the hill.','jabHill1',3]],
 Gate:[['Ten Mil','You found the road. Now try the gate.','jabGate0',2.5],['Ten Mil','The gate was expecting you.','jabGate1',2]],
 Escort:[['Ten Mil',"Ray wants to know who’s escorting whom.",'jabEscort0',2.6],['Ten Mil','We sent an escort. Has anyone seen it?','jabEscort1',2.7]],
@@ -24661,7 +24658,7 @@ const key=book.losses===3?'Third':q.phase==='launch'&&q.earlyBoost&&/charge/i.te
 q.phase==='launch'&&/ramp|charge/i.test(reason)?'Ramp':
 road&&c.damage>=45?'Damage':road&&tune===2&&c.damage>(q.boltDamage||0)?'Crash':
 road&&q.cooked?'Hot':road&&tune===0?'Stock':
-q.phase==='coach'?'Coach':q.phase==='run'?'Escort':
+q.phase==='run'?'Escort':
 ({10:'Hill',2:'Gate',7:'Ice',3:'Dark',4:'Sky',8:'Flat',9:'Bucket',5:'Drift',6:'Bays'})[q.chapter]
 return pick(book,key)
 }
@@ -24709,7 +24706,6 @@ breach:[[17.7,'Parts','Nice mop. Are you a janitor?','mop0'],
 [24.5,'Rook','Get that rig inside. They’re here!','act0']],
 ray:[[0,'Ray',"She runs fine empty. Put a load on and she quits halfway up.",'rayEmpty'],
 [4.6,'Ten Mil','So do I.','rayDitto']],
-summit:[[0,'Ray',"Well, I'll be. Show me how you did that.",'rayTeach']],
 taught:[[0,'Ray','Lift before she\'s hot. I can teach that.','rayLift'],
 [3.5,'Ray',"Hang on to the thermos. I'll be back for it.",'rayThermos']],
 pack:[[0,'Ten Mil','The Order can shut off every truck in town. This battery pack stops that.','pack0'],
@@ -24948,8 +24944,7 @@ const cuts={
 breach:[27.6,'05:45  /  DieselR','Rook','Get that rig inside. They’re here!',0],
 recruit:[24.4,'Unit 10  /  Order link severed','Ten Mil','Unit Ten online. Call me Ten Mil! I call shotgun!',5],
 ray:[6.6,'05:47  /  Ray from Taber','Ray',''],
-summit:[3.7,'Pine Ridge  /  Top of the grade','Ray',''],
-taught:[7.6,'Pine Ridge  /  Lesson complete','Ray',''],
+taught:[7.6,'Pine Ridge  /  Too much hill','Ray',''],
 pack:[15.8,'05:49  /  Motor Row  /  Battery pack','Forge','Hit that ramp on boost!',10],
 armour:[9.2,'Fleet unlocked  /  Pickup · Night Runner · Badger 110','Forge','Name’s Forge. Used to build battle vans. Now I build these.',9],
 dark:[3.6,'05:56  /  Grid failure','Rook','They’re cutting the lights behind you. Drive!',1],
@@ -25096,7 +25091,7 @@ else Missions.route(s.world.town,q,s.car)
 engine.beep(630,1200,.35)
 }
 const advice=[
-['Slow, no heat','Best under load, lift at 80%','Fast start, overheats uphill'],
+['Slow and steady','Good low-end pull','Fast start, runs hot'],
 ['Cool run, slow approach','Quick spool, watch heat','Fast charge, lift between ramps'],
 ['Sure grip, cold slow boosts','Warm boosts, holds the ice','Warm cab, spins on ice'],
 ['No heat, tight wall gap','Good pace, lift on turns','Open a gap, hot in 12s'],
@@ -25335,8 +25330,7 @@ engine.stopLine();clearHeld();q.shot=null
 switch(shot.name){
 case 'recruit':next(q,10);break
 case 'ray':detach();offer(10,true);break
-case 'summit':q.phase='coach';q.lesson=true;q.time=0;s.car.limp=s.car.engineHeat=0;break
-case 'taught':next(q,2);break
+case 'taught':s.car.strain=null;s.car.engineHeat=0;next(q,2);break
 case 'armour':next(q,7);break
 case 'thaw':next(q,3);break
 case 'flat':invoice(q);break
@@ -25472,15 +25466,7 @@ return
 if(q.phase==='retry'){
 q.roast=''
 engine.stopLine()
-if(q.lesson){
-q.phase='coach';q.time=s.car.engineHeat=0;clearHeld()
-return
-}
 chapter(q.chapter)
-}else if(q.phase==='coach'&&!q.lifted){
-if(s.car.engineHeat>=.8){
-q.lifted=true;engine.beep(470,910,.18)
-}else say('Wait for 80% heat',1)
 }else if(q.phase==='link'&&Math.abs(s.car.x)<14&&Math.abs(s.car.y-14)<10){
 defend(0)
 }else if(q.phase==='glow')say('Wait for the amber light to go out, then hold Gas')
@@ -25573,22 +25559,14 @@ const onRow=Math.abs(c.y-14)<13
 switch(q.phase){
 case 'haul':{
 const event=Missions.towing(q,c,s.tune,dt)
-if(event==='summit'){
-Object.assign(c,{speed:0,vx:0,vy:0,spin:0,boosting:false,heatLoad:1})
-play(event)
-}else if(event)retry(q,event)
+if(event==='quit'){clearHeld();engine.hit(.7,57,.33)}
+if(q.quit!=null){
+c.boosting=false;c.rpm=s.rpm=s.load=0
+steam(q,c)
+}
+if(event==='taught')play(event)
 break
 }
-case 'coach':
-Missions.ride(q,c);District.surface(c)
-c.engineHeat=q.lifted?Math.max(0,c.engineHeat-dt*.42):Math.min(1,q.time/12)
-s.rpm=900+c.engineHeat*2350;s.load=c.engineHeat
-if(q.time>=12){
-c.speed=0
-if(q.lifted)play('taught')
-else retry(q,'Call Lift when the heat reaches 80%.')
-}
-return true
 case 'launch':case 'blackout':case 'run':{
 const event=Missions.race(q,c,input,dt)
 if(event==='saved'){checkpoint(2,'ramp2');engine.beep(680,1400,.28)}
@@ -25690,6 +25668,11 @@ break
 }
 return !!q.shot
 }
+function steam(q,c){
+if(q.quit<(q.puff||0))return
+q.puff=q.quit+.09
+s.smoke.push({x:c.x+1.9*Math.cos(c.yaw),y:c.y+1.9*Math.sin(c.yaw),life:1,strength:1.2,h:1.35,vx:Math.random()-.5,vy:Math.random()-.5})
+}
 function waypoint(q){
 if(!q?.active||q.shot)return
 const c=s.car,row=x=>({x,y:14})
@@ -25731,8 +25714,7 @@ const {party,count}=m.patrol.fight
 return [(m.patrol.fight.empHint||attackCue())+'  •  '+count+'/11   •   Power '+Math.ceil(party.signal)+'%'+(party.assists?'   •   Assists '+party.assists:'')]
 }
 if(q.phase==='fight')return [q.chapter===1?attackCue()+' to take Unit 10’s head':'Break the blockade  /  '+(currentFight()?.count||0)+' of 11']
-if(q.phase==='haul')return ['Pine Ridge • '+route()+' • '+Math.ceil(q.seconds)+'s']
-if(q.phase==='coach')return [q.lifted?'Ray’s lifting off':('Ray driving • '+Math.floor(s.car.engineHeat*100)+'% • '+(s.car.engineHeat>=.8?'LIFT NOW':'Call Lift at 80%')),q.lifted?'':'Lift']
+if(q.phase==='haul')return [q.quit!=null?'She quit. Too much load for this hill.':(q.strain>.6?'She’s bogging down':'Pull the trailer up the hill')+' • '+route()]
 if(q.goal&&q.phase!=='sprint'){
 const {turn,x,y}=q.goal,a=s.car,d=Math.ceil(District.distance(a,q.goal))
 const off=Math.cos(Math.atan2(y-a.y,x-a.x)-a.yaw)<.78
@@ -31119,7 +31101,7 @@ for(let i=0;i<mist.length;i++){
 const p=s.smoke[i],o=mist[i];o.visible=!!p
 if(!p)continue
 const age=1-p.life
-o.position.set(p.x,District.ground(p.x,p.y)+.27+age*(.8+p.strength*1.02),p.y)
+o.position.set(p.x,District.ground(p.x,p.y)+(p.h||.27)+age*(.8+p.strength*1.02),p.y)
 o.scale.setScalar(.67+age*(2.38+3.3*p.strength))
 o.material.opacity=(.12+p.strength*.29)*p.life
 }
@@ -34307,7 +34289,7 @@ $(id).querySelector('kbd').textContent=walk&&!combat?label(k):k===' '?'Space':k.
 for(const [id,k] of [['runKey','shift'],['aimKey','c']])$(id).title=label(k)
 if(walk&&!combat&&!m.walk.sky)footHints()
 $('quickMap').hidden=!!combat
-$('footAction').hidden=!!f||s.campaign?.phase==='coach'
+$('footAction').hidden=!!f
 $('footAction').firstChild.nodeValue=walk?'Weapons ':m.craft?'Exit ':fast?'Bail out ':'Exit car '
 $('quickJump').hidden=!walk||!!f
 $('quickRocket').hidden=$('quickGrenade').hidden=!walk||!!f?.airLink
@@ -34652,7 +34634,7 @@ e.preventDefault()
 if(key==='e'&&!e.repeat)Campaign.resume()
 return
 }
-if(key==='p'&&['coach','phone'].includes(s.campaign.phase)){
+if(key==='p'&&s.campaign.phase==='phone'){
 e.preventDefault()
 if(!e.repeat)Campaign.resume()
 return
@@ -35457,8 +35439,7 @@ s.jump&&stunt?.phase==='landed'&&!stunt.trick&&!car.chain?'Back lot  /  '+Math.r
 m.job&&!s.campaign?.active?'Deliver to the green marker at Arcade before time runs out.':
 m.timer?'Clockwise  /  '+(m.best?'Best '+m.best.toFixed(2)+' s':'Follow the cyan gates'):
 car.zone==='Marina'?'Marina  /  Stop by the pier to board a boat.':
-s.campaign?.phase==='coach'?'Ray’s driving. Watch the heat and call Lift at 80%.':
-car.dirt?'Follow gold posts up Pine Ridge  /  '+Math.round(car.ground)+' m':
+car.dirt&&!s.campaign?.active?'Follow gold posts up Pine Ridge  /  '+Math.round(car.ground)+' m':
 s.campaign?.active||m.quest||m.heat?.stars?'':
 car.outer?'Blue pads swap cars. Green starts a job. Tap the map to travel.':
 drift?.show?'Ticket patrol  /  Drive to skip':
