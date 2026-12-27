@@ -1556,7 +1556,13 @@ background:linear-gradient(#04061a40,#09031a78,#04061a80)
 
 </style>
 <style>
-#atlas #districtOptions :is(#godKey,#resetKey,#arcadeKey){grid-column:span 2}
+#atlas #districtOptions{grid-template-columns:repeat(12,minmax(0,1fr))}
+#atlas #districtOptions :is(#lightKey,#roofKey,#skydiveKey,#resetKey){grid-column:span 3;padding:0}
+#atlas #districtOptions :is(#godKey,#linkKey,#arcadeKey){grid-column:span 4}
+#atlas #districtOptions #skydiveKey{color:#071823;background:#6ff0ff;border-color:#b2faff}
+#lot.skydiving #flightPanel #pilotHelp{display:block;color:white;font:600 12px/1.25 system-ui;text-shadow:0 1px 3px #000}
+#lot.skydiving #flightPanel #canopyKey{min-height:46px;font-size:13px;color:white;background:#a22135;border-color:#ff6977}
+#lot.skydiving #flightPanel #canopyKey.ready{background:#0b474a;border-color:#64fff7}
 #atlas #districtOptions #arcadeKey{color:#64fff7;border-color:#3992aa}
 #mapActions{display:flex;gap:4px;grid-column:1/-1}
 #atlas #mapActions button{flex:1;min-height:44px;white-space:normal;font-size:11px;padding:0 3px}
@@ -2145,7 +2151,13 @@ main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
     <button class="storyKey" id="rookMap">Rook’s fleet <kbd>U</kbd></button>
     <button class="storyKey" id="scrapMap">Scrap run <kbd>X</kbd></button>
     <canvas id="routeMap" width="1100" height="950"></canvas>
-    <div id="destinations"><strong>DieselR District</strong><div id="districtOptions"><button id="lightKey">Dusk</button><button id="roofKey">Roof</button><button id="linkKey">Drone link</button><button id="arcadeKey">Arcade</button><button id="godKey">God mode</button><button id="resetKey" title="Return to the lot and keep story progress">Reset</button></div>
+    <div id="destinations"><strong>DieselR District</strong>
+      <div id="districtOptions">
+        <button id="lightKey">Dusk</button><button id="roofKey">Roof</button>
+        <button id="skydiveKey" title="Skydive (S) · Jump straight into the wingsuit">Skydive</button>
+        <button id="resetKey" title="Return to the lot and keep story progress">Reset</button>
+        <button id="arcadeKey">Arcade</button><button id="godKey">God mode</button><button id="linkKey">Drone link</button>
+      </div>
       <div id="stops"></div>
       <div id="mapActions">
         <button id="resume">Resume <kbd>Esc</kbd></button>
@@ -5961,6 +5973,13 @@ const seat=()=>typeof module!=='undefined'?require('./boarding.js'):Boarding
 const world=()=>typeof module!=='undefined'?require('./wreck.js'):Wreck
 const district=()=>typeof module!=='undefined'?require('./district.js'):District
 const clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
+function start(w){
+const x=-512,y=20,yaw=0,h=177,D=district(),ground=D.ground(x,y)
+const sky={chute:false,open:0,yaw,bank:0,angle:0,speed:30,sink:10,h,altitude:h-ground,assist:true}
+w.town.walk={x,y,yaw,ground,lift:h-ground,sky,stride:0,speed:0,onFoot:true}
+D.surface(w.town.walk)
+seat().lock(w.town)
+}
 function bail(w){
 const m=w.town,c=m.craft,D=district()
 if(!c?.flying||c.grounded||m.walk)return false
@@ -6025,7 +6044,7 @@ return {impact:Math.max(0,q.v),from:q.from}
 }
 function toggle(p){
 const sky=p?.sky
-if(!sky||sky.splash!=null||sky.pop)return
+if(!sky||sky.splash!=null||sky.pop||sky.flare)return
 sky.chute=!sky.chute
 }
 function clearEdge(D,p,b){
@@ -6105,13 +6124,14 @@ const deck=W.footDeck(w,p.x,p.y)
 const wet=!deck&&D.shore(p.x,p.y)<0
 const floor=wet?D.water(p.x,p.y,time):p.ground+deck
 sky.altitude=sky.h-floor
+if(sky.assist&&sky.altitude<=22)sky.chute=sky.flare=true
 if(sky.altitude>0)return
 if(!wet){land(w,p,deck,false);return}
 sky.splash=0
 p.lift=floor-p.ground
 m.diveSplash={x:p.x,y:p.y,time}
 }
-return {bail,toggle,step,airborne,canEject,eject,wreckage}
+return {start,bail,toggle,step,airborne,canEject,eject,wreckage}
 })()
 if(typeof module!=='undefined')module.exports=Skydive
 
@@ -12509,6 +12529,39 @@ ctx.moveTo(0,0);ctx.lineTo(along(knee),.21*d);ctx.lineTo(along(boot),.31*d)
 ctx.stroke()
 }
 ctx.fillStyle='#fff0bc';ctx.beginPath();ctx.arc(along(r.head),0,.25,0,7);ctx.fill()
+}else if(foot?.sky&&full){
+const d=foot.sky,u=d.splash==null?d.open:0
+ctx.translate(foot.x,foot.y)
+const canvas=ctx.canvas
+const aspect=(canvas.clientWidth||canvas.width)/(canvas.clientHeight||canvas.height)
+ctx.scale(1,Math.min(1,aspect*canvas.height/canvas.width))
+ctx.rotate(foot.yaw+Math.PI/2)
+ctx.lineJoin=ctx.lineCap='round'
+const line=(color,width,x,y,a,b)=>{
+ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
+}
+ctx.scale(1.45,1.45)
+const arm=3.7-2.1*u
+ctx.fillStyle='#ff3549';ctx.strokeStyle='#121826';ctx.lineWidth=.45
+ctx.beginPath();ctx.moveTo(-arm,-1);ctx.lineTo(arm,-1)
+ctx.lineTo(1,2.5);ctx.lineTo(-1,2.5);ctx.closePath();ctx.fill();ctx.stroke()
+line('#122335',1.65,0,-1,0,1.4)
+line('#ffdb7b',.6,0,-.7,0,.6)
+for(const side of [-1,1]){
+line('#f6f6ff',.42,0,-1,side*arm,-1.2-u)
+line('#121826',.86,side*.42,1,side*1.1,3.3)
+}
+ctx.fillStyle='#fff6dd';ctx.beginPath();ctx.arc(0,-2,.79,0,Math.PI*2);ctx.fill()
+if(u>.03){
+for(const side of [-1,1])for(const edge of [2,6])
+line('#fff9e2',.17,side*arm,-1.2-u,side*edge*u,-3-u*2)
+ctx.translate(0,-3-u*2);ctx.scale(u,u)
+ctx.beginPath();ctx.moveTo(-7,1);ctx.quadraticCurveTo(0,-2,7,1)
+ctx.lineTo(6,-2.6);ctx.quadraticCurveTo(0,-5.8,-6,-2.6);ctx.closePath()
+ctx.fillStyle='#e11c32';ctx.fill();ctx.strokeStyle='#131a26';ctx.lineWidth=.38;ctx.stroke()
+for(const side of [-1,1])line('#fff',.93,side*4.6,-2.6,side*5.1,-.08)
+line('#192337',1.48,-2.85,-2.16,2.85,-2.16)
+}
 }else if(foot){
 const above=(foot.lift||0)-(foot.deck||0)
 if(above){
@@ -16968,6 +17021,7 @@ cam.lookAt(p.x+Math.max(0,1-t*.63),h+.67,p.y)
 <script>
 function createSkydiveView({T,lot,V,group,box,mesh,beam,mat,basic,ink,steel,texture,walker}){
 const root=group(lot),canopy=group(root),pack=group(walker.chest,0,.24,-.223)
+root.userData.foreground=true
 const red=mat(0xe6272a,.14),cord=basic(0xd1d6df),white=basic(0xf5faff)
 box(pack,ink,0,0,0,.44,.51,.152)
 box(pack,red,0,0,-.08,.36,.38,.04)
@@ -17052,6 +17106,7 @@ box(motor,ink,0,-.62,-.2,.46,.16,.34)
 const burner=box(motor,flame,0,-1.1,-.2,.24,.9,.24)
 return (p,cam,aspect,t,orbit=0)=>{
 const d=p?.sky
+walker.root.userData.foreground=!!d
 root.visible=pack.visible=!!d&&d.splash==null
 suit.visible=root.visible&&d.open<.8&&!d.pop
 motor.visible=!!d?.pop
@@ -28789,7 +28844,7 @@ function createWeatherView({T,renderer,scene,lot,V,texture,warm,cool,ambient,asp
     const limit=9*Math.tan(cam.fov*Math.PI/360)/Math.max(300,innerHeight)
     spot.setFromMatrixPosition(cam.matrixWorld)
     const visit=o=>{
-      if(!o.visible)return
+      if(!o.visible||o.userData.foreground)return
       if((o.isMesh||o.isSprite)&&!o.isInstancedMesh&&o.frustumCulled&&o.geometry){
         const g=o.geometry
         if(!g.boundingSphere)g.computeBoundingSphere()
@@ -32193,7 +32248,7 @@ if(lightMode!==Quality.light)showDetail()
 const w=s.world,m=w?.town,free=s.mode==='lot'&&!s.garage&&!s.atlas&&!s.hunt&&!s.atStand&&!s.campaign?.active&&
 m&&!m.arrival&&!m.tow&&!m.dance&&!m.race&&!m.patrol.ticket&&!$('workshop').open&&!w.drift?.show
 const board=$('board'),fight=currentFight()
-board.hidden=!free||!!m.craft||!!fight
+board.hidden=!free||!!m.craft||!!m.walk?.sky||!!fight
 if(!board.hidden){
 const cash='$'+Upgrades.cash.toLocaleString('en-CA')
 if(board.firstChild.textContent!==cash)board.firstChild.textContent=cash
@@ -32296,7 +32351,7 @@ const {left,top,width}=stick.el.getBoundingClientRect()
 const x=(e.clientX-left)*2/width-1,y=(e.clientY-top)*2/width-1
 const length=Math.max(1,Math.hypot(x,y))
 if(navigation.active())walkAxis(stick,x,y,.5)
-else if(s.mode==='lot'&&s.world?.town.craft?.flying){
+else if(s.mode==='lot'&&(s.world?.town.craft?.flying||s.world?.town.walk?.sky)){
 const reach=(v,dead,full)=>Math.sign(v)*clamp((Math.abs(v)-dead)/(full-dead),0,1)
 const turn=reach(x,.1,.88),drive=reach(-y,.14,.8)
 stick.turn=turn*(.45+.55*turn*turn)
@@ -32622,7 +32677,7 @@ if(craft){
 $('flip').firstChild.nodeValue=({ski:'Boat',boat:'Jet ski',quad:'Goblin',board:'X4'})[craft.id]+' '
 $('flip').title='Switch ride at the launch point'
 }
-if(walk?.sky)$('hint').textContent='A / D steer   •   W dive   •   S brake   •   Space switches chute and wingsuit'
+if(walk?.sky)$('hint').textContent=skyHint()
 else if(walk)footHints()
 else $('hint').textContent=(craft.flying?'WASD fly   •   Space up / C down  •  ← → strafe  •  Drag or I / O to look':'WASD steer   •   Space boost   •   F swap')+'   •   E exit   •   T map'
 }
@@ -32676,7 +32731,13 @@ lotControls();showStrip(false);follow(false)
 say('DieselR shield online  /  Walk into the cyan circle to start a mission.',4)
 $('toast').classList.add('driveWelcome')
 }
-$('driveNow').onclick=()=>{finishDelivery();wake()}
+const diveLink=location.hash==='#skydive'
+if(diveLink)$('driveNow').firstChild.nodeValue='Skydive '
+$('driveNow').onclick=()=>{
+finishDelivery()
+if(diveLink)startSkydive()
+else wake()
+}
 $('peaceDrive').onclick=()=>{
 if($('peaceDrive').hidden||!s.world?.town.arrival)return
 finishDelivery();wake()
@@ -32748,6 +32809,7 @@ else if(s.atlas)closeMap()
 function retry(){
 if(s.campaign?.active){Campaign.retryRun();return}
 if(s.mode==='lot'&&s.world.town.craft)board(s.world.town.craft.id,true)
+else if(s.mode==='lot'&&s.spawn==='skydive')startSkydive()
 else if(s.mode==='lot'&&s.spawn)travel(s.spawn)
 else reset()
 }
@@ -32971,7 +33033,7 @@ say('Cliff jump  /  Follow the lights uphill. Jump from the edge.',4)
 }
 else if(pos===District.drop){
 wake();District.skyDrop(s.world)
-say('Neel  /  Hold on to something. Then don’t.',2.4)
+say(matchMedia('(pointer:coarse)').matches?'Tap Eject to skydive':'Press E to skydive',4)
 }
 else if(pos===District.turnout)watchDance(true)
 else if(pos===District.summit.spawn)s.world.town.hill=true
@@ -32984,6 +33046,7 @@ say('GNWO Eco Patrol  /  Ram it or wait for a ticket',2.45)
 }
 $('calls').onclick=()=>{closeMap();jobs.badlands()}
 $('map').onclick=openMap
+$('skydiveKey').onclick=startSkydive
 $('map').onkeydown=e=>{if(e.key==='Enter')openMap()}
 $('resume').onclick=closeMap
 $('resetKey').onclick=()=>{
@@ -33143,6 +33206,19 @@ c.cockpit=!c.cockpit;$('levelKey').click()
 }
 const canEject=()=>s.mode==='lot'&&!!s.world&&!s.campaign?.active&&!s.hunt&&!s.garage&&!s.atlas&&
 s.air?.shot<0&&!s.world.drift?.show&&Skydive.canEject(s.world)
+function skyHint(){
+return matchMedia('(pointer:coarse)').matches?'Stick to steer · Up to dive · Down to slow':'A / D steer · W dive · S slow · Space switches canopy'
+}
+function startSkydive(){
+wake()
+if(s.atlas)closeMap()
+s.jump=s.pit=false
+reset()
+s.spawn='skydive'
+Skydive.start(s.world)
+lotControls()
+say(matchMedia('(pointer:coarse)').matches?'Tap Open chute · Auto-open at 22 m':'Space opens the chute · Auto-open at 22 m',3.4)
+}
 function ejectCar(){
 if(!canEject()||!Skydive.eject(s.world))return false
 const w=s.world,sky=w.town.walk.sky
@@ -33162,7 +33238,11 @@ s.orbit=p.sky?0:p.yaw-s.car.yaw;clearHeld();lotControls()
 if(p.sky)say('Chute open  /  Switch to wingsuit to dive',1.2)
 }
 $('bailKey').onclick=exitCraft
-$('canopyKey').onclick=()=>{Skydive.toggle(s.world.town.walk);say('')}
+function switchCanopy(){
+Skydive.toggle(s.world.town.walk)
+say('')
+}
+$('canopyKey').onclick=switchCanopy
 $('armKey').onclick=()=>{
 const c=s.world.town.craft
 if(c?.id==='quad'){
@@ -33175,6 +33255,7 @@ $('eject').hidden=!canEject()
 const c=m?.craft,sky=m?.walk?.sky,panel=$('flightPanel')
 panel.hidden=!!(s.mode!=='lot'||!sky&&!c?.flying||s.atlas||s.garage||s.hunt||s.air.shot>=0)
 $('lot').classList.toggle('piloting',!panel.hidden)
+$('lot').classList.toggle('skydiving',!!sky&&!panel.hidden)
 if(panel.hidden)return
 const quad=c?.id==='quad',h=sky?sky.altitude:c.clearance
 panel.classList.toggle('parked',!!c?.grounded)
@@ -33182,13 +33263,14 @@ $('airShot').classList.toggle('locked',!!(c?.mark?.drone||c?.mark?.lock))
 $('flightAlt').textContent=(sky?(sky.pop?'EJECT':sky.chute?'CHUTE':'SUIT'):quad?'X4':c.id==='heli'?'HELI':'BOARD')+'   '+Math.max(0,Math.round(h))+' m'
 for(const id of ['climbKey','descendKey','slideLeft','slideRight','bailKey'])$(id).hidden=!!sky
 $('bailKey').firstChild.nodeValue=c&&!c.grounded&&c.h-Boarding.floor(s.world,c.x,c.y)>=6?'Bail out ':'Exit '
-$('canopyKey').hidden=!sky||sky.pop
+$('canopyKey').hidden=!sky||sky.pop||sky.flare||sky.splash!=null
+$('canopyKey').classList.toggle('ready',!!sky?.chute)
 $('armKey').hidden=$('airShot').hidden=$('cockpitKey').hidden=!quad
 $('levelKey').hidden=!!sky
 $('cockpitKey').firstChild.nodeValue=c?.cockpit?'Chase ':'Cockpit '
 if(quad)$('armKey').firstChild.nodeValue=['Missile ','Rocket ','Grenade '][c.weapon||0]
 if(sky)$('canopyKey').firstChild.nodeValue=sky.chute?'Wingsuit ':'Open chute '
-$('pilotHelp').textContent=sky?'Steer with A / D':c.grounded?'Hold Up to lift off':c.mark?.drone?'Drone locked · Fire':c.mark?.lock?'Patrol locked · Fire':c.manual?'Release to hold · Drag to look':'Up / Down · Drag to look'
+$('pilotHelp').textContent=sky?(sky.flare?'Landing · Steer to clear ground':skyHint()):c.grounded?'Hold Up to lift off':c.mark?.drone?'Drone locked · Fire':c.mark?.lock?'Patrol locked · Fire':c.manual?'Release to hold · Drag to look':'Up / Down · Drag to look'
 }
 function nearCabinet(){
 const m=s.world?.town,a=m?.walk
@@ -33629,6 +33711,7 @@ if(key==='l')$('calls').click()
 if(key==='c')travel(destinations.indexOf(District.summit.spawn))
 if(key==='k')$('cliffKey').click()
 if(key==='z')$('dropKey').click()
+if(key==='s')startSkydive()
 if(key==='d')travel(destinations.indexOf(District.turnout))
 if(/^[0-9]$/.test(key))travel((Number(key)+9)%10)
 return
@@ -33665,6 +33748,11 @@ if(s.mode==='lot'&&s.world.town.tow){
 e.preventDefault()
 if(!e.repeat&&key==='enter')$('skipTow').click()
 if(!e.repeat&&key==='m')$('audio').click()
+return
+}
+if(s.mode==='lot'&&s.world.town.walk?.sky&&key===' '){
+e.preventDefault()
+if(!e.repeat)switchCanopy()
 return
 }
 if(s.mode==='lot'&&s.world.town.craft?.flying){
@@ -34316,7 +34404,7 @@ craft?.grounded?'W to launch  •  Up (Space) to lift vertically':
 craft?craft.flying?'Ring '+(craft.next+1)+'/5  •  '+Math.round(craft.h)+' m  •  Up or Down  •  Release to hold altitude.':
 'Buoy '+(craft.next+1)+'/8   •   '+craft.time.toFixed(1)+' s   •   '+
 (craft.crates.size===8?'All crates smashed!':craft.combo?'Chain '+craft.combo+'   /   '+craft.comboTime.toFixed(1)+' s left':'Smash orange crates at speed.'):
-foot?.sky?'Steer with A / D  •  W dive  •  S slow  •  Space switches canopy':
+foot?.sky?skyHint():
 foot?.dive?(foot.dive.choice?foot.dive.trick.name:'Tap Jump again early to double the flip.'):
 District.cliff.ready(foot)?'Jump here for a backflip or push forward and jump for a front flip.':
 foot&&District.cliff.deck(foot.x,foot.y)?'Cliff jump  /  Follow the lights up to the edge.':
@@ -34586,7 +34674,7 @@ changeMode('lot');tune([1,2].includes(Upgrades.story.tune)?Upgrades.story.tune:0
 s.world.town.arrival=Delivery.sample(0)
 $('map').hidden=$('lot').hidden=$('flyby').hidden=$('target').hidden=true
 $('arrival').hidden=false
-$('hint').textContent='P for story   •   Enter to drive   •   M for audio'
+$('hint').textContent='P for story   •   Enter to '+(diveLink?'skydive':'drive')+'   •   M for audio'
 requestAnimationFrame(frame)
 
 </script>
