@@ -3592,6 +3592,7 @@ h.squadAt=h.clock+2.6
 }
 if(m.patrol.fight)return
 for(const b of squad){
+if(b.bump)continue
 const d=dist(a,b)
 b.yaw=Math.atan2(a.y-b.y,a.x-b.x)
 b.pace=d>2.4?3.5:0
@@ -4213,7 +4214,7 @@ if(w.points>q.last)q.score+=w.points-q.last
 q.last=w.points
 for(const b of bots)if(b.quest){
 if(b.parts.length){if(!b.counted){b.counted=true;if(m.walk||a.speed>7&&!m.heat?.passive)q.kills++}continue}
-if(b.scrapped)continue
+if(b.scrapped||b.bump)continue
 if(dist(b,a)>95){b.scrapped=true;continue}
 const away=dist(b,a)<16?Math.atan2(b.y-a.y,b.x-a.x)+.9*Math.sin(b.id):b.yaw
 b.yaw+=wrap(away-b.yaw)*Math.min(1,dt*5);b.pace=dist(b,a)<16?4.6:1.6
@@ -4441,11 +4442,11 @@ const Robots=(()=>{
     return list[i]+(list[i+1]-list[i])*(f-i)
   }
   const kinds={
-    wedge:{name:'Patrol robot',start:.12,pre:.34,shift:-.47,half:1.15,tall:4.4,topple:10.5,loss:.36,walk:1.7,reach:8.5,slide:2.6,
+    wedge:{name:'Patrol robot',start:.12,pre:.34,shift:-.47,half:1.15,tall:4.4,hp:200,firm:6,topple:16,loss:.36,walk:1.7,reach:8.5,slide:2.6,
       up:{time:1.3,shape:profile([-.44,.58,-.09,-.04,-.14,0]),v:[3.47,3.47,3.47,3.47,3.37,3.12,2.56,1.92,1.44,1.21,1.15,1.03,.84,.61,.27,0]},
       down:{time:1.3,shape:profile([.09,.22,.42,-.16,.18,.07]),v:[0,-.51,-.81,-.91,-1.08,-1.21,-1.33,-1.62,-2.22,-2.94,-3.17,-3.25,-3.25,-3.25,-3.25,-3.25]},
       attack:{wind:1.15,time:1.95,radius:3.1,ahead:3.3,power:15,rest:1.5}},
-    moto:{name:'Street robot',start:.1,pre:.22,shift:1.17,half:.4,tall:2.05,topple:4.5,loss:.07,walk:5.4,reach:4.2,slide:2.3,
+    moto:{name:'Street robot',start:.1,pre:.22,shift:1.17,half:.4,tall:2.05,hp:110,firm:4.5,topple:12.5,loss:.07,walk:5.4,reach:4.2,slide:2.3,
       up:{time:.9,shape:profile([-.28,.14,.19,-.01,-.09,0]),v:[2.67,2.67,2.64,2.4,2.08,1.62,1.2,1.01,.86,.83,.76,.63,.44,.25,.1,0]},
       down:{time:.75,shape:profile([.05,.36,-.06,-.03,.11,.1]),v:[0,-.28,-.5,-.61,-.72,-.75,-.75,-.85,-1.02,-1.42,-1.84,-2.12,-2.3,-2.4,-2.4,-2.4]},
       attack:{wind:.75,time:1.2,radius:1.6,ahead:1.5,power:7,rest:.9}}
@@ -4457,6 +4458,7 @@ const Robots=(()=>{
     if(!api.ready||b.block||b.type===2)return b
     if(b.type===1)b.form='wedge'
     else if(b.seq%2===0)b.form='moto'
+    if(b.form)b.maxHP=b.integrity=kinds[b.form].hp
     return b
   }
   function ambush(m,h,a,speed,type,ctx){
@@ -4468,6 +4470,13 @@ const Robots=(()=>{
     if([...m.traffic,...m.parking,...h.units].some(v=>dist(v,p)<7||dist(v,end)<6))return
     h.robotAt=h.clock+11
     return {...p,ambush:true}
+  }
+  const reacts={
+    look:{time:2.1,beats:[]},
+    windmill:{time:2.1,beats:[[.25,'skid'],[1.7,'step']]},
+    sit:{time:3.2,beats:[[.42,'sit'],[2.9,'step']]},
+    hop:{time:2.1,beats:[[.45,'hop'],[.83,'hop'],[1.21,'hop'],[1.59,'hop']]},
+    spin:{time:2.2,beats:[[.05,'whirl'],[1.25,'grab']]}
   }
   const upright=b=>!!b.bot&&b.bot.phase!=='wreck'
   function begin(b,phase){Object.assign(b.bot,{phase,t:0})}
@@ -4528,7 +4537,7 @@ const Robots=(()=>{
           event(w,b.form==='wedge'?'stood':'stoodSmall')
           if(!h.taught?.[b.form]){
             (h.taught??={})[b.form]=true
-            h.banner=2.8;h.text=b.form==='wedge'?'Patrol robot  /  Ram its legs':'Street robot  /  Run it over'
+            h.banner=2.8;h.text=b.form==='wedge'?'Patrol robot  /  Ram it fast':'Street robot  /  Ram it fast'
           }
         }
       }
@@ -4554,8 +4563,8 @@ const Robots=(()=>{
     r.q=1;r.v=0
     b.sees=!b.distracted&&d<63&&ctx.clearLine(b,a,ctx.D,ctx.W,.07)
     r.lost=b.sees?0:(r.lost||0)+dt
-    r.stagger=Math.max(0,(r.stagger||0)-dt)
-    b.vx=b.vy=0
+    skate(b,dt,ctx)
+    if(r.react){react(w,b,a,dt);return}
     const gap=b.form==='wedge'?5.1:w.town.walk?1.7:3.4,reach=b.form==='wedge'?k.reach:gap+.8
     let pace=0,turn=Math.atan2(a.y-b.y,a.x-b.x)-b.yaw
     turn=Math.atan2(Math.sin(turn),Math.cos(turn))
@@ -4563,7 +4572,7 @@ const Robots=(()=>{
     if(r.swing){
       r.swing.t+=dt
       if(r.swing.t>=k.attack.time){r.swing=null;r.next=h.clock+k.attack.rest}
-    }else if(!r.stagger&&!b.distracted){
+    }else if(!b.distracted){
       b.yaw+=clamp(turn,-1,1)*Math.min(1,dt*(b.form==='wedge'?1.5:4))
       if(b.sees&&Math.abs(turn)<.7&&d>gap+.3)pace=k.walk*clamp((d-gap)*.7,0,1)
       if(b.sees&&Math.abs(turn)<.45&&d<reach&&r.t>.5&&h.clock>r.next&&(a.lift||a.height||0)<2.2){
@@ -4586,6 +4595,38 @@ const Robots=(()=>{
       if(b.form==='wedge'&&Math.floor(r.stride/Math.PI)!==was)event(w,'step')
     }
   }
+  function skate(b,dt,ctx){
+    const r=b.bot,v=Math.hypot(r.sx||0,r.sy||0)
+    b.vx=b.vy=0
+    if(v<.05)return
+    if(!travel(b,v,dt,ctx,r.sx/v,r.sy/v)){r.sx=r.sy=0;return}
+    b.vx=r.sx;b.vy=r.sy
+    const k=Math.max(0,1-(b.form==='wedge'?9:6)*dt/v)
+    r.sx*=k;r.sy*=k
+  }
+  function react(w,b,a,dt){
+    const r=b.bot,e=r.react,was=e.t
+    e.t+=dt;r.walk=0
+    const turn=Math.atan2(a.y-b.y,a.x-b.x)-b.yaw
+    if(e.t<.5)b.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*(b.form==='wedge'?5:9))
+    for(const [at,type] of reacts[e.kind].beats)if(was<at&&e.t>=at)event(w,'bot'+type)
+    if(e.t>=reacts[e.kind].time){r.react=null;r.next=Math.max(r.next,w.town.heat.clock+.6)}
+  }
+  function rattle(w,b,kind){
+    const r=b.bot,h=w.town.heat
+    if(!r||r.phase!=='stand'||b.disabled)return
+    if(r.react&&(kind==='look'||r.react.t<.5))return
+    r.react={kind,t:0};r.swing=null
+    if(h?.missiles)h.missiles=h.missiles.filter(p=>p.by!==b)
+  }
+  function hurt(w,b,amount,tool){
+    if(!upright(b))return
+    if(tool===0||tool===1||tool===4){
+      const n=b.bot.knocks=(b.bot.knocks||0)+1
+      rattle(w,b,b.form==='wedge'?n%3===0?'windmill':'hop':['spin','hop','sit'][(n-1)%3])
+      event(w,'bonk')
+    }else if(amount>=30)rattle(w,b,amount>=45?'sit':'windmill')
+  }
   function wreck(w,b,hit){
     const h=w.town.heat
     b.bot??={q:0,off:0,stride:0,walk:0}
@@ -4602,28 +4643,48 @@ const Robots=(()=>{
     const k=kinds[b.form],ram=1+.12*(w.gear?.bumper||0)
     if(closing*ram<k.topple){
       if(!b.bot)return false
-      const kick=closing*1.15
-      a.vx+=n.nx*kick;a.vy+=n.ny*kick
-      b.bot.stagger=.7
-      if(closing>3){w.town.heat&&heat().strike(w,b,closing*1.5,true);event(w,'clang')}
+      const r=b.bot,big=b.form==='wedge',give=big?.28:.72
+      a.vx+=n.nx*closing*(1-give)*1.05;a.vy+=n.ny*closing*(1-give)*1.05
+      if(r.phase==='stand'){
+        r.sx=(r.sx||0)-n.nx*closing*give*1.1;r.sy=(r.sy||0)-n.ny*closing*give*1.1
+      }
+      if(closing<1.2||now(w)-(r.bumped??-9)<.6)return true
+      r.bumped=now(w)
+      const firm=closing*ram>k.firm,heavy=closing*ram>(k.firm+k.topple)/2
+      rattle(w,b,heavy||firm&&!big?'sit':firm||!big?'windmill':'look')
+      event(w,closing>3?'clang':'bonk')
+      if(firm){
+        const share=.12+.38*(closing*ram-k.firm)/(k.topple-k.firm)
+        heat().report(w,1,'ram')
+        heat().strike(w,b,b.maxHP*share/(1+.35*(w.gear?.bumper||0)),true)
+        if(b.disabled)finish(w,a,b,{vx:a.vx,vy:a.vy},true)
+      }
       return true
     }
     const before={vx:a.vx,vy:a.vy}
     a.vx+=n.nx*closing*k.loss;a.vy+=n.ny*closing*k.loss
-    const big=b.form==='wedge',standing=!!b.bot
+    const standing=!!b.bot
     heat().report(w,1,'ram')
     heat().strike(w,b,999,true)
-    if(!b.disabled)return true
-    b.bot.truck={...before}
+    if(b.disabled)finish(w,a,b,before,standing)
+    return true
+  }
+  function finish(w,a,b,speed,standing){
+    const big=b.form==='wedge'
+    b.bot.truck=speed
     w.points+=big?500:200
     chaos().add(w,big?'Took its legs out':standing?'Robot flattened':'Bike scrapped',big?800:300)
     if(big)chaos().linger(w)
     w.shake=Math.max(w.shake,big?.6:.25)
     event(w,big?'felled':'flattened')
-    return true
   }
+  const span=b=>{
+    const e=b.bot?.react,k=kinds[b.form]
+    return k.half+(e?.kind==='sit'?(b.form==='wedge'?1.5:.7)*clamp(Math.min(e.t/.4,(3-e.t)/.7),0,1):0)
+  }
+  const now=w=>w.town.heat?.clock||0
   const heat=()=>node?require('./heat.js'):Pursuit
-  return Object.assign(api,{assign,ambush,step,wreck,impact,upright})
+  return Object.assign(api,{reacts,rattle,hurt,assign,ambush,step,wreck,impact,upright,span})
 })()
 if(typeof module!=='undefined')module.exports=Robots
 
@@ -5176,7 +5237,55 @@ b.quip=b.id%2
 if(!b.parts.length)work(b,0)
 }
 }
+const sturdy=8
+const toughness=b=>b.tough??=b.quest?2:3
+const lasts={shove:1.7,sit:2.7,spin:1.9,hop:1.8}
+function reel(b,kind,ux,uy,speed=0){
+b.bump={kind,age:0,time:lasts[kind],yaw:Math.atan2(-uy,-ux)}
+b.sx=ux*speed;b.sy=uy*speed
+b.strike=null;b.hold=b.scan=b.pace=0
+}
+function steady(b,dt,m){
+const r=b.bump
+r.age+=dt
+b.yaw+=Math.atan2(Math.sin(r.yaw-b.yaw),Math.cos(r.yaw-b.yaw))*Math.min(1,dt*11)
+const v=Math.hypot(b.sx,b.sy)
+if(v>.05){
+slide(b,b.sx*dt,b.sy*dt,m)
+const k=Math.max(0,1-(r.kind==='sit'?6:5)*dt/v)
+b.sx*=k;b.sy*=k
+}
+if(r.age>=r.time){b.bump=null;b.sx=b.sy=0}
+}
+function slide(b,dx,dy,m){
+const D=typeof module!=='undefined'?require('./district.js'):District
+const W=m.shieldDown?typeof module!=='undefined'?require('./wreck.js'):Wreck:null
+const x=b.x+dx,y=b.y+dy
+if(heat.solid(x,y,D,W,.4))return false
+b.x=x;b.y=y
+return true
+}
+const room=b=>!b.bump?0:b.bump.kind==='sit'?1.3:.5
+function nudge(w,b,c,along,across,dt){
+const m=w.town,rel=Math.hypot(c.vx-(b.sx||0),c.vy-(b.sy||0))
+const co=Math.cos(c.yaw),si=Math.sin(c.yaw),side=across<0?-1:1,end=along<0?-1:1
+const deep=(end>0?c.spec.front:c.spec.rear)+1.22+room(b)-Math.abs(along),wide=1.73+room(b)*.6-Math.abs(across)
+const sideways=wide<deep,far=Math.min(sideways?wide:deep,(c.speed+5)*dt)
+const nx=sideways?-si*side:co*end,ny=sideways?co*side:si*end
+if(slide(b,nx*far,ny*far,m))b.pinch=0
+else if((b.pinch=(b.pinch||0)+dt)>.35)return 'crush'
+const push=Math.max(0,c.vx*nx+c.vy*ny),fresh=!b.bump||b.bump.age>.8&&rel>2.5
+if(fresh){
+const v=Math.max(.6,push*1.12)
+reel(b,rel<3.6?'shove':'sit',nx,ny,v)
+if(!sideways){b.sx-=si*side*.9;b.sy+=co*side*.9}
+return b.bump.kind
+}
+const v=b.sx*nx+b.sy*ny
+if(v<push){b.sx+=nx*(push-v);b.sy+=ny*(push-v)}
+}
 function scatter(b,vx,vy,offset){
+b.bump=b.tough=null;b.sx=b.sy=b.pinch=0
 const speed=Math.hypot(vx,vy)||1,ux=vx/speed,uy=vy/speed
 const co=Math.cos(b.yaw),si=Math.sin(b.yaw)
 b.age=0;b.hold=b.pace=b.scan=0
@@ -5285,11 +5394,20 @@ else{b.x=x;b.y=y}
 }
 continue
 }
+if(b.bump&&!b.scrapped)steady(b,dt,m)
 if(p.fight&&!b.job||b.scrapped||b.drop)continue
-if(b.job)work(b,dt)
+if(b.job&&!b.bump)work(b,dt)
 const dx=b.x-c.x,dy=b.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
 const intervening=b.detail&&!m.walk&&!m.craft&&!m.race&&!c.airborne&&!c.hover&&!c.rollout
-if((active||intervening)&&moving&&Math.abs(across)<1.73&&along<c.spec.front+1.22&&along>-c.spec.rear-1.22){
+if((active||intervening)&&moving&&Math.abs(across)<1.73+room(b)*.6&&along<c.spec.front+1.22+room(b)&&along>-c.spec.rear-1.22-room(b)){
+if(Math.hypot(c.vx-(b.sx||0),c.vy-(b.sy||0))<sturdy&&c.speed<sturdy+3){
+const kind=nudge(s.world,b,c,along,across,dt)
+if(kind!=='crush'){
+if(kind==='sit')heat.report(s.world,1,'ram')
+if(kind)event={kind:'bump',power:c.speed,sat:kind==='sit',unit:b}
+continue
+}
+}
 heat.report(s.world,1,'ram')
 scatter(b,c.vx,c.vy,Math.sign(c.vx*co+c.vy*si)*across)
 s.world.points+=150
@@ -5299,6 +5417,7 @@ b.core.x=c.x+si*2.32;b.core.y=c.y-co*2.32
 event={kind:'smash',power:c.speed}
 continue
 }
+if(b.bump)continue
 if(m.peace){
 const d=Math.hypot(actor.x-b.x,actor.y-b.y)
 if(b.job&&!p.chatter&&d<closest){closest=d;neighbour=b}
@@ -5426,7 +5545,7 @@ if(!left)return '00:00:00  /  SIGNAL FOUND'
 const two=v=>String(Math.floor(v)).padStart(2,'0')
 return two(left/86400)+'D '+[left/3600%24,left/60%60,left%60].map(two).join(':')
 }
-return {heat,create,peacetime,step,advance,scatter,debris,enabled,exempt,rig,ignite,kick,end,flyover,flyStep,countdown,battery,looseBumpers}
+return {reel,toughness,sturdy,heat,create,peacetime,step,advance,scatter,debris,enabled,exempt,rig,ignite,kick,end,flyover,flyStep,countdown,battery,looseBumpers}
 })()
 if(typeof module!=='undefined')module.exports=EcoPatrol
 
@@ -8604,7 +8723,9 @@ if(falloff<=0)continue
 if(p.rtv)damage(w,p,x,y,peak*falloff)
 if(p.police&&!w.town.peace){
 damage(w,p,x,y,peak*falloff)
-heat.strike(w,p,[0,0,24,60,11,49,10,20][tool]*falloff)
+const amount=[p.form?22:0,p.form?18:0,24,60,p.form?20:11,49,10,20][tool]*falloff
+heat.strike(w,p,amount)
+if(p.form&&!p.disabled)robots().hurt(w,p,amount,tool)
 if(p.disabled&&!p.skid)life.knock(p)
 }
 if(!explosive)continue
@@ -8788,7 +8909,7 @@ for(const b of w.town.traffic){
 if(b.air?.h>1.75)continue
 if(a.height>=(b.bot?robots().kinds[b.form].tall-.6:b.rv?3.2:b.service?2.81:b.wrecker?2.44:b.rtv?2.18:1.7)||Math.abs(a.x-b.x)>9||Math.abs(a.y-b.y)>9)continue
 const span=b.rv?6:b.service?3.9:b.wrecker?4.2:2
-const feet=b.bot?.q>.6&&2*robots().kinds[b.form].half
+const feet=b.bot?.q>.6&&2*robots().span(b)
 const h=rectangle(circles,feet?{x:b.x,y:b.y,w:feet,d:feet}:{x:b.x,y:b.y,w:2+span*Math.abs(Math.cos(b.yaw)),d:2+span*Math.abs(Math.sin(b.yaw))})
 if(h){
 if(!life.impact(w,a,b,h,damage,alert))strike(w,a,h)
@@ -11227,6 +11348,13 @@ else if(f.siege)tell(f,['Supervisor','That armour was a rental!'],1.5)
 else tell(f,['Supervisor','My second-favourite face!'],1.5)
 event(f,'shield',tool);return
 }
+if(f.mode==='street'&&[0,1,4,6].includes(tool)&&P.toughness(b)>1&&!b.karen&&!shot?.counter){
+const left=--b.tough,gun=tool===6
+b.grace=gun?.1:.2
+if(!gun||!b.bump)P.reel(b,gun?'shove':tool===4?'hop':left%2?'sit':'spin',ux,uy,gun?.8:left%2?3.2:1.4)
+f.impacts.push({...impact,shield:true})
+event(f,'shield',tool);return
+}
 const force=(tools[tool]?.force||19)*(finisher?1.48:1)
 P.scatter(b,ux*force,uy*force,.35*side)
 if(tool===1)b.joints=b.joints.filter(l=>l.i!==0&&l.j!==0)
@@ -11270,6 +11398,19 @@ f.reaction=f.lineUntil
 }
 event(f,'break',tool)
 }
+function bigTarget(f,a,ux,uy,arc,reach){
+let best=null,room=reach
+for(const b of f.mode==='street'&&f.traffic||[]){
+if(!b.form||b.disabled||!(b.bot?.q>.6))continue
+const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)
+const gap=d-(b.form==='wedge'?1.15:.4)
+if(gap>room||(dx*ux+dy*uy)/Math.max(.01,d)<arc||(a.lift||0)>3)continue
+const at={x:b.x,y:b.y,aimHeight:ground(b.x,b.y)+1.1},hit=f.trace?.(a,at)
+if(hit&&hit!==at&&hit.vehicle!==b)continue
+room=gap;best=b
+}
+return best
+}
 function contact(f,shot,a){
 const {target,tool,ux,uy}=shot
 shot.hit=true
@@ -11295,6 +11436,14 @@ if(radius?Math.hypot(range(b,shot),vertical)<radius:
 d<reach+.38&&(b===target||(tool===2&&dot>.83||tool===4&&dot>.986)&&
 (!shot.obstructed||d<range(a,shot))&&(!f.trace||clearStrike(f,a,b))))
 smash(f,b,tool,ux,uy)
+}
+if(tool<2&&!shot.obstructed){
+const big=bigTarget(f,a,ux,uy,shot.stage===3?.02:tool===0?.18:.67,reach)
+if(big){
+f.hitstop=shot.stage===3?.079:.052
+f.events.push({type:'blast',x:big.x,y:big.y,tool,vehicle:big,height:null,radius:.95})
+f.impacts.push({x:big.x-ux*(big.form==='wedge'?1.1:.35),y:big.y-uy*(big.form==='wedge'?1.1:.35),age:0,tool,ux,uy,side:1,shield:true})
+}
 }
 }
 function drive(f,a){
@@ -11391,6 +11540,7 @@ if(b.detail||b.job)return
 b.grace=Math.max(0,(b.grace||0)-dt)
 b.pinned=Math.max(0,(b.pinned||0)-dt)
 if(f.sheltered){b.strike=null;b.pace=b.hold=0;return}
+if(b.bump){b.pace=0;return}
 if(f.freeze){b.pace=0;b.evading=false;return}
 if(f.mode==='final'&&evade(f,b,dt))return
 if(b.strike){streetStrike(f,b,a,dt);return}
@@ -11561,7 +11711,9 @@ f.aimHeight=null
 f.target=b
 }
 if(!f.point&&!guided&&attack&&f.mode==='street'&&(!b||range(a,b)>spec.reach)){
-const aim=tool<2?f.azimuth??a.yaw:a.yaw
+let aim=tool<2?f.azimuth??a.yaw:a.yaw
+const big=tool<2&&bigTarget(f,a,Math.cos(aim),Math.sin(aim),.3,spec.reach)
+if(big)aim=Math.atan2(big.y-a.y,big.x-a.x)
 b={x:a.x+Math.cos(aim)*(spec.reach-.01),y:a.y+Math.sin(aim)*(spec.reach-.01)}
 }
 if(b&&attack&&!f.cool&&!f.stun&&(guided||f.point||range(a,b)<=spec.reach)){
@@ -26745,13 +26897,18 @@ const kind=types[form],b=bank[form],k=b.roll[0]+kind.centre
 root.position.set(k-sample(b.roll,q)-Robots.kinds[form].shift*q,-sample(b.floor,q),0)
 }
 const v=new T.Vector3()
-function footing(form,rig){
+function footing(form,rig,all){
 let low=Infinity
-for(const p of bank[form].solids)if(p.foot){
+for(const p of bank[form].solids)if(p.foot||all){
 const m=rig.nodes[p.id].node.matrixWorld
 for(const h of p.hull)low=Math.min(low,v.fromArray(h).applyMatrix4(m).y)
 }
 return low
+}
+function settle(form,bones,rig,hop,all=true){
+bones.root.position.y=0
+const at=rig.position.y;rig.updateMatrixWorld(true)
+bones.root.position.y=at-footing(form,bones,all)+hop
 }
 const ease=(t,a,b)=>{const x=Math.min(1,Math.max(0,(t-a)/(b-a)));return x*x*(3-2*x)}
 function act(form,rig,b,t){
@@ -26759,14 +26916,19 @@ const n=rig.nodes,r=b.bot,stand=r.phase==='stand'
 for(const x of rig.list)x.add=[0,0,0]
 if(!stand)return
 const k=Math.min(1,r.t*1.5),settle=Math.exp(-3.6*r.t)*Math.sin(10*r.t),breath=Math.sin(t*1.7)*k,w=r.walk||0
-const back=.35*ease(r.stagger||0,0,.4),s=Math.sin(r.stride)*w
+if(r.react)return flail(form,rig,r.react)
+const back=.5*Math.max(0,b.hit||0),s=Math.sin(r.stride)*w
+if(b.integrity<b.maxHP*.4){
+const tic=Math.max(0,Math.sin(t*2.3)-.93)*4*Math.sin(t*47)
+n.head.add[form==='wedge'?1:0]=.3+tic;n.head.add[2]=-.12
+}
 const plan=Robots.kinds[form].attack,hit=r.swing?r.swing.t:-1
 const lift=hit<0?0:ease(hit,0,plan.wind*.72)-ease(hit,plan.wind-.13,plan.wind)
 const slam=hit<0?0:ease(hit,plan.wind-.13,plan.wind)-ease(hit,plan.wind+.3,plan.time)
 const knee=side=>w*Math.max(0,side*Math.cos(r.stride))
 if(form==='wedge'){
 n.waist.add[2]=.016*breath+.075*settle+back+.16*lift-.42*slam;n.waist.add[0]=.06*s
-n.head.add[2]=.05*settle-.2*slam
+n.head.add[2]+=.05*settle-.2*slam
 for(const side of [1,-1]){
 const tag=side>0?'R':'L'
 n['thigh'+tag].add[2]=.40*side*s+.5*knee(side)+.42*slam
@@ -26778,7 +26940,7 @@ n['guard'+tag].add[2]=.03*settle
 }
 }else{
 n.torso.add[2]=-.014*breath-.1*settle+back-.16*w-.28*slam
-n.head.add[2]=.09*settle+.1*w
+n.head.add[2]+=.09*settle+.1*w
 for(const side of [1,-1]){
 const tag=side>0?'R':'L',swing=side>0?1:.25
 n['thigh'+tag].add[2]=.75*side*s+.55*knee(side)+.2*slam
@@ -26789,6 +26951,57 @@ n['arm'+tag].add[0]=-side*.1*k
 n['wrist'+tag].add[2]=.26*k+1.0*w+swing*.5*lift
 }
 }
+}
+function flail(form,rig,{kind,t}){
+const n=rig.nodes,big=form==='wedge',T=Robots.reacts[kind].time,out=1-ease(t,T-.45,T)
+const yaw=big?0:1,roll=big?1:0
+const body=n[big?'waist':'torso'],head=n.head,wave=Math.sin
+const arm=(tag,up,bend,wide=0)=>{
+const side=tag==='R'?1:-1,a=n[(big?'upper':'arm')+tag],f=n[(big?'fore':'wrist')+tag]
+a.add[2]=up;a.add[roll]=-side*wide;f.add[2]=bend
+}
+const leg=(tag,hip,knee,foot=-hip-knee)=>{n['thigh'+tag].add[2]=hip;n['shin'+tag].add[2]=knee;n['foot'+tag].add[2]=foot}
+if(kind==='look'){
+const rock=Math.exp(-4*t)*wave(11*t),down=ease(t,.25,.6)*out,wag=ease(t,.55,.85)*out
+body.add[2]=.12*rock-.2*down
+head.add[2]=-.3*down;head.add[yaw]=.38*wag*wave(9*t)
+arm('R',1.35*wag,.75*wag+.42*wag*wave(15*t),.1*wag)
+arm('L',-.35*down,.5*down,.35*down)
+}else if(kind==='windmill'){
+const tip=ease(t,0,.22)*(1-ease(t,1.25,1.65)),teeter=tip*wave(7.5*t)
+const go=(at)=>2*Math.PI*3*ease(t,at,at+1.35)
+body.add[2]=.34*tip+.13*teeter-.16*ease(t,1.45,1.7)*out;body.add[roll]=.13*teeter
+head.add[2]=.25*tip-.2*teeter
+arm('R',go(.08),.35*tip,.55*tip);arm('L',go(.24),.35*tip,.55*tip)
+leg('R',(1.0+.25*teeter)*tip,-.8*tip)
+leg('L',.18*tip,-.35*tip)
+}else if(kind==='sit'){
+const drop=ease(t,.02,.42),rise=ease(t,2.25,2.95),s=drop-rise,fold=4*s*(1-s)
+const daze=ease(t,.45,.6)*(1-ease(t,1.6,2.1)),jar=t>.42?Math.exp(-6*(t-.42))*wave(24*(t-.42)):0
+body.add[2]=.32*s-.55*rise*fold+.12*jar
+head.add[2]=.3*daze*wave(7*t)-.25*jar;head.add[roll]=.34*daze*Math.cos(7*t)
+head.add[yaw]=.45*wave(5*(t-1.6))*ease(t,1.6,1.75)*(1-ease(t,2.1,2.3))
+const fling=1.9*ease(t,0,.2)*(1-ease(t,.25,.45))
+arm('R',fling-.8*s,-.1*s,.32*s);arm('L',fling-.8*s,-.1*s,.32*s)
+leg('R',1.42*s+.35*fold,.1*s-1.1*fold,.1*s);leg('L',1.3*s+.25*fold,.05*s-1.0*fold,.1*s)
+head.add[2]+=.2*fling/2
+}else if(kind==='hop'){
+const up=ease(t,.1,.4)*out,p=((t-.45)/.38%1+1)%1,air=t>.45&&t<1.97?4*p*(1-p):0,squash=up*(1-air)
+body.add[2]=-.34*up+.06*air;body.add[roll]=.1*up*wave(8.2*t)
+head.add[2]=.3*up*(1-2*ease(t,.9,1.1)*(1-ease(t,1.2,1.4)));head.add[yaw]=.35*up*wave(12*t)
+arm('R',(big?1.0:.95)*up,.75*up,-.12*up);arm('L',(big?1.0:.95)*up,.75*up,.02*up)
+leg('R',1.45*up,-1.75*up,.35*up);leg('L',.3*squash,-.6*squash,.3*squash)
+return air*up*(big?.3:.24)
+}else{
+const whirl=ease(t,1.2,1.28),grab=ease(t,.85,1.22)*(1-ease(t,1.65,2)),u=Math.min(1,t/1.25)
+head.add[yaw]=2*Math.PI*4*(1-(1-u)**1.7)+.12*whirl*wave(30*t)*(1-ease(t,1.3,1.6))
+body.add[roll]=.16*wave(9*t)*(1-whirl)*ease(t,0,.1);body.add[2]=.1*ease(t,0,.12)*(1-whirl)
+const flap=(1-grab)*(1-whirl)*ease(t,0,.15)
+arm('R',1.95*grab+.5*flap*wave(12*t),2.05*grab,.7*flap-.2*grab)
+arm('L',1.95*grab-.5*flap*wave(12*t),2.05*grab,.7*flap-.2*grab)
+leg('R',.16*flap,-.3*flap);leg('L',.16*flap,-.3*flap)
+}
+return 0
 }
 const step=1/360,q1=new T.Quaternion(),t1=new T.Vector3(),t3=new T.Vector3(),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 function wreckage(form,rig,unit){
@@ -26956,7 +27169,7 @@ drop();yaw=b.yaw
 frame.visible=true
 const want=form==='moto'&&dt?Math.max(-.7,Math.min(.7,Math.atan(turn/dt*(b.pace||0)/9.81))):0
 tilt+=(want-tilt)*(1-Math.exp(-7*dt))
-frame.rotation.x=tilt
+frame.rotation.x=tilt+(form==='moto'&&b.skid?.32*Math.sin(t*17):0)
 return
 }
 if(!bones){bones=skeleton(form);rig.add(bones.root)}
@@ -26968,6 +27181,7 @@ for(const w of kind.wheels)bones.nodes[w].spin=roll
 act(form,bones,{...b,bot:{...r,phase:r.q===1?'stand':'',t:2}},t)
 bones.pose(r.q);place(form,bones.root,r.q)
 bones.root.visible=true
+if(r.react)settle(form,bones,rig,0)
 rig.updateMatrixWorld(true)
 crash=wreckage(form,bones,b)
 }
@@ -26978,13 +27192,9 @@ return
 if(crash)drop()
 bones.root.visible=true
 for(const w of kind.wheels)bones.nodes[w].spin=roll
-act(form,bones,b,t)
+const hop=act(form,bones,b,t)||0
 bones.pose(r.q);place(form,bones.root,r.q)
-if(r.phase==='stand'){
-bones.root.position.y=0
-const at=rig.position.y;rig.updateMatrixWorld(true)
-bones.root.position.y=at-footing(form,bones)
-}
+if(r.phase==='stand')settle(form,bones,rig,hop,!!r.react)
 }}
 }
 const show=(h,t,dt)=>{
@@ -27217,6 +27427,64 @@ hand(left,unit.parts[4]);hand(right,unit.parts[9])
 pose(b,swing,u)
 }}
 }
+function poseBump(b,rig,parts){
+const {kind,age:t,time}=b.bump,wave=Math.sin,out=1-ease(t,time-.4,time)
+let sink=0,lean=0,nod=0,turn=0,tilt=0,hop=0
+const arm=[[0,.3,0],[0,.3,0]],leg=[[0,0],[0,0]]
+if(kind==='shove'){
+const tip=ease(t,0,.12)*(1-ease(t,.75,1)),step=wave(15*t)*tip,go=at=>2*Math.PI*2*ease(t,at,at+.8)
+const dust=ease(t,1,1.15)*out
+lean=-.26*tip+.1*dust;nod=.2*tip+.45*dust
+arm[0]=[go(0)+.5*dust,go(0)+.3+dust*(.9+.4*wave(26*t)),.5*tip-.1*dust]
+arm[1]=[go(.12)+.5*dust,go(.12)+.3+dust*(.9-.4*wave(26*t)),.5*tip-.1*dust]
+leg[0]=[.5*step+.15*tip,.5*step-.5*tip*Math.max(0,step)];leg[1]=[-.5*step+.15*tip,-.5*step-.5*tip*Math.max(0,-step)]
+}else if(kind==='sit'){
+const drop=ease(t,.02,.36),rise=ease(t,1.85,2.45),s=drop-rise,fold=4*s*(1-s)
+const daze=ease(t,.4,.55)*(1-ease(t,1.4,1.8)),jar=t>.36?Math.exp(-6*(t-.36))*wave(24*(t-.36)):0
+const fling=2*ease(t,0,.16)*(1-ease(t,.2,.4))
+sink=.8*s-.05*Math.abs(jar);lean=-.24*s+.5*rise*fold
+nod=.3*daze*wave(7.5*t)+.3*jar;tilt=.4*daze*Math.cos(7.5*t)
+turn=.7*wave(6*(t-1.4))*ease(t,1.4,1.55)*(1-ease(t,1.85,2.1))
+for(const i of [0,1]){
+arm[i]=[fling-.85*s,fling-.55*s+.3*(1-s),.3*s]
+leg[i]=[(1.5-.14*i)*s+.5*fold,(1.44-.14*i)*s-.75*fold]
+}
+}else if(kind==='hop'){
+const up=ease(t,.08,.3)*out,p=((t-.32)/.34%1+1)%1
+hop=t>.32&&t<1.34?.24*4*p*(1-p):0
+lean=.3*up;nod=.3*up;turn=.4*up*wave(13*t);tilt=.12*up*wave(9*t)
+arm[0]=[.75*up,.3+1.0*up,-.08*up];arm[1]=[.75*up,.3+1.0*up,-.2*up]
+leg[0]=[0,0];leg[1]=[1.5*up,-.35*up]
+}else{
+const stop=ease(t,1.05,1.12),grab=ease(t,.72,1.06)*(1-ease(t,1.4,1.75)),u=Math.min(1,t/1.1),flap=(1-grab)*(1-stop)*ease(t,0,.1)
+turn=2*Math.PI*4*(1-(1-u)**1.7)+.15*stop*wave(32*t)*(1-ease(t,1.15,1.4))
+tilt=.14*flap*wave(10*t);lean=-.08*flap
+arm[0]=[1.9*grab+.6*flap*wave(13*t),.3+3.4*grab+.6*flap*wave(13*t),.7*flap-.06*grab]
+arm[1]=[1.9*grab-.6*flap*wave(13*t),.3+3.4*grab-.6*flap*wave(13*t),.7*flap-.06*grab]
+leg[0]=[.12*flap,-.2*flap];leg[1]=[.12*flap,-.2*flap]
+}
+const lift=hop-sink,hip=.96+lift,neck=y=>hip+(y-.96)*Math.cos(lean),along=y=>(y-.96)*Math.sin(lean)
+for(const i of [0,1,2]){
+parts[i].position.set(0,neck(EcoPatrol.rig[i][1]),along(EcoPatrol.rig[i][1]))
+parts[i].rotation.set(i?lean:lean+nod,i?0:turn,i?0:tilt)
+}
+for(const side of [-1,1]){
+const n=side>0?1:0,i=side<0?3:8,[a,f,wide]=arm[n],[h,k]=leg[n]
+let x=.339*side,y=neck(1.54),z=along(1.54)
+for(const [j,q] of [[0,a],[1,f]]){
+const w=side*wide,c=Math.cos(q)*Math.cos(w),l=j?.177:.175,m=j?0:.351
+parts[i+j].position.set(x+l*Math.sin(w),y-l*c,z+l*Math.sin(q))
+parts[i+j].rotation.set(-q,0,w)
+x+=m*Math.sin(w);y-=m*c;z+=m*Math.sin(q)
+}
+for(const j of [2,3,4]){
+const upper=j===2?.21:.42,lower=j===2?0:j===3?.211:.452
+parts[i+j].position.set(side*.14,hip-upper*Math.cos(h)-lower*Math.cos(k),
+upper*Math.sin(h)+lower*Math.sin(k)+(j===4?.053:0))
+parts[i+j].rotation.set(j===2?-h:j===3?-k:kind==='sit'?-k*.8:0,0,0)
+}
+}
+}
 function drawBot(b,t,ticket,recovered=false,engaged=false){
 const model=units[b.id]??=unit(b.id===8)
 const {body,rig,parts,lights,pools,shadow,sparks,flash,jets}=model
@@ -27249,7 +27517,7 @@ shadow.scale.x=1.25-.34*split
 const wave=b.scan>0&&b.scan<2.3
 const wind=engaged&&!broken&&!b.pinned&&!job?ease(b.hold||0,.48,.9):0
 const jab=wind?ease(b.hold,1.23,1.45):0
-const stagger=engaged&&b.pinned>0?ease(b.pinned,0,.3):0
+const stagger=engaged&&b.pinned>0&&!b.bump?ease(b.pinned,0,.3):0
 const reach=wave?1.85+.26*Math.sin(10*b.scan):ticket&&ticket.time<1.5?1-ease(ticket.time,.42,1):0
 const walk=Math.min(1,b.pace*.45),swing=Math.sin(b.stride)*walk
 parts.forEach((o,i)=>{
@@ -27314,6 +27582,7 @@ o.rotation.z=spread
 }
 })
 if(engaged&&!broken&&b.strike)poseStreetStrike(b,rig,parts)
+if(!broken&&b.bump)poseBump(b,rig,parts)
 if(job)model.kit.update(b,swing,uJob)
 lights.forEach((o,i)=>{
 const pulse=job?.34:wind===1?(i%2?.08:.87+.13*Math.sin(32*t)):.52+.37*Math.sin(t*8+i*Math.PI)
@@ -32901,7 +33170,8 @@ const siegeCalls={
 ram:[.35,300,.2],rammed:[1,120,.4],jump:[.3,900,.2],aboard:[.8,240,.3],shaken:[.7,500,.3],bail:[.3,700,.2],
 spikes:[.25,1800,.2],flat:[.9,900,.35],runflat:[.4,900,.2],chopper:[.5,90,.8],missile:[.45,1400,.5],
 titan:[1.3,60,1.2],windup:[.5,80,.6],stomp:[1.5,55,.7],throw:[.7,150,.5],leap:[.8,100,.5],clang:[1.3,420,.5],victory:[1.5,60,1.3],
-rise:[.5,210,.9],stood:[1.1,70,.5],stoodSmall:[.5,240,.25],fold:[.5,160,.9],swing:[.45,130,.8],step:[.55,65,.22],baton:[.6,520,.15],felled:[1.5,85,.9],flattened:[.9,300,.4]
+rise:[.5,210,.9],stood:[1.1,70,.5],stoodSmall:[.5,240,.25],fold:[.5,160,.9],swing:[.45,130,.8],step:[.55,65,.22],baton:[.6,520,.15],felled:[1.5,85,.9],flattened:[.9,300,.4],
+bonk:[.9,640,.22],botskid:[.35,1500,.35],botstep:[.55,65,.22],botsit:[1.1,95,.4],bothop:[.45,190,.14],botgrab:[.6,880,.12]
 }
 let banked=0,whistled=0
 function streetStep(dt){
@@ -32921,6 +33191,7 @@ if(!w.calm&&e.count>2){say('Chaos ×'+e.count+'  /  +'+e.paid.toLocaleString('en
 }else{
 const sound=siegeCalls[e.type]
 if(sound)engine.hit(...sound)
+if(e.type==='botwhirl')engine.beep(1500,240,1.1)
 if(['rammed','clang','stomp','stood','felled','flattened'].includes(e.type))thunder.crash(e.type==='rammed'?.8:1.1)
 if(e.type==='victory')thunder.boom(1.3)
 if(e.type==='victory'){engine.applaud();say('TITAN DOWN  /  The street is yours',4)}
@@ -33949,7 +34220,7 @@ const w=s.world
 Object.assign(s.car,{x:150,y:14,yaw:0});s.orbit=0
 District.step(w,s.car,0)
 w.town.storyGrace=0
-say('Robot patrol  /  Ram their legs before they swing',3.4)
+say('Robot patrol  /  Build up speed, then ram them',3.4)
 const begin=()=>{if(s.world===w&&s.mode==='lot')Pursuit.report(w,3,'ram')}
 if(Robots.load)Robots.load().then(begin)
 else begin()
@@ -34617,6 +34888,15 @@ engine.beep(506,965,.36);engine.hit(.13,1600,.34)
 s.world.shake=Math.max(s.world.shake,Math.min(.85,.25+event.power*.026))
 servoBreak(Math.min(1.28,.62+event.power*.035))
 say(!s.saved&&s.briefed&&!s.tenMil&&!s.core?'Unit 10 down  /  Stop, exit and walk to the glowing head':'Robo scrap  /  +150',4)
+}else if(event.kind==='bump'){
+engine.hit(event.sat?.8:.45,event.sat?150:420,.24)
+engine.beep(event.sat?720:980,event.sat?190:620,event.sat?.4:.16)
+if(clock>=(p.grumble||0)&&!s.world.town.dialog){
+const lines=event.sat?['I’m fine. The road broke my fall.','Ow. That was my good tailbone.','Sitting is a violation. Give me a second.','I felt that in my warranty.']:
+['Sir. This is a leg.','Personal space is two metres. I have a sensor.','Oh, you tapped me. With a truck.','Bumper to shin. That’s its own form.']
+p.grumble=clock+7
+say('Unit '+(404+event.unit.id%60)+'  /  '+lines[p.grumbles=((p.grumbles??-1)+1)%lines.length],2.6)
+}
 }else if(event.kind==='pickup'){
 if(event.head)s.core=true
 engine.beep(667,1420,.24)
