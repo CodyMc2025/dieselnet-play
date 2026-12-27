@@ -1643,7 +1643,8 @@ border-radius:5px;overscroll-behavior:contain;font:15px/1.35 Lato,Arial,sans-ser
 #controlsChoices{grid-template-columns:repeat(4,1fr)}
 #controlsChoices button{padding:0;font:bold 14px var(--mono);text-transform:none;touch-action:manipulation}
 #controlsChoices [aria-pressed=true]{border-color:var(--ice);color:var(--ice);background:#122a35}
-#controlsActions{margin-top:15px;gap:10px}
+/* Another setting must never push Done off a short screen. */
+#controlsActions{margin-top:15px;gap:10px;position:sticky;bottom:0;z-index:1;background:#141722;padding:7px 0;margin-bottom:-7px}
 #controlsActions button{font-size:12px}
 #controlsDone{min-width:33%}
 #unstick{color:var(--amber)}
@@ -1657,7 +1658,7 @@ border-radius:5px;overscroll-behavior:contain;font:15px/1.35 Lato,Arial,sans-ser
 #controlsList>*{padding:0 7px;font-size:13px}
 #controlsDialog p,#controlsHelp{font-size:13px}
 #controlsHelp{margin:7px 0;padding-top:7px}
-#controlsActions{margin-top:10px}
+#controlsActions{margin:10px 0 0;padding:0}
 #controlsActions button{font-size:11px;padding:0 9px}
 }
 @media(max-height:500px) and (min-width:520px){
@@ -1765,6 +1766,8 @@ body.onRun #scrapHud:not(.huddle) #crewRadio{top:calc(2% + 58px)}
 content:attr(data-aside);display:block;color:#83e5fb;font:600 .95em/1.18 system-ui
 }
 #scrapHud.argument #scrapReadout{display:none}
+/* Nothing to aim at while they talk. Leave Roll and the button that starts a fight. */
+#scrapHud.argument :is(#weaponBar,#loadout,#ram,#footJump){display:none!important}
 #objective.debate{padding-bottom:10px;min-width:min(290px,96%);justify-content:space-between}
 #objective.debate::after{background:linear-gradient(90deg,#65f3e9 var(--argument),#455165 var(--argument));mask:none;height:6px}
 #objective.debate b{color:#67ffec;font:900 15px/1.2 system-ui}
@@ -1956,6 +1959,17 @@ box-shadow:0 5px 12px #0007;font:600 clamp(12px,1.05vw,15px)/1.3 Lato,Arial,sans
 }
 @media(max-width:560px) and (orientation:portrait){
 #streetSettings button{font-size:11px;padding:2px;white-space:normal}
+}
+/* Five switches in two rows keep the whole menu on the smallest phones. */
+@media(max-width:340px),(max-height:350px){
+#controlsDialog #streetSettings{display:grid;grid-template-columns:repeat(6,1fr)}
+#controlsDialog #streetSettings button{grid-column:span 2;min-width:0;padding:0 3px;font-size:11px;white-space:normal}
+#controlsDialog #streetSettings :is(#demoKey,#roastKey){grid-column:span 3}
+}
+@media(max-width:340px){
+#controlsDialog .touchGuide{font-size:11px;line-height:1.1;margin:0}
+#controlsDialog #controlsList{gap:2px 5px}
+#controlsDialog #controlsHelp{margin:3px 0;padding-top:3px;font-size:12px}
 }
 #pursuit strong{letter-spacing:.02em;font-size:15px}
 @media(max-width:940px),(max-height:540px){
@@ -10771,7 +10785,7 @@ speak(f,script[0].line)
 }
 function argue(f,attack,pressed,dt){
 const d=f.argument,{boss,script}=d
-if(attack&&(pressed||!d.pause&&f.time-d.began>.35))interrupt(f)
+if(attack&&f.time-d.began>2.5&&(pressed||!d.pause))interrupt(f)
 const paused=d.pause
 if(paused)d.pause=Math.max(0,d.pause-dt)
 else d.elapsed=Math.min(d.length,d.elapsed+dt)
@@ -10806,7 +10820,7 @@ event(f,'clash')
 }
 }
 boss.x+=clamp(1.55*(1-d.drag)-boss.x,-6*dt,6*dt)
-boss.y+=clamp(23-9*d.drag-boss.y,-8*dt,8*dt)
+boss.y+=clamp(26.3-12.3*d.drag-boss.y,-9*dt,9*dt)
 boss.yaw=d.pause?Math.PI/2:d.drag?1.83:2.82
 boss.talking=d.pause||d.line[0]==='Karen 2030'||d.line[0]==='Both Karens'
 if(d.drag===1&&!boss.scrapped){
@@ -11204,11 +11218,12 @@ tell(f,['Ten Mil','Printer jammed. I bought you another swing.'],1.9)
 event(f,'jam')
 }
 }
+const warning=1.5
 function pulse(f,a){
 if(f.after&&f.time-f.after.at>.22)f.after=null
-f.empAt??=2
-if(!f.emp&&f.time>=f.empAt-1){
-f.emp={x:a.x,y:a.y,radius:1.8,at:f.empAt,duration:1}
+f.empAt??=1+warning
+if(!f.emp&&f.time>=f.empAt-warning){
+f.emp={x:a.x,y:a.y,radius:1.8,at:f.empAt,duration:warning}
 event(f,'pulse')
 }
 const p=f.emp
@@ -11220,14 +11235,14 @@ return
 }
 p.hit=p.hit&&!f.roll
 f.after=p
-f.emp=null;f.empAt+=f.argument?.progress>=.5?1.55:2;f.empHint=''
+f.emp=null;f.empAt+=!f.argument?2.4:f.argument.progress<.5?3:2.4;f.empHint=''
 if(f.after.hit){
 f.chain=0;f.stun=1.4;f.swing=f.buffer=f.combo=null
-if(f.party)f.party.signal-=30
+if(f.party)f.party.signal-=24
 else{
 const v=f.siege.support
-if(v?.guard)v.absorbed+=15
-f.siege.hull=Math.max(0,f.siege.hull-(v?.guard?15:30))
+if(v?.guard)v.absorbed+=12
+f.siege.hull=Math.max(0,f.siege.hull-(v?.guard||f.argument?12:24))
 }
 event(f,'jam')
 }
@@ -22809,6 +22824,21 @@ box(forge.chest,steel,d*.26,.41,0,.17,.172,.35)
 box(forge.chest,ink,d*.12,.037,.19,.21,.099,.082)
 box(forge.chest,gold,d*.12,.045,.24,.077,.026,.012)
 }
+const ridge=group(stage)
+{
+const pine=mat(0x17392f),dirt=mat(0x2b2a28),town=basic(0xffc56b),rail=mat(0x9aa4ab,.5)
+box(ridge,dirt,0,-.12,-1,34,.2,16)
+for(let i=0;i<22;i++){
+const x=(i-10.5)*1.55+.5*Math.sin(i*7.3),z=-5.4-1.7*(i%3),h=2.9+1.3*Math.abs(Math.sin(i*3.7))
+if(Math.abs(x+1)<3.2)continue
+cyl(ridge,ink,x,.3,z,.1,.8)
+for(const k of [0,1,2])cyl(ridge,pine,x,.9+h*(.13+.24*k),z,.05,h*.36,1.02-.26*k,7)
+}
+for(let i=0;i<60;i++)box(ridge,town,((i*37)%60-30)*.42,-.35+.75*((i*17)%13)/13,-13-(i%4),.07,.05,.03)
+for(let i=-8;i<9;i++)box(ridge,rail,i*1.6,.33,-3.4,.09,.66,.09)
+box(ridge,rail,0,.6,-3.35,27,.21,.06)
+batch(ridge)
+}
 const desk=group(stage),neel=crew.worker(desk,1,false,false,false,false,true)
 box(desk,navy,0,.5,.75,3.6,1,.7);box(desk,gold,0,1.02,.75,3.7,.05,.8)
 box(desk,steel,.62,1.1,.8,.3,.1,.24);box(desk,ink,.62,1.17,.8,.27,.05,.2)
@@ -22932,7 +22962,7 @@ const call=karenScreen(parts);call.root.position.set(-.35,2.5,0);call.root.scale
 const caller=group(stage),feed=karenScreen(parts)
 feed.root.scale.setScalar(1.15);caller.add(feed.root)
 cyl(caller,steel,0,-1.35,0,.06,1.5);cyl(caller,ink,0,-2.07,0,.5,.08)
-const loot=group(stage,-1.05,0,3.1)
+const loot=group(stage,-1.05,0,3.3)
 box(loot,navy,0,.36,0,1,.72,.7);box(loot,steel,0,.38,.36,.9,.5,.03);box(loot,gold,0,.42,.39,.3,.06,.05)
 box(loot,ink,0,.75,.02,.66,.04,.44);const lid=box(loot,ink,0,.96,-.2,.66,.44,.03);lid.rotation.x=-.2
 box(loot,blue,0,.96,-.18,.58,.34,.02).rotation.x=-.2
@@ -22996,8 +23026,9 @@ function shot(c,cam,aspect){
 const {name:n,t}=c,u=Math.min(1,t/(c.name==='scorch'?2:c.clip[0])),v=u*u*(3-2*u)
 const one=(...keys)=>keys.includes(n)
 const yard=one('gate','beyond','cinder')
-shop.visible=one('ray','summit','taught','breach','red','recruit','storm','scorch','call','forgot','double')
-street.visible=!shop.visible
+ridge.visible=one('summit','taught')
+shop.visible=one('ray','breach','red','recruit','storm','scorch','call','forgot','double')
+street.visible=!shop.visible&&!ridge.visible
 lights.visible=!one('dead','dark')&&(n!=='frost'||u<.3||Math.sin(t*23)>.2&&u<.5)&&(!one('ignite')||u>.18)
 stage.background.set(one('dawn')?0x9a6a72:one('frost','thaw')?0x2b4560:n==='roar'?0x2a1540:one('ignite')?0x48517a:0x060d20)
 const close=one('beyond')?Math.min(1,(1-u)*11):1
@@ -23444,7 +23475,7 @@ const steam=Array.from({length:7},()=>ball(yard,mat(0xbabecb),0,0,0,1,1,1))
 const stalls=group(yard,-5.2,.095,20.9)
 for(const x of [-3,0,3])box(stalls,sun,x,0,0,.075,.016,5.4)
 const today=toque(parts,yard)
-const speakers=[-1,1].map(i=>pool(yard,i*1.55,23,2.2,1.65,i<0?0x2af6ef:0xffba47,.76,.14))
+const speakers=[-1,1].map(i=>pool(yard,i*1.55,26.3,2.2,1.65,i<0?0x2af6ef:0xffba47,.76,.14))
 const crown=group(yard)
 for(let j=0;j<3;j++){
 const shield=group(crown)
@@ -23486,7 +23517,7 @@ speakers[0].visible=speakers[1].visible=false
 if(d){
 const u=Math.min(1,(f.time-d.began)/1.45)
 const talking=d.pause||d.line[0]==='Karen 2026'||d.line[0]==='Both Karens'
-today.position.set(-5.2+3.65*u,.1+(u<1?.06*Math.sin(t*19):0),22.2+.8*u)
+today.position.set(-5.2+3.65*u,.1+(u<1?.06*Math.sin(t*19):0),22.2+4.1*u)
 today.rotation.y=d.pause?.12:1.23
 today.rotation.z=talking?.047*Math.sin(t*9):0
 speakers[0].visible=!!talking&&u===1
@@ -23801,7 +23832,7 @@ b.setup=item.line[1].replace(/ [^.?!]+[.!]"?$/,'')
 }
 if(b.stage==='setup'){
 if(b.left<=1.2){
-b.stage='beat';b.left=1.2;b.hit=true
+b.stage='beat';b.left=1.5;b.hit=true
 }else if(move||b.cloud>0){
 b.stage='glare';b.streak=0
 q.charge=Math.max(0,q.charge-5)
@@ -24018,6 +24049,16 @@ q.gates=path.slice(40,199).filter((p,i)=>i%7===0).map(p=>({...p,r:9}))
 q.goal=q.gates[0]
 q.seconds=85
 }
+function ride(q,c){
+const path=(node?require('./ridge.js'):RidgeRun).paths[0]
+const at=u=>{
+const i=Math.floor(u),a=path[i],b=path[i+1],k=u-i
+return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}
+}
+const u=44+3.6*q.time,p=at(u),ahead=at(u+1),back=at(u-3)
+Object.assign(c,p,{yaw:Math.atan2(ahead.y-p.y,ahead.x-p.x),speed:7.2})
+q.trailer={...back,yaw:Math.atan2(p.y-back.y,p.x-back.x)}
+}
 function towing(q,c,tune,dt){
 const b=q.trailer
 const x=c.x-2.7*Math.cos(c.yaw),y=c.y-2.7*Math.sin(c.yaw)
@@ -24202,7 +24243,7 @@ if(!q.gates.length)return 'won'
 q.goal=q.gates[0]
 }else if(ax<-g.r)return 'Missed gate. Follow the amber arches.'
 }
-return {looks,haul,towing,route,race,warmup,clear,cold,glowing,rescue,chase,pursue,show,perform}
+return {looks,haul,ride,towing,route,race,warmup,clear,cold,glowing,rescue,chase,pursue,show,perform}
 })()
 if(typeof module!=='undefined')module.exports=Missions
 
@@ -25166,9 +25207,11 @@ play(event)
 break
 }
 case 'coach':
+Missions.ride(q,c);District.surface(c)
 c.engineHeat=q.lifted?Math.max(0,c.engineHeat-dt*.42):Math.min(1,q.time/12)
 s.rpm=900+c.engineHeat*2350;s.load=c.engineHeat
 if(q.time>=12){
+c.speed=0
 if(q.lifted)play('taught')
 else retry(q,'Call Lift when the heat reaches 80%.')
 }
@@ -26056,8 +26099,10 @@ const shake=f.impacts.at(-1)
 const bump=shake?.age<.21?.067*(1-shake.age/.21)*Math.cos(t*148):0
 if(f.siege){
 cam.fov=aspect<1?65:52
-cam.position.set(a.x*.6+.55+bump,4.45+bump,a.y+Math.max(8.2,6.5/aspect))
-cam.lookAt(a.x*.34,.48,24)
+const near=f.argument?T.MathUtils.smoothstep(f.time-f.argument.began,0,1.4):0
+cam.fov-=near*(aspect<1?9:7)
+cam.position.set(a.x*(.6-.15*near)+.55+bump,4.45-.75*near+bump,a.y+Math.max(8.2,6.5/aspect)-.9*near)
+cam.lookAt(a.x*(.34-.1*near),.48+.12*near,24+1.5*near)
 return
 }
 if(f.party){
@@ -33301,7 +33346,7 @@ $(id).querySelector('kbd').textContent=walk&&!combat?label(k):k===' '?'Space':k.
 for(const [id,k] of [['runKey','shift'],['aimKey','c']])$(id).title=label(k)
 if(walk&&!combat&&!m.walk.sky)footHints()
 $('quickMap').hidden=!!combat
-$('footAction').hidden=!!f
+$('footAction').hidden=!!f||s.campaign?.phase==='coach'
 $('footAction').firstChild.nodeValue=walk?'Weapons ':m.craft?'Exit ':fast?'Bail out ':'Exit car '
 $('quickJump').hidden=!walk||!!f
 $('quickRocket').hidden=$('quickGrenade').hidden=!walk||!!f?.airLink
@@ -34441,6 +34486,7 @@ s.jump&&stunt?.phase==='landed'&&!stunt.trick&&!car.chain?'Back lot  /  '+Math.r
 m.job&&!s.campaign?.active?'Deliver to the green marker at Arcade before time runs out.':
 m.timer?'Clockwise  /  '+(m.best?'Best '+m.best.toFixed(2)+' s':'Follow the cyan gates'):
 car.zone==='Marina'?'Marina  /  Stop by the pier to board a boat.':
+s.campaign?.phase==='coach'?'Ray’s driving. Watch the heat and call Lift at 80%.':
 car.dirt?'Follow gold posts up Pine Ridge  /  '+Math.round(car.ground)+' m':
 s.campaign?.active||m.quest||m.heat?.stars?'':
 car.outer?'Blue pads swap cars. Green starts a job. Tap the map to travel.':
