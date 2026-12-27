@@ -3829,6 +3829,7 @@ function step(w,h,a,dt,ctx){
 const m=w.town
 officers(w,h,a,dt,ctx)
 if(ctx.safe){
+if(ctx.beat&&!h.rider&&!h.boss){missiles(w,h,a);return}
 if(h.rider||h.spikes?.length||h.boss||h.missiles?.length)clear(m,h)
 return
 }
@@ -4461,6 +4462,12 @@ const Robots=(()=>{
     if(b.form)b.maxHP=b.integrity=kinds[b.form].hp
     return b
   }
+  function beat(s){
+    const w=s.world,m=w.town,a=s.car
+    return api.ready&&!!m.patrol&&!w.calm&&!m.peace&&!s.saved&&!s.campaign?.active&&!(m.storyGrace>0)&&!s.pit&&!s.jump&&!s.hunt&&
+      !(s.briefed&&!s.tenMil)&&!m.walk&&!m.craft&&!m.quest&&!m.race&&!m.job&&!m.timer&&!m.call&&!m.tow&&!m.arrival&&!m.dance&&!m.dialog&&
+      !m.patrol.ticket&&!a.airborne&&!a.hover&&!a.rollout&&!heat().protectedAt(m,a)
+  }
   function ambush(m,h,a,speed,type,ctx){
     if(!api.ready||type===2||type===0&&h.seq%2||speed<9||speed>34||a.height||a.airborne||h.clock<(h.robotAt||0))return
     if(h.units.some(v=>!v.leave&&(v.ambush||upright(v))))return
@@ -4471,12 +4478,16 @@ const Robots=(()=>{
     h.robotAt=h.clock+11
     return {...p,ambush:true}
   }
+  const quick=1.35,falls={wedge:['sit','brace'],moto:['roll','sit','kip']}
   const reacts={
-    look:{time:2.1,beats:[]},
+    look:{time:2,beats:[]},
     windmill:{time:2.1,beats:[[.25,'skid'],[1.7,'step']]},
     sit:{time:3.2,beats:[[.42,'sit'],[2.9,'step']]},
     hop:{time:2.1,beats:[[.45,'hop'],[.83,'hop'],[1.21,'hop'],[1.59,'hop']]},
-    spin:{time:2.2,beats:[[.05,'whirl'],[1.25,'grab']]}
+    spin:{time:2.2,beats:[[.05,'whirl'],[1.25,'grab']]},
+    roll:{time:1.9,beats:[[.35,'sit'],[1.35,'step']]},
+    kip:{time:2.2,beats:[[.36,'sit'],[1.5,'hop']]},
+    brace:{time:2.3,beats:[[.42,'sit'],[1.75,'step']]}
   }
   const upright=b=>!!b.bot&&b.bot.phase!=='wreck'
   function begin(b,phase){Object.assign(b.bot,{phase,t:0})}
@@ -4606,7 +4617,7 @@ const Robots=(()=>{
   }
   function react(w,b,a,dt){
     const r=b.bot,e=r.react,was=e.t
-    e.t+=dt;r.walk=0
+    e.t+=dt*quick;r.walk=0
     const turn=Math.atan2(a.y-b.y,a.x-b.x)-b.yaw
     if(e.t<.5)b.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*(b.form==='wedge'?5:9))
     for(const [at,type] of reacts[e.kind].beats)if(was<at&&e.t>=at)event(w,'bot'+type)
@@ -4623,9 +4634,9 @@ const Robots=(()=>{
     if(!upright(b))return
     if(tool===0||tool===1||tool===4){
       const n=b.bot.knocks=(b.bot.knocks||0)+1
-      rattle(w,b,b.form==='wedge'?n%3===0?'windmill':'hop':['spin','hop','sit'][(n-1)%3])
+      rattle(w,b,b.form==='wedge'?['hop','windmill','brace'][(n-1)%3]:['spin','roll','hop','kip','sit'][(n-1)%5])
       event(w,'bonk')
-    }else if(amount>=30)rattle(w,b,amount>=45?'sit':'windmill')
+    }else if(amount>=30)rattle(w,b,amount>=45?falls[b.form][0]:'windmill')
   }
   function wreck(w,b,hit){
     const h=w.town.heat
@@ -4651,7 +4662,7 @@ const Robots=(()=>{
       if(closing<1.2||now(w)-(r.bumped??-9)<.6)return true
       r.bumped=now(w)
       const firm=closing*ram>k.firm,heavy=closing*ram>(k.firm+k.topple)/2
-      rattle(w,b,heavy||firm&&!big?'sit':firm||!big?'windmill':'look')
+      rattle(w,b,heavy||firm&&!big?falls[b.form][(r.falls=(r.falls??-1)+1)%falls[b.form].length]:firm||!big?'windmill':'look')
       event(w,closing>3?'clang':'bonk')
       if(firm){
         const share=.12+.38*(closing*ram-k.firm)/(k.topple-k.firm)
@@ -4680,11 +4691,11 @@ const Robots=(()=>{
   }
   const span=b=>{
     const e=b.bot?.react,k=kinds[b.form]
-    return k.half+(e?.kind==='sit'?(b.form==='wedge'?1.5:.7)*clamp(Math.min(e.t/.4,(3-e.t)/.7),0,1):0)
+    return k.half+(['sit','roll','kip','brace'].includes(e?.kind)?(b.form==='wedge'?1.5:.7)*clamp(Math.min(e.t/.4,(reacts[e.kind].time-.2-e.t)/.7),0,1):0)
   }
   const now=w=>w.town.heat?.clock||0
   const heat=()=>node?require('./heat.js'):Pursuit
-  return Object.assign(api,{reacts,rattle,hurt,assign,ambush,step,wreck,impact,upright,span})
+  return Object.assign(api,{reacts,beat,rattle,hurt,assign,ambush,step,wreck,impact,upright,span})
 })()
 if(typeof module!=='undefined')module.exports=Robots
 
@@ -4717,11 +4728,12 @@ for(const e of boundary)if((y-e.y)*e.tx-(x-e.x)*e.ty < -pad-1e-7)return false
 return true
 }
 const protectedAt=(m,a)=>!m.shieldDown&&inLot(a.x,a.y)
+const fresh=()=>({units:[],stars:0,level:0,shield:100,seq:0,lost:0,grace:0,next:0,clock:0,lock:{}})
 function report(w,amount,category){
 const m=w.town
 if(!m.patrol||m.peace||m.storyGrace>0||m.arrival||m.job||m.race||m.tow||m.timer||m.call||m.quest?.quiet||m.walk?.god||
 protectedAt(m,m.walk||m.craft||w.bodies[0]))return
-const h=m.heat??={units:[],stars:0,level:0,shield:100,seq:0,lost:0,grace:0,next:0,clock:0,lock:{}}
+const h=m.heat??=fresh()
 if(h.grace>0||h.lock[category]>h.clock)return
 if(category==='ram'||category==='crash'||category==='wall'){
 if(h.lock.impact>h.clock||category!=='ram'&&h.stars)return
@@ -4862,6 +4874,23 @@ return {...stop,block:{dx,dy,side,gap,until:h.clock+5.4}}
 }
 }
 }
+function round(m,h,a,dt,D,W){
+h.rounds??=6
+if((h.rounds-=dt)>0||h.units.length||h.grace>0)return
+h.rounds=.5
+const speed=Math.hypot(a.vx||0,a.vy||0),type=h.turn?0:1
+if(type===0&&h.seq%2)h.seq++
+const spot=robots().ambush(m,h,a,speed,type,{solid,clearLine,D,W})
+if(!spot)return
+h.turn=!h.turn;h.rounds=16
+h.units.push(unit(h,a,spot,type,{beat:.01}))
+}
+function unit(h,a,spot,type,more){
+const maxHP=[42,85,124][type]
+return robots().assign({...spot,yaw:Math.atan2(a.y-spot.y,a.x-spot.x),seq:h.seq++,vx:0,vy:0,spin:0,damage:0,
+pace:0,roll:0,police:true,pursuit:true,type,dents:[0,0,0,0],maxHP,integrity:maxHP,
+portal:1.08,scan:1,route:0,armoured:type>0,...more})
+}
 function dispatch(m,h,a,type,D,W){
 const speed=Math.hypot(a.vx||0,a.vy||0),fast=speed>9
 const bearing=fast?Math.atan2(a.vy,a.vx):a.yaw||0
@@ -4884,11 +4913,7 @@ const weight=cost+j*(flank?2:.55)+(road?0:23)
 if(weight<score){score=weight;goal=v}
 }
 if(!goal)return
-const maxHP=[42,85,124][type]
-const yaw=post?Math.atan2(post.block.dx,-post.block.dy):Math.atan2(a.y-goal.y,a.x-goal.x)
-h.units.push(robots().assign({...goal,yaw,seq:h.seq++,vx:0,vy:0,spin:0,damage:0,
-pace:0,roll:0,police:true,pursuit:true,type,dents:[0,0,0,0],maxHP,integrity:maxHP,
-portal:1.08,scan:1,route:0,armoured:type>0}))
+h.units.push(unit(h,a,goal,type,post?{yaw:Math.atan2(post.block.dx,-post.block.dy)}:{}))
 }
 function holdPost(h,b,a,D,W){
 const {dx,dy,side,until}=b.block
@@ -5029,7 +5054,10 @@ h.empHint='EMP '+(Math.ceil(10*(h.emp.at-h.clock))/10).toFixed(1)+'s · '+action
 }
 }
 function step(s,dt){
-const w=s.world,m=w.town,h=m.heat
+const w=s.world,m=w.town
+const beat=robots().beat(s)
+if(beat)m.heat??=fresh()
+const h=m.heat
 if(!h)return
 if(m.peace||m.storyGrace>0||s.saved||s.campaign?.active){clear(m);return}
 const a=m.walk||m.craft||s.car
@@ -5052,21 +5080,23 @@ banner:2.7,text:'Shop shield · Patrol clear'})
 return
 }
 const target=h.lastSeen||a
-if(h.stars&&!hide&&(!h.field||dist(target,h.field)>5||h.open!==!!W)){
+if(beat&&!h.stars)round(m,h,a,dt,D,W)
+if((h.stars||h.units.some(b=>b.beat))&&!hide&&(!h.field||dist(target,h.field)>5||h.open!==!!W)){
 h.open=!!W;h.field=field(target,D,W)
 }
 const slots=[...roster[h.stars]]
 let spotted=false
 for(let i=h.units.length-1;i>=0;i--){
 const b=h.units[i],d=dist(a,b),slot=slots.indexOf(b.type)
-if(!b.leave&&(slot<0||d>103||hide||protectedAt(m,b)||m.craft||a.god||m.race||m.job||m.timer||m.call||m.tow)){
+if(b.beat)b.beat+=dt
+if(!b.leave&&(slot<0&&!(b.beat&&(robots().upright(b)||b.beat<14))||d>103||hide||protectedAt(m,b)||m.craft||a.god||m.race||m.job||m.timer||m.call||m.tow)){
 b.leave=.65;discard(m,b)
 }
 if(b.leave){
 if((b.leave-=dt)<=0){discard(m,b);h.units.splice(i,1)}
 continue
 }
-slots.splice(slot,1)
+if(slot>=0)slots.splice(slot,1)
 if(b.block&&m.walk)b.block=null
 const holding=b.block&&holdPost(h,b,a,D,W)
 if(b.portal>0){
@@ -5097,8 +5127,9 @@ h.lastSeen.x=a.x;h.lastSeen.y=a.y
 }
 const context={solid,clearLine,strike,D,W}
 if(!h.stars){
-siege().step(w,h,a,dt,{...context,safe:true})
+siege().step(w,h,a,dt,{...context,safe:true,beat:h.units.some(b=>b.beat)})
 h.chopper=null
+h.shield=Math.min(100,Math.max(25,h.shield)+(h.clock-(h.lastHit??-9)>3?dt*9:0))
 return
 }
 h.peak=Math.max(h.peak||0,h.stars)
@@ -5164,388 +5195,392 @@ if(typeof module!=='undefined')module.exports=Pursuit
 </script>
 <script>
 const EcoPatrol=(()=>{
-const heat=typeof module!=='undefined'?require('./heat.js'):Pursuit
-const ignite=1.12,kick=2.56,end=3.88
-const zones=[
-[66.8,14,47,102,5,23],[141,14,116,182,5,23],[84,-61,76,92,-115,-14],
-[46,-128,-18,94,-136,-120],[-40,106,-110,26,99,113],
-[13,73,-30,92,68,78],[160,-53,153,167,-89,-24],[-132,-28,-139,-125,-85,21]
-]
-const violations=['Fuel economy measured in minutes','Unlicensed weather system','Disturbing a wind turbine','Excessive use of horsepower']
-const rig=[[0,1.82,0,.17],[0,1.42,0,.22],[0,1.04,0,.15]]
-for(const side of [-1,1])rig.push([side*.339,1.365,0,.105],[side*.372,1.01,.078,.093],
-[side*.137,.751,0,.126],[side*.15,.329,0,.107],[side*.15,.087,.053,.08])
-const links=[[1,0],[2,1],[1,3],[3,4],[2,5],[5,6],[6,7],
-[1,8],[8,9],[2,10],[10,11],[11,12],[3,8],[5,10],[0,2],[2,3],[2,8]]
-.map(([i,j])=>({i,j,length:Math.hypot(...rig[i].slice(0,3).map((v,n)=>v-rig[j][n]))}))
-function create(){
-return {armed:false,target:null,ticket:null,count:0,bots:zones.map(([x,y],id)=>({
-id,x,y,yaw:Math.PI,age:0,parts:[],pace:0,stride:0,hold:0
-}))}
-}
-function exempt(c){return c.spec.patrol||c.spec.ev||c.spec.electric||c.spec.id==='nevera'||c.spec.id==='fan'}
-function enabled(s){
-const m=s.world.town,c=s.car
-return !(s.pit||s.jump||s.hunt||s.air?.shot>=0||m.tow||m.timer||m.race||m.arrival||
-m.job||m.quest?.quiet||m.walk||m.craft||m.dance||c.airborne||c.hover||c.hop||c.rollout||c.tip||
-!m.peace&&(exempt(c)||heat.protectedAt(m,c)))
-}
-const works=[
-['groceries',67,20,67,6],['dog',118,6,146,6],['sewer',77,-61],
-['trash',76,-120,52,-120],['scoop',-45,97],['trash',10,68,34,68],
-['dog',-9,12,-23,12],['groceries',-125,-33,-125,-5]
-]
-const smallTalk={
-groceries:['Fourteen bags. One trip. I finally understand your father.','I was sent back for the milk. I got it this time.'],
-dog:['He’s pulling me over. Fair enough.','Every pole. Every block. This dog has a mailing list.'],
-scoop:['Found a new use for the ticket printer.','Evidence bag sealed. I miss traffic.'],
-trash:['Formerly a district supervisor. Still in charge of collections.','Recycling’s Thursday. Please stop putting my legs in there.'],
-sewer:['Flushable wipes. I’d like to speak to whoever named those.','Neel, your ten-millimetre socket just went by.']
-}
-function work(b,dt){
-const [,x,y,x2,y2]=works[b.id]
-b.shift+=dt
-if(x2==null){
-b.x=x;b.y=y;b.yaw=b.job==='scoop'?0:Math.PI/2
-b.pace=0
-return
-}
-const d=Math.hypot(x2-x,y2-y),speed=b.job==='dog'?1.65:1.12
-const run=d/speed,lap=run+1.8,leg=Math.floor(b.shift/lap),elapsed=b.shift-leg*lap
-const turn=Math.min(1,Math.max(0,(elapsed-run-.4)/1.2))
-const u=Math.min(1,elapsed/run),v=leg%2?1-u:u
-b.x=x+(x2-x)*v;b.y=y+(y2-y)*v
-b.yaw=Math.atan2(y2-y,x2-x)+Math.PI*(leg%2?1-turn:turn)
-b.pace=elapsed<run?speed:0
-b.stride+=b.pace*dt*3.4
-}
-function peacetime(m){
-heat.clear(m)
-m.peace=true
-const p=m.patrol
-if(!p||p.civic)return
-p.civic=true;p.armed=false;p.ticket=p.target=null
-p.chatter=2
-if(m.drop){m.drop.b.scrapped=true;m.drop=null}
-for(const b of p.bots){
-b.hold=b.scan=0
-if(b.detail||b.carrier){b.scrapped=true;b.ticketing=false;continue}
-if(!works[b.id])continue
-b.job=works[b.id][0]
-b.shift=b.id===0?5.35:b.id*.73
-b.quip=b.id%2
-if(!b.parts.length)work(b,0)
-}
-}
-const sturdy=8
-const toughness=b=>b.tough??=b.quest?2:3
-const lasts={shove:1.7,sit:2.7,spin:1.9,hop:1.8}
-function reel(b,kind,ux,uy,speed=0){
-b.bump={kind,age:0,time:lasts[kind],yaw:Math.atan2(-uy,-ux)}
-b.sx=ux*speed;b.sy=uy*speed
-b.strike=null;b.hold=b.scan=b.pace=0
-}
-function steady(b,dt,m){
-const r=b.bump
-r.age+=dt
-b.yaw+=Math.atan2(Math.sin(r.yaw-b.yaw),Math.cos(r.yaw-b.yaw))*Math.min(1,dt*11)
-const v=Math.hypot(b.sx,b.sy)
-if(v>.05){
-slide(b,b.sx*dt,b.sy*dt,m)
-const k=Math.max(0,1-(r.kind==='sit'?6:5)*dt/v)
-b.sx*=k;b.sy*=k
-}
-if(r.age>=r.time){b.bump=null;b.sx=b.sy=0}
-}
-function slide(b,dx,dy,m){
-const D=typeof module!=='undefined'?require('./district.js'):District
-const W=m.shieldDown?typeof module!=='undefined'?require('./wreck.js'):Wreck:null
-const x=b.x+dx,y=b.y+dy
-if(heat.solid(x,y,D,W,.4))return false
-b.x=x;b.y=y
-return true
-}
-const room=b=>!b.bump?0:b.bump.kind==='sit'?1.3:.5
-function nudge(w,b,c,along,across,dt){
-const m=w.town,rel=Math.hypot(c.vx-(b.sx||0),c.vy-(b.sy||0))
-const co=Math.cos(c.yaw),si=Math.sin(c.yaw),side=across<0?-1:1,end=along<0?-1:1
-const deep=(end>0?c.spec.front:c.spec.rear)+1.22+room(b)-Math.abs(along),wide=1.73+room(b)*.6-Math.abs(across)
-const sideways=wide<deep,far=Math.min(sideways?wide:deep,(c.speed+5)*dt)
-const nx=sideways?-si*side:co*end,ny=sideways?co*side:si*end
-if(slide(b,nx*far,ny*far,m))b.pinch=0
-else if((b.pinch=(b.pinch||0)+dt)>.35)return 'crush'
-const push=Math.max(0,c.vx*nx+c.vy*ny),fresh=!b.bump||b.bump.age>.8&&rel>2.5
-if(fresh){
-const v=Math.max(.6,push*1.12)
-reel(b,rel<3.6?'shove':'sit',nx,ny,v)
-if(!sideways){b.sx-=si*side*.9;b.sy+=co*side*.9}
-return b.bump.kind
-}
-const v=b.sx*nx+b.sy*ny
-if(v<push){b.sx+=nx*(push-v);b.sy+=ny*(push-v)}
-}
-function scatter(b,vx,vy,offset){
-b.bump=b.tough=null;b.sx=b.sy=b.pinch=0
-const speed=Math.hypot(vx,vy)||1,ux=vx/speed,uy=vy/speed
-const co=Math.cos(b.yaw),si=Math.sin(b.yaw)
-b.age=0;b.hold=b.pace=b.scan=0
-b.core={x:b.x,y:b.y}
-b.parts=rig.map(([x,h,z,r],i)=>{
-const phase=i*2.4+speed*.32+b.id,side=(Math.cos(phase)*.65+offset*.62+x)*Math.min(10,2+speed*.33)
-const push=Math.min(speed,38)*(.62+.24*Math.sin(phase))+1.3
-return {r,x:b.x+x*si+z*co,y:b.y-x*co+z*si,h,
-vx:ux*push-uy*side,vy:uy*push+ux*side,vh:2+h*1.55+Math.min(speed,32)*(.06+.09*Math.cos(phase)),
-rx:0,ry:Math.PI/2-b.yaw,rz:0,wx:side*2+4,wy:6*Math.sin(phase)+offset*6,wz:-push,lock:.32}
-})
-b.joints=links.map(({i,j,length},n)=>({i,j,length,
-life:(n===1?1.25:n>=12?.48:.55+((7*n+b.id)%9)*.065)*Math.max(.42,1-speed*.015)}))
-}
-function solve(b){
-for(let pass=0;pass<3;pass++)for(let k=b.joints.length-1;k>=0;k--){
-const joint=b.joints[k],a=b.parts[joint.i],d=b.parts[joint.j]
-const x=d.x-a.x,y=d.y-a.y,z=d.h-a.h,sq=x*x+y*y+z*z
-if(!sq)continue
-const dist=Math.sqrt(sq)
-if(b.age>=joint.life||dist>joint.length*1.59){
-b.joints.splice(k,1)
-continue
-}
-const u=d.r*d.r/(a.r*a.r+d.r*d.r),v=1-u
-const off=(dist-joint.length)/dist
-a.x+=x*u*off;a.y+=y*u*off;a.h=Math.max(a.r,a.h+z*u*off)
-d.x-=x*v*off;d.y-=y*v*off;d.h=Math.max(d.r,d.h-z*v*off)
-const impulse=((d.vx-a.vx)*x+(d.vy-a.vy)*y+(d.vh-a.vh)*z)/sq
-a.vx+=x*u*impulse;a.vy+=y*u*impulse;a.vh+=z*u*impulse
-d.vx-=x*v*impulse;d.vy-=y*v*impulse;d.vh-=z*v*impulse
-}
-}
-function debris(b,dt,c){
-b.age+=dt
-if(b.age>=6){b.parts=[];b.joints=[];if(b.carrier)b.scrapped=true;return}
-const co=c&&Math.cos(c.yaw),si=c&&Math.sin(c.yaw)
-let clank=0
-for(const p of b.parts){
-p.lock-=dt
-if(c&&c.speed>1.2&&p.h<1.36){
-const dx=p.x-c.x,dy=p.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
-if(along<c.spec.front+1&&along>-c.spec.rear-1&&Math.abs(across)<1.32){
-if(p.lock<=0){
-p.vx=c.vx*.84-si*across*3;p.vy=c.vy*.84+co*across*3
-p.vh=Math.min(8,2+c.speed*.27);p.wx=across*10;p.wz=-p.vh*3
-clank=1
-}
-p.lock=.26
-}
-}
-p.x+=p.vx*dt;p.y+=p.vy*dt;p.vh-=13*dt;p.h+=p.vh*dt
-p.rx+=p.wx*dt;p.ry+=p.wy*dt;p.rz+=p.wz*dt
-if(p.h<p.r){
-if(p.vh<-3)clank=Math.max(clank,.4)
-p.h=p.r
-const bounce=p.vh<-.8
-p.vh=bounce?-p.vh*.44:0
-const drag=bounce?.72:Math.exp(-4*dt)
-p.vx*=drag;p.vy*=drag;p.wx*=drag;p.wy*=drag;p.wz*=drag
-}
-}
-for(let i=0;i<b.parts.length;i++)for(let j=0;j<i;j++){
-const a=b.parts[i],d=b.parts[j],x=d.x-a.x,y=d.y-a.y,z=d.h-a.h
-const sq=x*x+y*y+z*z,r=a.r+d.r
-if(!sq||sq>=r*r)continue
-const length=Math.sqrt(sq),overlap=(r-length)/length*.5
-a.x-=x*overlap;a.y-=y*overlap;a.h=Math.max(a.r,a.h-z*overlap)
-d.x+=x*overlap;d.y+=y*overlap;d.h=Math.max(d.r,d.h+z*overlap)
-const impulse=Math.max(0,((a.vx-d.vx)*x+(a.vy-d.vy)*y+(a.vh-d.vh)*z)/sq)*.71
-a.vx-=x*impulse;a.vy-=y*impulse;a.vh-=z*impulse
-d.vx+=x*impulse;d.vy+=y*impulse;d.vh+=z*impulse
-}
-if(b.joints?.length)solve(b)
-return clank
-}
-function step(s,dt){
-const m=s.world.town,p=m.patrol,c=s.car
-if(m.storyGrace>0)m.storyGrace=Math.max(0,m.storyGrace-dt)
-if(s.saved||m.peace)peacetime(m)
-else heat.step(s,dt)
-const active=enabled(s),moving=c.speed>1.2
-const co=Math.cos(c.yaw),si=Math.sin(c.yaw)
-p.target=null
-if(m.peace)p.chatter=Math.max(0,p.chatter-dt)
-else if(m.storyGrace>0||heat.protectedAt(m,m.walk||m.craft||c))p.armed=false
-else if(active&&moving)p.armed=true
-let event,neighbour
-let closest=14
-const actor=m.walk||c
-for(const b of p.bots){
-const needsHead=!m.peace&&!!s.briefed&&!s.core&&!s.tenMil
-if(b.core&&!m.walk?.god&&(m.walk||active&&!needsHead)&&Math.hypot(actor.x-b.core.x,actor.y-b.core.y)<(m.walk?2.25:3.1)){
-b.core=null
-s.cores=(s.cores||0)+1
-return {kind:'pickup',head:needsHead}
-}
-const [x,y,x1,x2,y1,y2]=zones[b.id]||[b.x,b.y]
-if(b.parts.length){
-const clank=debris(b,dt,active?c:null)
-if(clank&&!event)event={kind:'clank',power:clank}
-if(!b.parts.length){
-if(b.carrier)b.scrapped=true
-else if(b.job)work(b,0)
-else{b.x=x;b.y=y}
-}
-continue
-}
-if(b.bump&&!b.scrapped)steady(b,dt,m)
-if(p.fight&&!b.job||b.scrapped||b.drop)continue
-if(b.job&&!b.bump)work(b,dt)
-const dx=b.x-c.x,dy=b.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
-const intervening=b.detail&&!m.walk&&!m.craft&&!m.race&&!c.airborne&&!c.hover&&!c.rollout
-if((active||intervening)&&moving&&Math.abs(across)<1.73+room(b)*.6&&along<c.spec.front+1.22+room(b)&&along>-c.spec.rear-1.22-room(b)){
-if(Math.hypot(c.vx-(b.sx||0),c.vy-(b.sy||0))<sturdy&&c.speed<sturdy+3){
-const kind=nudge(s.world,b,c,along,across,dt)
-if(kind!=='crush'){
-if(kind==='sit')heat.report(s.world,1,'ram')
-if(kind)event={kind:'bump',power:c.speed,sat:kind==='sit',unit:b}
-continue
-}
-}
-heat.report(s.world,1,'ram')
-scatter(b,c.vx,c.vy,Math.sign(c.vx*co+c.vy*si)*across)
-s.world.points+=150
-if(needsHead){
-b.core.x=c.x+si*2.32;b.core.y=c.y-co*2.32
-}
-event={kind:'smash',power:c.speed}
-continue
-}
-if(b.bump)continue
-if(m.peace){
-const d=Math.hypot(actor.x-b.x,actor.y-b.y)
-if(b.job&&!p.chatter&&d<closest){closest=d;neighbour=b}
-continue
-}
-if(b.detail||b.carrier)continue
-const chase=active&&p.armed&&!m.swap&&!m.near&&c.x>x1&&c.x<x2&&c.y>y1&&c.y<y2&&dx*dx+dy*dy<26**2
-const side=across<-.1?-1:1,round=chase&&!moving&&Math.abs(across)<1.85
-const ahead=round?(along>=0?c.spec.front+1.48:-c.spec.rear-1.48):side*.55
-const lateral=moving?0:2.38*side
-const tx=chase?c.x+co*ahead-si*lateral:x,ty=chase?c.y+si*ahead+co*lateral:y
-const d=Math.hypot(tx-b.x,ty-b.y)
-b.pace=Math.min(chase?4.6:1.85,d/dt)
-if(d>.001){
-b.yaw=Math.atan2(ty-b.y,tx-b.x)
-const nx=b.x+Math.cos(b.yaw)*b.pace*dt,ny=b.y+Math.sin(b.yaw)*b.pace*dt
-if(!m.shieldDown&&heat.inLot(nx,ny,.4))b.pace=0
-else{b.x=nx;b.y=ny}
-b.stride+=b.pace*dt*3.4
-}
-if(chase)p.target=b
-const scan=b.scan||0
-b.scan=chase&&c.spec.hybrid?scan+dt:0
-if(!event&&b.scan){
-if(!scan)event={kind:'clear'}
-else if(scan<2.3&&b.scan>=2.3)event={kind:'generator'}
-}
-if(m.quest||m.heat?.stars||m.heat?.grace>0||!chase||moving||round||d>.16){b.hold=0;continue}
-b.yaw=c.yaw+Math.PI+(side===1?-.54:Math.PI-.54)
-b.hold+=dt
-if(b.hold>=.66&&(!c.spec.hybrid||b.scan>=5.1)){
-p.armed=false
-p.ticket={bot:b,time:0,side,hybrid:!!c.spec.hybrid,reason:c.spec.hybrid?'Charging under the influence of diesel':violations[p.count++%violations.length]}
-return {kind:'ticket'}
-}
-}
-if(neighbour&&!event&&!m.notice&&!m.dialog&&!m.job&&!m.timer&&!m.race&&!m.call&&!m.near&&
-!m.walk?.god&&!p.fight&&(m.walk||active&&c.speed<6)){
-const line=smallTalk[neighbour.job][neighbour.quip++%2]
-m.notice='Unit '+(404+neighbour.id)+'  /  '+line
-p.chatter=14
-}
-return event
-}
-function advance(w,dt,leaveHead=false){
-const p=w.town.patrol,t=p.ticket,b=t.bot,prev=t.time
-t.time=Math.min(end,prev+dt)
-if(prev<kick&&t.time>=kick){
-scatter(b,3.3*t.side*Math.cos(w.bodies[0].yaw),3.3*t.side*Math.sin(w.bodies[0].yaw),.14)
-w.points+=250
-}
-if(t.time>=kick)debris(b,(t.time-Math.max(kick,prev))*.43,null)
-if(t.time>=end){
-const c=w.bodies[0]
-b.core=leaveHead?{x:c.x+2.32*Math.sin(c.yaw),y:c.y-2.32*Math.cos(c.yaw)}:null
-p.ticket=null
-return 'done'
-}
-if(prev<kick&&t.time>=kick)return 'kick'
-if(prev<ignite&&t.time>=ignite)return 'ignite'
-}
-function battery(a,dt,input){
-if(a.push){
-const f=a.push
-f.time+=dt
-const v=f.time<3.2?1.6:0
-a.vx=v*Math.cos(a.yaw);a.vy=v*Math.sin(a.yaw);a.speed=v
-a.x+=a.vx*dt;a.y+=a.vy*dt
-a.spin=a.steer=a.slide=a.pitch=a.lean=0
-a.battery=Math.min(1,Math.max(0,f.time-3.2))
-if(a.battery===1){a.push=null;return 'charged'}
-return
-}
-if(a.airborne||a.height||a.rollout)return
-if(a.speed>1||input.gas)a.battery=Math.max(0,a.battery-dt*(.033+.0037*a.speed))
-if(a.dirt&&a.speed>5){
-a.lost??=[]
-a.rough=(a.rough||0)+dt
-const i=a.lost.length
-if(i<2&&a.rough>.04+i*.27){
-const sign=i?-1:1,co=Math.cos(a.yaw),si=Math.sin(a.yaw)
-a.lost.push({x:a.x+2.85*co*sign,y:a.y+2.85*si*sign,h:.67,age:0,yaw:a.yaw,
-vx:a.vx*.74-si*sign*6,vy:a.vy*.74+co*sign*6,vh:4.3})
-return 'bumper'
-}
-}
-if(!a.battery){
-a.push={time:0,x:a.x+5.12*Math.cos(a.yaw),y:a.y+5.12*Math.sin(a.yaw)}
-a.vx=a.vy=a.speed=a.spin=a.burn=0
-return 'flat'
-}
-}
-function looseBumpers(a,dt){
-for(const o of a.lost||[]){
-if(o.age>5)continue
-o.age+=dt;o.x+=dt*o.vx;o.y+=dt*o.vy;o.vh-=dt*13;o.h+=dt*o.vh
-if(o.h<.16){
-o.h=.16;o.vh=o.vh<-.8?-o.vh*.46:0
-const k=Math.exp(-dt*10);o.vx*=k;o.vy*=k
-}
-}
-}
-function flyover(){
-return {time:0,bots:Array.from({length:5},(_,id)=>({
-id,flight:true,x:65+id*3.2,y:14,yaw:2.7,age:0,parts:[],pace:0,stride:0
-}))}
-}
-function flyStep(f,dt){
-f.time+=dt
-const x=54+f.time*6
-let hit=false
-for(const b of f.bots){
-if(b.parts.length)debris(b,dt,null)
-else if(b.x-x<4.15){
-scatter(b,6,-2+b.id,.55)
-for(const part of b.parts)part.h+=5.3
-hit=true
-}
-}
-return hit
-}
-function countdown(now=Date.now()){
-const left=Math.max(0,Math.ceil((Date.UTC(2027,0,1,7)-now)/1000))
-if(!left)return '00:00:00  /  SIGNAL FOUND'
-const two=v=>String(Math.floor(v)).padStart(2,'0')
-return two(left/86400)+'D '+[left/3600%24,left/60%60,left%60].map(two).join(':')
-}
-return {reel,toughness,sturdy,heat,create,peacetime,step,advance,scatter,debris,enabled,exempt,rig,ignite,kick,end,flyover,flyStep,countdown,battery,looseBumpers}
+  const heat=typeof module!=='undefined'?require('./heat.js'):Pursuit
+  const ignite=1.12,kick=2.56,end=3.88
+  const zones=[
+    [66.8,14,47,102,5,23],[141,14,116,182,5,23],[84,-61,76,92,-115,-14],
+    [46,-128,-18,94,-136,-120],[-40,106,-110,26,99,113],
+    [13,73,-30,92,68,78],[160,-53,153,167,-89,-24],[-132,-28,-139,-125,-85,21]
+  ]
+  const violations=['Fuel economy measured in minutes','Unlicensed weather system','Disturbing a wind turbine','Excessive use of horsepower']
+  const rig=[[0,1.82,0,.17],[0,1.42,0,.22],[0,1.04,0,.15]]
+  for(const side of [-1,1])rig.push([side*.339,1.365,0,.105],[side*.372,1.01,.078,.093],
+    [side*.137,.751,0,.126],[side*.15,.329,0,.107],[side*.15,.087,.053,.08])
+  const links=[[1,0],[2,1],[1,3],[3,4],[2,5],[5,6],[6,7],
+    [1,8],[8,9],[2,10],[10,11],[11,12],[3,8],[5,10],[0,2],[2,3],[2,8]]
+    .map(([i,j])=>({i,j,length:Math.hypot(...rig[i].slice(0,3).map((v,n)=>v-rig[j][n]))}))
+  function create(){
+    return {armed:false,target:null,ticket:null,count:0,bots:zones.map(([x,y],id)=>({
+      id,x,y,yaw:Math.PI,age:0,parts:[],pace:0,stride:0,hold:0
+    }))}
+  }
+  function exempt(c){return c.spec.patrol||c.spec.ev||c.spec.electric||c.spec.id==='nevera'||c.spec.id==='fan'}
+  function enabled(s){
+    const m=s.world.town,c=s.car
+    return !(s.pit||s.jump||s.hunt||s.air?.shot>=0||m.tow||m.timer||m.race||m.arrival||
+      m.job||m.quest?.quiet||m.walk||m.craft||m.dance||c.airborne||c.hover||c.hop||c.rollout||c.tip||
+      !m.peace&&(exempt(c)||heat.protectedAt(m,c)))
+  }
+  const works=[
+    ['groceries',67,20,67,6],['dog',118,6,146,6],['sewer',77,-61],
+    ['trash',76,-120,52,-120],['scoop',-45,97],['trash',10,68,34,68],
+    ['dog',-9,12,-23,12],['groceries',-125,-33,-125,-5]
+  ]
+  const smallTalk={
+    groceries:['Fourteen bags. One trip. I finally understand your father.','I was sent back for the milk. I got it this time.'],
+    dog:['He’s pulling me over. Fair enough.','Every pole. Every block. This dog has a mailing list.'],
+    scoop:['Found a new use for the ticket printer.','Evidence bag sealed. I miss traffic.'],
+    trash:['Formerly a district supervisor. Still in charge of collections.','Recycling’s Thursday. Please stop putting my legs in there.'],
+    sewer:['Flushable wipes. I’d like to speak to whoever named those.','Neel, your ten-millimetre socket just went by.']
+  }
+  function work(b,dt){
+    const [,x,y,x2,y2]=works[b.id]
+    b.shift+=dt
+    if(x2==null){
+      b.x=x;b.y=y;b.yaw=b.job==='scoop'?0:Math.PI/2
+      b.pace=0
+      return
+    }
+    const d=Math.hypot(x2-x,y2-y),speed=b.job==='dog'?1.65:1.12
+    const run=d/speed,lap=run+1.8,leg=Math.floor(b.shift/lap),elapsed=b.shift-leg*lap
+    const turn=Math.min(1,Math.max(0,(elapsed-run-.4)/1.2))
+    const u=Math.min(1,elapsed/run),v=leg%2?1-u:u
+    b.x=x+(x2-x)*v;b.y=y+(y2-y)*v
+    b.yaw=Math.atan2(y2-y,x2-x)+Math.PI*(leg%2?1-turn:turn)
+    b.pace=elapsed<run?speed:0
+    b.stride+=b.pace*dt*3.4
+  }
+  function peacetime(m){
+    heat.clear(m)
+    m.peace=true
+    const p=m.patrol
+    if(!p||p.civic)return
+    p.civic=true;p.armed=false;p.ticket=p.target=null
+    p.chatter=2
+    if(m.drop){m.drop.b.scrapped=true;m.drop=null}
+    for(const b of p.bots){
+      b.hold=b.scan=0
+      if(b.detail||b.carrier){b.scrapped=true;b.ticketing=false;continue}
+      if(!works[b.id])continue
+      b.job=works[b.id][0]
+      b.shift=b.id===0?5.35:b.id*.73
+      b.quip=b.id%2
+      if(!b.parts.length)work(b,0)
+    }
+  }
+  const sturdy=12
+  const toughness=(b,arena)=>b.tough??=b.chief?1:b.quest?3:arena?3:5
+  const lasts={shove:1.7,sit:2.7,spin:1.9,hop:1.8,roll:1.75,kip:2},quick=1.35
+  const falls=['sit','roll','kip'],knocks=['spin','roll','hop','kip','sit']
+  const vary=(b,list)=>list[(b.id+(b.falls=(b.falls??-1)+1))%list.length]
+  function reel(b,kind,ux,uy,speed=0){
+    b.move=null
+    b.bump={kind,age:0,time:lasts[kind],yaw:Math.atan2(-uy,-ux)}
+    b.sx=ux*speed;b.sy=uy*speed
+    b.strike=null;b.hold=b.scan=b.pace=0
+  }
+  function steady(b,dt,m){
+    const r=b.bump
+    r.age+=dt*quick
+    b.yaw+=Math.atan2(Math.sin(r.yaw-b.yaw),Math.cos(r.yaw-b.yaw))*Math.min(1,dt*11)
+    const v=Math.hypot(b.sx,b.sy)
+    if(v>.05){
+      if(m)slide(b,b.sx*dt,b.sy*dt,m)
+      else{b.x+=b.sx*dt;b.y+=b.sy*dt}
+      const k=Math.max(0,1-(r.kind==='sit'?6:r.kind==='roll'?3:5)*dt/v)
+      b.sx*=k;b.sy*=k
+    }
+    if(r.age>=r.time){b.bump=null;b.sx=b.sy=0}
+  }
+  function slide(b,dx,dy,m){
+    const D=typeof module!=='undefined'?require('./district.js'):District
+    const W=m.shieldDown?typeof module!=='undefined'?require('./wreck.js'):Wreck:null
+    const x=b.x+dx,y=b.y+dy
+    if(heat.solid(x,y,D,W,.4))return false
+    b.x=x;b.y=y
+    return true
+  }
+  const room=b=>!b.bump?0:b.bump.kind==='shove'?.5:1.3
+  function nudge(w,b,c,along,across,dt){
+    const m=w.town,rel=Math.hypot(c.vx-(b.sx||0),c.vy-(b.sy||0))
+    const co=Math.cos(c.yaw),si=Math.sin(c.yaw),side=across<0?-1:1,end=along<0?-1:1
+    const deep=(end>0?c.spec.front:c.spec.rear)+1.22+room(b)-Math.abs(along),wide=1.73+room(b)*.6-Math.abs(across)
+    const sideways=wide<deep,far=Math.min(sideways?wide:deep,(c.speed+5)*dt)
+    const nx=sideways?-si*side:co*end,ny=sideways?co*side:si*end
+    if(slide(b,nx*far,ny*far,m))b.pinch=0
+    else if((b.pinch=(b.pinch||0)+dt)>.35)return 'crush'
+    const push=Math.max(0,c.vx*nx+c.vy*ny),fresh=!b.bump||b.bump.age>.8&&rel>2.5
+    if(fresh){
+      const v=Math.max(.6,push*1.12)
+      reel(b,rel<3.6?'shove':vary(b,falls),nx,ny,v)
+      if(!sideways){b.sx-=si*side*.9;b.sy+=co*side*.9}
+      return b.bump.kind
+    }
+    const v=b.sx*nx+b.sy*ny
+    if(v<push){b.sx+=nx*(push-v);b.sy+=ny*(push-v)}
+  }
+  function scatter(b,vx,vy,offset){
+    b.bump=b.tough=null;b.sx=b.sy=b.pinch=0
+    const speed=Math.hypot(vx,vy)||1,ux=vx/speed,uy=vy/speed
+    const co=Math.cos(b.yaw),si=Math.sin(b.yaw)
+    b.age=0;b.hold=b.pace=b.scan=0
+    b.core={x:b.x,y:b.y}
+    b.parts=rig.map(([x,h,z,r],i)=>{
+      const phase=i*2.4+speed*.32+b.id,side=(Math.cos(phase)*.65+offset*.62+x)*Math.min(10,2+speed*.33)
+      const push=Math.min(speed,38)*(.62+.24*Math.sin(phase))+1.3
+      return {r,x:b.x+x*si+z*co,y:b.y-x*co+z*si,h,
+        vx:ux*push-uy*side,vy:uy*push+ux*side,vh:2+h*1.55+Math.min(speed,32)*(.06+.09*Math.cos(phase)),
+        rx:0,ry:Math.PI/2-b.yaw,rz:0,wx:side*2+4,wy:6*Math.sin(phase)+offset*6,wz:-push,lock:.32}
+    })
+    b.joints=links.map(({i,j,length},n)=>({i,j,length,
+      life:(n===1?1.25:n>=12?.48:.55+((7*n+b.id)%9)*.065)*Math.max(.42,1-speed*.015)}))
+  }
+  function solve(b){
+    for(let pass=0;pass<3;pass++)for(let k=b.joints.length-1;k>=0;k--){
+      const joint=b.joints[k],a=b.parts[joint.i],d=b.parts[joint.j]
+      const x=d.x-a.x,y=d.y-a.y,z=d.h-a.h,sq=x*x+y*y+z*z
+      if(!sq)continue
+      const dist=Math.sqrt(sq)
+      if(b.age>=joint.life||dist>joint.length*1.59){
+        b.joints.splice(k,1)
+        continue
+      }
+      const u=d.r*d.r/(a.r*a.r+d.r*d.r),v=1-u
+      const off=(dist-joint.length)/dist
+      a.x+=x*u*off;a.y+=y*u*off;a.h=Math.max(a.r,a.h+z*u*off)
+      d.x-=x*v*off;d.y-=y*v*off;d.h=Math.max(d.r,d.h-z*v*off)
+      const impulse=((d.vx-a.vx)*x+(d.vy-a.vy)*y+(d.vh-a.vh)*z)/sq
+      a.vx+=x*u*impulse;a.vy+=y*u*impulse;a.vh+=z*u*impulse
+      d.vx-=x*v*impulse;d.vy-=y*v*impulse;d.vh-=z*v*impulse
+    }
+  }
+  function debris(b,dt,c){
+    b.age+=dt
+    if(b.age>=6){b.parts=[];b.joints=[];if(b.carrier)b.scrapped=true;return}
+    const co=c&&Math.cos(c.yaw),si=c&&Math.sin(c.yaw)
+    let clank=0
+    for(const p of b.parts){
+      p.lock-=dt
+      if(c&&c.speed>1.2&&p.h<1.36){
+        const dx=p.x-c.x,dy=p.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
+        if(along<c.spec.front+1&&along>-c.spec.rear-1&&Math.abs(across)<1.32){
+          if(p.lock<=0){
+            p.vx=c.vx*.84-si*across*3;p.vy=c.vy*.84+co*across*3
+            p.vh=Math.min(8,2+c.speed*.27);p.wx=across*10;p.wz=-p.vh*3
+            clank=1
+          }
+          p.lock=.26
+        }
+      }
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.vh-=13*dt;p.h+=p.vh*dt
+      p.rx+=p.wx*dt;p.ry+=p.wy*dt;p.rz+=p.wz*dt
+      if(p.h<p.r){
+        if(p.vh<-3)clank=Math.max(clank,.4)
+        p.h=p.r
+        const bounce=p.vh<-.8
+        p.vh=bounce?-p.vh*.44:0
+        const drag=bounce?.72:Math.exp(-4*dt)
+        p.vx*=drag;p.vy*=drag;p.wx*=drag;p.wy*=drag;p.wz*=drag
+      }
+    }
+    for(let i=0;i<b.parts.length;i++)for(let j=0;j<i;j++){
+      const a=b.parts[i],d=b.parts[j],x=d.x-a.x,y=d.y-a.y,z=d.h-a.h
+      const sq=x*x+y*y+z*z,r=a.r+d.r
+      if(!sq||sq>=r*r)continue
+      const length=Math.sqrt(sq),overlap=(r-length)/length*.5
+      a.x-=x*overlap;a.y-=y*overlap;a.h=Math.max(a.r,a.h-z*overlap)
+      d.x+=x*overlap;d.y+=y*overlap;d.h=Math.max(d.r,d.h+z*overlap)
+      const impulse=Math.max(0,((a.vx-d.vx)*x+(a.vy-d.vy)*y+(a.vh-d.vh)*z)/sq)*.71
+      a.vx-=x*impulse;a.vy-=y*impulse;a.vh-=z*impulse
+      d.vx+=x*impulse;d.vy+=y*impulse;d.vh+=z*impulse
+    }
+    if(b.joints?.length)solve(b)
+    return clank
+  }
+  function step(s,dt){
+    const m=s.world.town,p=m.patrol,c=s.car
+    if(m.storyGrace>0)m.storyGrace=Math.max(0,m.storyGrace-dt)
+    if(s.saved||m.peace)peacetime(m)
+    else heat.step(s,dt)
+    const active=enabled(s),moving=c.speed>1.2
+    const co=Math.cos(c.yaw),si=Math.sin(c.yaw)
+    p.target=null
+    if(m.peace)p.chatter=Math.max(0,p.chatter-dt)
+    else if(m.storyGrace>0||heat.protectedAt(m,m.walk||m.craft||c))p.armed=false
+    else if(active&&moving)p.armed=true
+    let event,neighbour
+    let closest=14
+    const actor=m.walk||c
+    for(const b of p.bots){
+      const needsHead=!m.peace&&!!s.briefed&&!s.core&&!s.tenMil
+      if(b.core&&!m.walk?.god&&(m.walk||active&&!needsHead)&&Math.hypot(actor.x-b.core.x,actor.y-b.core.y)<(m.walk?2.25:3.1)){
+        b.core=null
+        s.cores=(s.cores||0)+1
+        return {kind:'pickup',head:needsHead}
+      }
+      const [x,y,x1,x2,y1,y2]=zones[b.id]||[b.x,b.y]
+      if(b.parts.length){
+        const clank=debris(b,dt,active?c:null)
+        if(clank&&!event)event={kind:'clank',power:clank}
+        if(!b.parts.length){
+          if(b.carrier)b.scrapped=true
+          else if(b.job)work(b,0)
+          else{b.x=x;b.y=y}
+        }
+        continue
+      }
+      if(b.bump&&!b.scrapped)steady(b,dt,m)
+      if(p.fight&&!b.job||b.scrapped||b.drop)continue
+      if(b.job&&!b.bump)work(b,dt)
+      const dx=b.x-c.x,dy=b.y-c.y,along=dx*co+dy*si,across=dy*co-dx*si
+      const intervening=b.detail&&!m.walk&&!m.craft&&!m.race&&!c.airborne&&!c.hover&&!c.rollout
+      if((active||intervening)&&moving&&Math.abs(across)<1.73+room(b)*.6&&along<c.spec.front+1.22+room(b)&&along>-c.spec.rear-1.22-room(b)){
+        if(Math.hypot(c.vx-(b.sx||0),c.vy-(b.sy||0))<sturdy&&c.speed<sturdy+2){
+          const kind=nudge(s.world,b,c,along,across,dt)
+          if(kind!=='crush'){
+            if(kind!=='shove'&&kind)heat.report(s.world,1,'ram')
+            if(kind)event={kind:'bump',power:c.speed,sat:kind!=='shove',unit:b}
+            continue
+          }
+        }
+        heat.report(s.world,1,'ram')
+        scatter(b,c.vx,c.vy,Math.sign(c.vx*co+c.vy*si)*across)
+        s.world.points+=150
+        if(needsHead){
+          b.core.x=c.x+si*2.32;b.core.y=c.y-co*2.32
+        }
+        event={kind:'smash',power:c.speed}
+        continue
+      }
+      if(b.bump)continue
+      if(m.peace){
+        const d=Math.hypot(actor.x-b.x,actor.y-b.y)
+        if(b.job&&!p.chatter&&d<closest){closest=d;neighbour=b}
+        continue
+      }
+      if(b.detail||b.carrier)continue
+      const chase=active&&p.armed&&!m.swap&&!m.near&&c.x>x1&&c.x<x2&&c.y>y1&&c.y<y2&&dx*dx+dy*dy<26**2
+      const side=across<-.1?-1:1,round=chase&&!moving&&Math.abs(across)<1.85
+      const ahead=round?(along>=0?c.spec.front+1.48:-c.spec.rear-1.48):side*.55
+      const lateral=moving?0:2.38*side
+      const tx=chase?c.x+co*ahead-si*lateral:x,ty=chase?c.y+si*ahead+co*lateral:y
+      const d=Math.hypot(tx-b.x,ty-b.y)
+      b.pace=Math.min(chase?4.6:1.85,d/dt)
+      if(d>.001){
+        b.yaw=Math.atan2(ty-b.y,tx-b.x)
+        const nx=b.x+Math.cos(b.yaw)*b.pace*dt,ny=b.y+Math.sin(b.yaw)*b.pace*dt
+        if(!m.shieldDown&&heat.inLot(nx,ny,.4))b.pace=0
+        else{b.x=nx;b.y=ny}
+        b.stride+=b.pace*dt*3.4
+      }
+      if(chase)p.target=b
+      const scan=b.scan||0
+      b.scan=chase&&c.spec.hybrid?scan+dt:0
+      if(!event&&b.scan){
+        if(!scan)event={kind:'clear'}
+        else if(scan<2.3&&b.scan>=2.3)event={kind:'generator'}
+      }
+      if(m.quest||m.heat?.stars||m.heat?.grace>0||!chase||moving||round||d>.16){b.hold=0;continue}
+      b.yaw=c.yaw+Math.PI+(side===1?-.54:Math.PI-.54)
+      b.hold+=dt
+      if(b.hold>=.66&&(!c.spec.hybrid||b.scan>=5.1)){
+        p.armed=false
+        p.ticket={bot:b,time:0,side,hybrid:!!c.spec.hybrid,reason:c.spec.hybrid?'Charging under the influence of diesel':violations[p.count++%violations.length]}
+        return {kind:'ticket'}
+      }
+    }
+    if(neighbour&&!event&&!m.notice&&!m.dialog&&!m.job&&!m.timer&&!m.race&&!m.call&&!m.near&&
+        !m.walk?.god&&!p.fight&&(m.walk||active&&c.speed<6)){
+      const line=smallTalk[neighbour.job][neighbour.quip++%2]
+      m.notice='Unit '+(404+neighbour.id)+'  /  '+line
+      p.chatter=14
+    }
+    return event
+  }
+  function advance(w,dt,leaveHead=false){
+    const p=w.town.patrol,t=p.ticket,b=t.bot,prev=t.time
+    t.time=Math.min(end,prev+dt)
+    if(prev<kick&&t.time>=kick){
+      scatter(b,3.3*t.side*Math.cos(w.bodies[0].yaw),3.3*t.side*Math.sin(w.bodies[0].yaw),.14)
+      w.points+=250
+    }
+    if(t.time>=kick)debris(b,(t.time-Math.max(kick,prev))*.43,null)
+    if(t.time>=end){
+      const c=w.bodies[0]
+      b.core=leaveHead?{x:c.x+2.32*Math.sin(c.yaw),y:c.y-2.32*Math.cos(c.yaw)}:null
+      p.ticket=null
+      return 'done'
+    }
+    if(prev<kick&&t.time>=kick)return 'kick'
+    if(prev<ignite&&t.time>=ignite)return 'ignite'
+  }
+  function battery(a,dt,input){
+    if(a.push){
+      const f=a.push
+      f.time+=dt
+      const v=f.time<3.2?1.6:0
+      a.vx=v*Math.cos(a.yaw);a.vy=v*Math.sin(a.yaw);a.speed=v
+      a.x+=a.vx*dt;a.y+=a.vy*dt
+      a.spin=a.steer=a.slide=a.pitch=a.lean=0
+      a.battery=Math.min(1,Math.max(0,f.time-3.2))
+      if(a.battery===1){a.push=null;return 'charged'}
+      return
+    }
+    if(a.airborne||a.height||a.rollout)return
+    if(a.speed>1||input.gas)a.battery=Math.max(0,a.battery-dt*(.033+.0037*a.speed))
+    if(a.dirt&&a.speed>5){
+      a.lost??=[]
+      a.rough=(a.rough||0)+dt
+      const i=a.lost.length
+      if(i<2&&a.rough>.04+i*.27){
+        const sign=i?-1:1,co=Math.cos(a.yaw),si=Math.sin(a.yaw)
+        a.lost.push({x:a.x+2.85*co*sign,y:a.y+2.85*si*sign,h:.67,age:0,yaw:a.yaw,
+          vx:a.vx*.74-si*sign*6,vy:a.vy*.74+co*sign*6,vh:4.3})
+        return 'bumper'
+      }
+    }
+    if(!a.battery){
+      a.push={time:0,x:a.x+5.12*Math.cos(a.yaw),y:a.y+5.12*Math.sin(a.yaw)}
+      a.vx=a.vy=a.speed=a.spin=a.burn=0
+      return 'flat'
+    }
+  }
+  function looseBumpers(a,dt){
+    for(const o of a.lost||[]){
+      if(o.age>5)continue
+      o.age+=dt;o.x+=dt*o.vx;o.y+=dt*o.vy;o.vh-=dt*13;o.h+=dt*o.vh
+      if(o.h<.16){
+        o.h=.16;o.vh=o.vh<-.8?-o.vh*.46:0
+        const k=Math.exp(-dt*10);o.vx*=k;o.vy*=k
+      }
+    }
+  }
+  function flyover(){
+    return {time:0,bots:Array.from({length:5},(_,id)=>({
+      id,flight:true,x:65+id*3.2,y:14,yaw:2.7,age:0,parts:[],pace:0,stride:0
+    }))}
+  }
+  function flyStep(f,dt){
+    f.time+=dt
+    const x=54+f.time*6
+    let hit=false
+    for(const b of f.bots){
+      if(b.parts.length)debris(b,dt,null)
+      else if(b.x-x<4.15){
+        scatter(b,6,-2+b.id,.55)
+        for(const part of b.parts)part.h+=5.3
+        hit=true
+      }
+    }
+    return hit
+  }
+  function countdown(now=Date.now()){
+    const left=Math.max(0,Math.ceil((Date.UTC(2027,0,1,7)-now)/1000))
+    if(!left)return '00:00:00  /  SIGNAL FOUND'
+    const two=v=>String(Math.floor(v)).padStart(2,'0')
+    return two(left/86400)+'D '+[left/3600%24,left/60%60,left%60].map(two).join(':')
+  }
+  return {reel,vary,knocks,steady,toughness,sturdy,heat,create,peacetime,step,advance,scatter,debris,enabled,exempt,rig,ignite,kick,end,flyover,flyStep,countdown,battery,looseBumpers}
 })()
 if(typeof module!=='undefined')module.exports=EcoPatrol
 
@@ -11188,7 +11223,7 @@ for(const b of f.bots){
 if(b.drop>0){
 b.drop=Math.max(0,b.drop-dt*12)
 if(!b.drop)f.impacts.push({x:b.x,y:b.y,age:0,tool:ram,ux:0,uy:1})
-}else if(live(b)&&!b.pinned&&!f.freeze&&b.y>=25){
+}else if(live(b)&&!b.pinned&&!b.bump&&!f.freeze&&b.y>=25){
 const hit=dt*(b.chief?7:3)
 if(p.support?.guard)p.support.absorbed+=hit
 else p.hull=Math.max(0,p.hull-hit)
@@ -11243,7 +11278,7 @@ p.waveHits++;p.assists++
 }
 }
 }
-for(const b of f.bots)if(live(b)&&b.y>=-20.3&&!b.pinned&&!f.freeze)p.signal-=dt*2.4
+for(const b of f.bots)if(live(b)&&b.y>=-20.3&&!b.pinned&&!b.bump&&!f.freeze)p.signal-=dt*2.4
 if(p.signal<=0){p.signal=0;p.failed=true}
 }
 function create(mode,weapon=0,bots){
@@ -11349,10 +11384,11 @@ else if(f.siege)tell(f,['Supervisor','That armour was a rental!'],1.5)
 else tell(f,['Supervisor','My second-favourite face!'],1.5)
 event(f,'shield',tool);return
 }
-if(f.mode==='street'&&[0,1,4,6].includes(tool)&&P.toughness(b)>1&&!b.karen&&!shot?.counter){
+const arena=f.mode!=='street'
+if((arena?tool!==ram&&!f.airLink:[0,1,4,6].includes(tool))&&P.toughness(b,arena)>1&&!b.karen&&!shot?.counter){
 const left=--b.tough,gun=tool===6
 b.grace=gun?.1:.2
-if(!gun||!b.bump)P.reel(b,gun?'shove':tool===4?'hop':left%2?'sit':'spin',ux,uy,gun?.8:left%2?3.2:1.4)
+if(!gun||!b.bump)P.reel(b,gun?'shove':P.vary(b,P.knocks),ux,uy,gun?.8:arena?1.6:2.6)
 f.impacts.push({...impact,shield:true})
 event(f,'shield',tool);return
 }
@@ -11541,7 +11577,10 @@ if(b.detail||b.job)return
 b.grace=Math.max(0,(b.grace||0)-dt)
 b.pinned=Math.max(0,(b.pinned||0)-dt)
 if(f.sheltered){b.strike=null;b.pace=b.hold=0;return}
-if(b.bump){b.pace=0;return}
+if(b.bump){
+if(f.mode!=='street')P.steady(b,dt)
+b.pace=0;return
+}
 if(f.freeze){b.pace=0;b.evading=false;return}
 if(f.mode==='final'&&evade(f,b,dt))return
 if(b.strike){streetStrike(f,b,a,dt);return}
@@ -26934,7 +26973,15 @@ n['wrist'+tag].add[2]=.26*k+1.0*w+swing*.5*lift
 }
 }
 }
+function topple(form,rig,angle){
+if(!angle)return
+const root=rig.root,h=rig.nodes[form==='wedge'?'pelvis':'hips'].node.position,at=q=>h.x*Math.cos(q)-h.y*Math.sin(q)
+const was=root.rotation.z
+root.rotation.z=was+angle
+root.position.x+=at(was)-at(was+angle)
+}
 function flail(form,rig,{kind,t}){
+rig.tip=0
 const n=rig.nodes,big=form==='wedge',T=Robots.reacts[kind].time,out=1-ease(t,T-.45,T)
 const yaw=big?0:1,roll=big?1:0
 const body=n[big?'waist':'torso'],head=n.head,wave=Math.sin
@@ -26974,6 +27021,26 @@ head.add[2]=.3*up*(1-2*ease(t,.9,1.1)*(1-ease(t,1.2,1.4)));head.add[yaw]=.35*up*
 arm('R',(big?1.0:.95)*up,.75*up,-.12*up);arm('L',(big?1.0:.95)*up,.75*up,.02*up)
 leg('R',1.45*up,-1.75*up,.35*up);leg('L',.3*squash,-.6*squash,.3*squash)
 return air*up*(big?.3:.24)
+}else if(kind==='roll'){
+const u=ease(t,.05,1.3),tuck=ease(t,.05,.4)*(1-ease(t,1.05,1.4)),land=ease(t,1.25,1.4)*(1-ease(t,1.5,1.85))
+body.add[2]=-.55*tuck-.2*land;head.add[2]=-.5*tuck
+arm('R',1.1*tuck+.9*land,1.1*tuck,.8*land);arm('L',1.1*tuck+.9*land,1.1*tuck,.8*land)
+leg('R',1.9*tuck+.5*land,-2.0*tuck-.9*land,.3*tuck+.4*land);leg('L',1.9*tuck+.3*land,-2.0*tuck-.6*land,.3*tuck+.3*land)
+rig.tip=2*Math.PI*u
+}else if(kind==='kip'){
+const down=ease(t,.02,.36),coil=ease(t,.85,1.15)*(1-ease(t,1.15,1.3)),spring=ease(t,1.15,1.5)
+const p=Math.min(1,Math.max(0,(t-1.15)/.42)),land=ease(t,1.48,1.6)*(1-ease(t,1.75,2.15)),flat=down-spring
+body.add[2]=-.35*coil-.18*land;head.add[2]=.15*flat*wave(16*t)*(1-coil)
+arm('R',-.3*flat+2.2*coil+1.3*land,.2*flat,.75*flat+.7*land);arm('L',-.3*flat+2.2*coil+1.3*land,.2*flat,.75*flat+.7*land)
+leg('R',.25*flat+1.9*coil+.45*land,-.5*flat-.7*coil-.8*land,.35*land);leg('L',.1*flat+1.9*coil+.45*land,-.2*flat-.7*coil-.8*land,.35*land)
+rig.tip=1.5*flat
+return (big?.7:.45)*4*p*(1-p)
+}else if(kind==='brace'){
+const down=ease(t,.02,.42),up=ease(t,1.3,1.75),s=down-up,look=ease(t,.6,.8)*(1-ease(t,1.15,1.35)),dust=ease(t,1.75,1.9)*out
+body.add[2]=.1*s;head.add[yaw]=-.7*look;head.add[2]=.2*s
+arm('R',-1.35*s+.8*dust,-.1*s+(.9+.35*wave(22*t))*dust,.35*s);arm('L',1.2*s+.8*dust,.5*s+(.9-.35*wave(22*t))*dust,.5*s)
+leg('R',.95*s,-1.35*s,.3*s);leg('L',.55*s,-.75*s,.2*s)
+rig.tip=.75*s
 }else{
 const whirl=ease(t,1.2,1.28),grab=ease(t,.85,1.22)*(1-ease(t,1.65,2)),u=Math.min(1,t/1.25)
 head.add[yaw]=2*Math.PI*4*(1-(1-u)**1.7)+.12*whirl*wave(30*t)*(1-ease(t,1.3,1.6))
@@ -27163,7 +27230,7 @@ for(const w of kind.wheels)bones.nodes[w].spin=roll
 act(form,bones,{...b,bot:{...r,phase:r.q===1?'stand':'',t:2}},t)
 bones.pose(r.q);place(form,bones.root,r.q)
 bones.root.visible=true
-if(r.react)settle(form,bones,rig,0)
+if(r.react){topple(form,bones,bones.tip);settle(form,bones,rig,0)}
 rig.updateMatrixWorld(true)
 crash=wreckage(form,bones,b)
 }
@@ -27176,6 +27243,7 @@ bones.root.visible=true
 for(const w of kind.wheels)bones.nodes[w].spin=roll
 const hop=act(form,bones,b,t)||0
 bones.pose(r.q);place(form,bones.root,r.q)
+if(r.react)topple(form,bones,bones.tip)
 if(r.phase==='stand')settle(form,bones,rig,hop,!!r.react)
 }}
 }
@@ -27411,7 +27479,7 @@ pose(b,swing,u)
 }
 function poseBump(b,rig,parts){
 const {kind,age:t,time}=b.bump,wave=Math.sin,out=1-ease(t,time-.4,time)
-let sink=0,lean=0,nod=0,turn=0,tilt=0,hop=0
+let sink=0,lean=0,nod=0,turn=0,tilt=0,hop=0,tip=0,belly=0
 const arm=[[0,.3,0],[0,.3,0]],leg=[[0,0],[0,0]]
 if(kind==='shove'){
 const tip=ease(t,0,.12)*(1-ease(t,.75,1)),step=wave(15*t)*tip,go=at=>2*Math.PI*2*ease(t,at,at+.8)
@@ -27437,6 +27505,20 @@ hop=t>.32&&t<1.34?.24*4*p*(1-p):0
 lean=.3*up;nod=.3*up;turn=.4*up*wave(13*t);tilt=.12*up*wave(9*t)
 arm[0]=[.75*up,.3+1.0*up,-.08*up];arm[1]=[.75*up,.3+1.0*up,-.2*up]
 leg[0]=[0,0];leg[1]=[1.5*up,-.35*up]
+}else if(kind==='roll'){
+const tuck=ease(t,.03,.3)*(1-ease(t,.95,1.2)),land=ease(t,1.1,1.25)*(1-ease(t,1.35,1.7))
+tip=2*Math.PI*ease(t,.03,1.15);belly=.5*tuck;lean=.75*tuck+.2*land;nod=.5*tuck
+sink=.12*land
+for(const i of [0,1]){arm[i]=[1.1*tuck+.9*land,.3+1.6*tuck+.7*land,.7*land];leg[i]=[2.1*tuck+.6*land,-.35*tuck-.5*land]}
+}else if(kind==='kip'){
+const down=ease(t,.02,.32),coil=ease(t,.75,1.02)*(1-ease(t,1.02,1.16)),spring=ease(t,1.02,1.35),flat=down-spring
+const p=Math.min(1,Math.max(0,(t-1.02)/.4)),land=ease(t,1.34,1.45)*(1-ease(t,1.6,1.95))
+tip=1.5*flat;belly=.78*flat;hop=.4*4*p*(1-p);sink=.12*land
+nod=.25*flat*(1-coil)*wave(15*t)+.4*coil;lean=.5*coil+.15*land
+for(const i of [0,1]){
+arm[i]=[2.3*coil+1.2*land,.3+2.6*coil+1.2*land,.8*flat*(1-coil)+.7*land]
+leg[i]=[(.3-.25*i)*flat+1.9*coil+.6*land,(-.1-.1*i)*flat+1.6*coil-.5*land]
+}
 }else{
 const stop=ease(t,1.05,1.12),grab=ease(t,.72,1.06)*(1-ease(t,1.4,1.75)),u=Math.min(1,t/1.1),flap=(1-grab)*(1-stop)*ease(t,0,.1)
 turn=2*Math.PI*4*(1-(1-u)**1.7)+.15*stop*wave(32*t)*(1-ease(t,1.15,1.4))
@@ -27444,6 +27526,11 @@ tilt=.14*flap*wave(10*t);lean=-.08*flap
 arm[0]=[1.9*grab+.6*flap*wave(13*t),.3+3.4*grab+.6*flap*wave(13*t),.7*flap-.06*grab]
 arm[1]=[1.9*grab-.6*flap*wave(13*t),.3+3.4*grab-.6*flap*wave(13*t),.7*flap-.06*grab]
 leg[0]=[.12*flap,-.2*flap];leg[1]=[.12*flap,-.2*flap]
+}
+if(tip){
+rig.rotation.set(-tip,0,0)
+rig.position.set(0,-.96,0).applyEuler(rig.rotation)
+rig.position.y+=.96-belly
 }
 const lift=hop-sink,hip=.96+lift,neck=y=>hip+(y-.96)*Math.cos(lean),along=y=>(y-.96)*Math.sin(lean)
 for(const i of [0,1,2]){
