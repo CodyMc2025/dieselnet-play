@@ -1241,6 +1241,17 @@ border:2px solid #2a1600;outline:2px solid var(--amber);box-shadow:0 4px 20px #0
 /* Mission handoffs */
 :is(#invoice,#tuneCard),#missionResult{background:#101522fa;color:white;border:1px solid #516073;border-top:3px solid var(--ice);text-align:center;padding:14px;box-shadow:0 8px 28px #0009;font:700 14px var(--mono)}
 :is(#invoice,#tuneCard){width:min(360px,92vw)}
+#tuneCard:has(#empGuide:not([hidden])){width:min(435px,94vw)}
+#empGuide{font:500 15px/1.32 system-ui;text-align:left}
+#empGuide p{padding-left:10px;border-left:3px solid var(--ice);margin:9px 0}
+#empGuide p:nth-child(2){border-color:#ffbf51}
+#empGuide p:last-child{border-color:#ff5368}
+#empGuide b{color:#fff}
+@media(max-height:480px){
+#tuneCard:has(#empGuide:not([hidden])){width:min(670px,96vw);padding:8px 12px}
+#empGuide{font-size:14px}
+#empGuide p{margin:4px 0}
+}
 :is(#invoice,#tuneCard)::backdrop{background:#04070bc9}
 :is(#invoice,#tuneCard) strong,#finishLine{color:var(--ice);display:block;margin-bottom:6px}
 :is(#invoice,#tuneCard) button,#missionResult button{min-height:46px;padding:6px 12px;margin:4px 0 0;border:1px solid #475361;background:#202939;color:white;font:bold 15px var(--mono)}
@@ -1311,6 +1322,9 @@ body.onRun:has(#objective.cold) #lot .row{visibility:hidden}
 .onRun:has(#objective.cold) #lot #banter.storyCall{top:16%;bottom:auto}
 }
 #objective.cold.freezing #rescueTip{color:#ff916f;font-weight:900}
+#objective.empLock{border-color:#ff465b;background:#330f1af5}
+#objective.empLock b{color:#ffbba0}
+#objective.empLock::after{mask:none;background:#ff465b;transform-origin:left;transform:scaleX(var(--lock))}
 #objective.cold.connected{border-color:#72ffc4}
 #objective.cold.connected span{color:#72ffc4}
 #objective.cold.connected::after{height:5px;mask:none;background:#72ffc4;transform-origin:left;transform:scaleX(var(--start))}
@@ -2384,6 +2398,11 @@ main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
 </dialog>
 <dialog id="tuneCard" aria-labelledby="pickTitle">
   <strong id="pickTitle"></strong>
+  <div id="empGuide" hidden>
+    <p>Lead the drones through DieselR’s <b>cyan south shield</b>. The jammers will knock them out.</p>
+    <p>Pass the white car on the <b>right</b>, then turn <b>right</b>. Follow the gold gates.</p>
+    <p>Dodge red circles. Use <b id="empKeys"></b> on straights to break a drone lock.</p>
+  </div>
   <button id="map0">Stock<small></small></button>
   <button id="map1">Street<small></small></button>
   <button id="map2">Full send<small></small></button>
@@ -25313,7 +25332,7 @@ const entry=(node?require('./roadside.js'):Roadside).southGate
 gate(entry.x,73,E,'Left')
 gate(entry.x,entry.y,N,'Finish',entry.half)
 q.empShots=[];q.shotsFired=q.strikes=0;q.nextBolt=1
-q.wall=-36;q.gap=36
+q.wall=-68;q.gap=68;q.lock=0;q.scramble=0
 q.path=q.gates.slice()
 }else{
 pass(99,14,E,-1)
@@ -25375,9 +25394,11 @@ return shot.bot.age<.13?.17:shot.bot.age<.34?.56:1
 const empRadius=3.4
 function swarm(q,c,g,d,dt){
 const covered=g.metres-d
-q.wall=Math.max(covered-58,q.wall+dt*(q.time<2?12:q.time<11?21:27))
+if(c.boosting&&c.speed>9)q.scramble=2
+else q.scramble=Math.max(0,q.scramble-dt)
+const chase=q.time<3?8:q.scramble?13:q.time<10?19:30
+q.wall=Math.max(covered-96,Math.min(covered,q.wall+dt*chase))
 q.gap=covered-q.wall
-if(q.gap<=0)return 'EMP drones caught you. Nitro on straights. Brake before turns.'
 if(g.turn==='Finish'){
 const shield=node?require('./heat.js'):Pursuit
 if(Math.abs(g.x-c.x)<g.r&&shield.inLot(c.x,c.y,-3)){
@@ -25385,8 +25406,15 @@ q.jammed=0;q.empShots.length=0
 return 'jam'
 }
 if(c.y<g.y-10)return 'Missed DieselR. Enter the cyan shield through the south gate.'
-return
 }
+if(q.gap===0||q.lock){
+if(q.scramble&&c.boosting&&c.speed>9){
+q.wall-=30;q.gap+=30
+}
+q.lock=q.gap>=6?0:q.gap>0?Math.max(0,q.lock-2*dt):q.lock+dt
+if(q.lock>=3)return 'EMP drones disabled you. Use Nitro on the straights to break their lock.'
+}
+if(g.turn==='Finish')return
 if(!q.flash&&g===q.path[3]&&d<119){q.flash=true;return 'storm'}
 if(q.time>=q.nextBolt&&d>38&&c.speed>6){
 const u=Math.cos(c.yaw),v=Math.sin(c.yaw),side=q.shotsFired++%2?1:-1
@@ -25954,6 +25982,7 @@ const advice=[
 ['No heat, stay close','Quicker, mind the overshoot','Fastest drain within 18 m'],
 ['Clean stop, quickest set','More laughs, lingering smoke','Huge laugh, release fast']
 ]
+const boostKeys=()=>typeof matchMedia==='function'&&!matchMedia('(any-pointer:coarse)').matches?'W + Shift':'Gas + Nitro'
 function offer(n,ready=false){
 banner(false)
 if(n===8&&savedStep==='bill')return invoice(run(8,'bill'))
@@ -25966,6 +25995,8 @@ const hints=advice[missionNumber(n)-2]
 clearHeld()
 if(!hints||savedStep==='hunt')return chapter(n)
 const card=$('tuneCard')
+$('empGuide').hidden=n!==3
+if(n===3)$('empKeys').textContent=boostKeys()
 $('pickTitle').textContent=stepTitle(n)+(n===3?'  /  Escape the EMP drones':'  /  Choose a tune')
 hints.forEach((hint,i)=>{
 const b=$('map'+i)
@@ -26663,8 +26694,15 @@ const hint=off?'Turn now • '+route():
 turn==='Pass'?'Pass on the '+q.goal.side+' • '+d+' m':turn==='Finish'?'Finish • '+route():
 (d<50?'Brake • ':q.phase==='blackout'?'Nitro • ':'')+turn+' in '+d+' m'
 if(q.phase==='launch')return [(q.firstJump>0?'Jump 1  '+q.firstJump.toFixed(1)+' m':'Pack '+(q.done*50+(q.weak?10:0))+'%')+' • '+hint]
-if(q.phase==='blackout')return [turn==='Finish'?'Drive through the cyan shield • '+route():
-q.gates.length===2?'Brake • Left into DieselR in '+d+' m':hint]
+if(q.phase==='blackout'){
+if(turn==='Finish')return ['Through the cyan shield • '+route()]
+if(off)return ['Turn now • '+route()]
+if(turn==='Pass')return ['Pass '+q.goal.side+' • '+d+' m • Then turn '+q.gates[1].turn.toLowerCase()]
+const into=q.gates.length===2?'Left into DieselR':turn
+const brakeAt=Math.min(87,18+a.speed*.36+Math.max(0,a.speed*a.speed-196)/40)
+const cue=d<=brakeAt&&a.speed>15?'Brake':d<54||a.speed>38?'Ahead':boostKeys()
+return [cue+' • '+into+' in '+d+' m']
+}
 if(q.phase==='run')return ['Escort Ray '+q.seconds.toFixed(1)+'s • '+hint]
 }
 if(q.phase==='turrets')return ['Keep driving • Brake or weave out of red  /  '+Math.ceil(q.timer)+'s  /  '+q.shield+' shields']
@@ -26706,7 +26744,7 @@ document.body.classList.toggle('rolling',!!a)
 document.body.classList.toggle('jumpShot',!bar.hidden&&(!!q.impact||q.jammed!=null))
 document.body.classList.toggle('onRun',!bar.hidden)
 const launch=!bar.hidden&&q.phase==='launch'&&q.goal?.turn==='Ramp'
-document.body.classList.toggle('boostCue',!!(launch&&q.ready&&!q.primed&&!q.held))
+document.body.classList.toggle('boostCue',!!(launch&&q.ready&&!q.primed&&!q.held||!bar.hidden&&q.phase==='blackout'&&q.lock&&q.jammed==null))
 document.body.classList.toggle('chargingPack',!!(launch&&q.primed))
 document.body.classList.toggle('rampRetry',!bar.hidden&&q.phase==='retry'&&q.restartIn!=null)
 document.body.classList.toggle('manualRetry',!bar.hidden&&q.phase==='retry'&&q.restartIn==null)
@@ -26727,7 +26765,7 @@ pack:a.t<8.6?'TWO JUMPS CHARGE THE RESCUE PACK':'TAP NITRO ON GREEN  /  FOLLOW T
 armour:q.secondJump>0?jumpResults(q)+'  •  RESCUE PACK CHARGED':'RESCUE PACK CHARGED',
 storm:'DRONES TRACKING ROOK   /   DIESELR CAN JAM THEIR SIGNAL',
 scorch:'SIX DRONES DOWN   /   ONE SCORCHED SHOP FLOOR',
-dark:'EMP DRONES   /   FRONT GATE BLOCKED   /   REACH DIESELR’S SOUTH SHIELD',
+dark:'EMP DRONES   /   PASS RIGHT, TURN RIGHT   /   FOLLOW GOLD TO THE SOUTH SHIELD',
 dead:'ENGINE CUT   /   BARRICADE AHEAD',
 smash:'FORGE   /   BREAKING THROUGH IN HIS BATTLE-RIG',
 frost:a.t<5.3?'YOUR DIESEL GENERATOR  /  CHARGE THREE STRANDED EVs':'PARK IN GOLD  /  THE PLUG CONNECTS AUTOMATICALLY',
@@ -26769,15 +26807,18 @@ if(d)bar.style.setProperty('--argument',d.progress*100+'%')
 bar.querySelector('b').textContent=['ignition','phone'].includes(q.phase)?'06:16  /  DieselR':d?'Let them talk':missionNumber(q.chapter)+' / '+storyOrder.length+'   '+name
 const rescue=q.phase==='rescue',cold=rescue||q.phase==='glow'
 const chase=q.phase==='blackout'&&q.jammed==null
+bar.classList?.toggle('empLock',!!(chase&&q.lock))
 bar.classList?.toggle('cold',cold||chase)
 bar.classList?.toggle('connected',rescue&&q.connected)
 bar.classList?.toggle('freezing',rescue&&q.seconds<=10||chase&&q.gap<18)
 if(chase){
 const d=District.distance(s.car,q.goal),metres=Math.ceil(q.path.at(-1).metres-q.goal.metres+d)
-bar.querySelector('b').textContent=missionNumber(q.chapter)+' / '+storyOrder.length+'   EMP drones • '+Math.ceil(q.gap)+' m back'
+if(q.lock)bar.style.setProperty('--lock',Math.max(0,1-q.lock/3))
+bar.querySelector('b').textContent=q.lock?'EMP LOCK • '+Math.max(1,Math.ceil(3-q.lock))+'s • '+boostKeys():
+missionNumber(q.chapter)+' / '+storyOrder.length+'   EMP drones • '+Math.ceil(q.gap)+' m back'
 const warning=q.time-q.zapped<.9?'EMP hit!':q.empShots[0]?.age<1.35?'Dodge red circles':
-q.gates.length<=2?'Jammers ready':d<50?'Follow gold gates':'Nitro on straights'
-$('rescueTip').textContent='DieselR shield '+metres+' m • '+warning
+q.gates.length<=2?'Jammers ready':q.scramble?'Lock jammed':q.gates.length===8?'Follow gold':'Nitro on straights'
+$('rescueTip').textContent=q.lock?'Break the lock • Reach the shield':'Shield '+metres+' m • '+warning
 }
 if(cold){
 bar.querySelector('b').textContent=missionNumber(q.chapter)+' / '+storyOrder.length+'   Cold snap   •   '+q.done+'/3 running'
