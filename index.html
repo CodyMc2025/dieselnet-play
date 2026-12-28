@@ -1287,32 +1287,35 @@ border:2px solid #2a1600;outline:2px solid var(--amber);box-shadow:0 4px 20px #0
 .boostCue #objective span,.chargingPack #objective span{color:#b4ffd6;font-weight:800}
 .boostCue #nitro{border-color:white;background:#76ff9f;color:#05172a;box-shadow:0 0 0 3px #0b271d,0 0 22px #43ed92}
 .boostCue #nitro::after{background:white}
-:is(.rampRetry,.coldRetry) .scene>:not(#view,#game,#objective,.screen),:is(.rampRetry,.coldRetry) #lot,:is(.rampRetry,.coldRetry) #lot *{visibility:hidden}
-:is(.rampRetry,.coldRetry) #objective.retry{
+:is(.rampRetry,.manualRetry) .scene>:not(#view,#game,#objective,.screen),:is(.rampRetry,.manualRetry) #lot,:is(.rampRetry,.manualRetry) #lot *{visibility:hidden}
+:is(.rampRetry,.manualRetry) #objective.retry{
 top:48%;left:50%;transform:translate(-50%,-50%);width:min(92%,410px);max-width:94%;
 display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;padding:16px;
 background:linear-gradient(120deg,#122134fa,#070f1cfa);border:1px solid #536377;
 border-top:3px solid #ffbb4d;box-shadow:0 9px 40px #000b,0 0 0 110vmax #03071463
 }
-:is(.rampRetry,.coldRetry) #objective>div{grid-column:1/-1}
-:is(.rampRetry,.coldRetry) #objective.retry b{font-size:clamp(13px,3.25vw,15px);line-height:1.45;color:#ffcb69;white-space:normal}
-:is(.rampRetry,.coldRetry) #objective.retry span{display:block;margin-top:7px;font-size:clamp(15px,1.4vw,18px)}
-:is(.rampRetry,.coldRetry) #objective.retry em{color:#96cbda;font:italic 14px/1.25 system-ui}
-:is(.rampRetry,.coldRetry) #objective.retry button{min-height:46px}
+:is(.rampRetry,.manualRetry) #objective>div{grid-column:1/-1}
+:is(.rampRetry,.manualRetry) #objective.retry b{font-size:clamp(13px,3.25vw,15px);line-height:1.45;color:#ffcb69;white-space:normal}
+:is(.rampRetry,.manualRetry) #objective.retry span{display:block;margin-top:7px;font-size:clamp(15px,1.4vw,18px)}
+:is(.rampRetry,.manualRetry) #objective.retry em{color:#96cbda;font:italic 14px/1.25 system-ui}
+:is(.rampRetry,.manualRetry) #objective.retry button{min-height:46px}
 .rampRetry #objective.retry::after{mask:none;background:#ffbf51;transform-origin:left;transform:scaleX(var(--restart))}
 
-#rescueTip,.coldRetry #objective::after{display:none}
+#rescueTip,.manualRetry #objective::after{display:none}
 body.onRun:has(#objective.cold) #lot .row{visibility:hidden}
 #objective.cold{border-color:#8be3ff;background:#081420f5;font-variant-numeric:tabular-nums;min-width:min(352px,96%)}
 #objective.cold>div{flex:1}
 #objective.cold span{display:block;font-size:clamp(13px,1.14vw,17px);line-height:1.24;font-weight:800;margin:3px 0}
-#objective.cold #rescueTip{display:block;color:#9be6ff;font-size:clamp(11px,1vw,14px)}
+#objective.cold #rescueTip{display:block;color:#9be6ff;font-size:clamp(12px,1vw,14px)}
+@media(any-pointer:coarse) and (orientation:portrait){
+.onRun:has(#objective.cold) #lot #banter.storyCall{top:16%;bottom:auto}
+}
 #objective.cold.freezing #rescueTip{color:#ff916f;font-weight:900}
 #objective.cold.connected{border-color:#72ffc4}
 #objective.cold.connected span{color:#72ffc4}
 #objective.cold.connected::after{height:5px;mask:none;background:#72ffc4;transform-origin:left;transform:scaleX(var(--start))}
-.coldRetry #objective.retry #pauseRun{font-size:15px!important}
-.coldRetry #objective.retry button{white-space:normal}
+.manualRetry #objective.retry #pauseRun{font-size:15px!important}
+.manualRetry #objective.retry button{white-space:normal}
 @media(max-width:380px){#objective.cold b{font-size:10px;letter-spacing:0}}
 
 /* The last jump runs on live physics. Keep the road in view until touchdown. */
@@ -5446,7 +5449,8 @@ const EcoPatrol=(()=>{
       if(s.saved||m.peace)peacetime(m)
       else heat.step(s,dt)
     }
-    const active=enabled(s),moving=c.speed>(contactsOnly?.05:1.2)
+    const active=enabled(s)&&!(contactsOnly&&(c.summitJump?.flying||c.roof||c.height>1.75))
+    const moving=c.speed>(contactsOnly?.05:1.2)
     const co=Math.cos(c.yaw),si=Math.sin(c.yaw)
     p.target=null
     if(contactsOnly)p.armed=false
@@ -5457,6 +5461,7 @@ const EcoPatrol=(()=>{
     let closest=14
     const actor=m.walk||c
     for(const b of p.bots){
+      if(contactsOnly&&(!zones[b.id]||b.detail||b.carrier||b.quest||b.deployed))continue
       const needsHead=!m.peace&&!!s.briefed&&!s.core&&!s.tenMil
       if(!contactsOnly&&b.core&&!m.walk?.god&&(m.walk||active&&!needsHead)&&Math.hypot(actor.x-b.core.x,actor.y-b.core.y)<(m.walk?2.25:3.1)){
         b.core=null
@@ -7683,6 +7688,7 @@ if(typeof module!=='undefined')module.exports=Specials
 </script>
 <script>
 const Roadside=(()=>{
+const southGate={x:-10,y:59,half:12.5}
 const drag=typeof module!=='undefined'?require('./drag.js'):DragRace
 const key=(i,j)=>i*128+j,cell=v=>Math.floor(v/24)
 let catalogue
@@ -7718,9 +7724,9 @@ add('sign',drag.center+36,-48,3.2,.09,{stripGate:true})
 add('lamp',drag.center,209,4.99,.19,{stripGate:true})
 for(const [i,g] of D.gates.entries())
 add('sign',g.x,g.y,8.62,.3,{gate:i,yaw:g.yaw,span:g.span},-g.span*Math.sin(g.yaw),g.span*Math.cos(g.yaw))
-for(const [text,x,y,angle] of [['CIRCUIT   ›',44,14,-Math.PI/2],['MOTOR ROW',0,56,Math.PI],['PINE RIDGE',313,14,-Math.PI/2],
+for(const [text,x,y,angle] of [['CIRCUIT   ›',44,14,-Math.PI/2],['MOTOR ROW',southGate.x,southGate.y,Math.PI],['PINE RIDGE',313,14,-Math.PI/2],
 ['MARINA',346,61,Math.PI],['LAKE   ›',344,37,-Math.PI/2],['TIMBERLINE',359,18,-.67],['LOOKOUT',497,-131,.26],['RIDGE PASS',431,-162,1.36]]){
-const ridge=x>350,half=ridge?2.45:x===313?11.5:7.64
+const ridge=x>350,half=ridge?2.45:x===313?11.5:text==='MOTOR ROW'?southGate.half:7.64
 add('sign',x,y,ridge?3.42:7.75,.14,{text,angle,ridge,half},half*Math.cos(angle),-half*Math.sin(angle))
 }
 add('sign',604,-10,7.56,.22,{mud:true},7.25,0)
@@ -7827,7 +7833,7 @@ a.spin+=Math.max(-.64,Math.min(.64,arm*speed*drag*.15))
 }
 }
 }
-return {layout,step}
+return {layout,step,southGate}
 })()
 if(typeof module!=='undefined')module.exports=Roadside
 
@@ -13175,6 +13181,53 @@ if(bot.age<.19)light(u,v,30*(1-bot.age/.19),'#ffaf55')
 }
 }
 }
+function blackout(q,c){
+const a=q.goal,end=q.path.at(-1),jam=q.jammed,red='#ff3055',cyan='#54ffff'
+function ring(x,y,r,color){
+g.beginPath();g.arc(x,y,r,0,7);g.strokeStyle=color;g.lineWidth=.5;g.stroke()
+}
+if(jam==null){
+const dx=a.x-c.x,dy=a.y-c.y,d=Math.hypot(dx,dy),color=a===end?cyan:gold
+g.save();g.translate(c.x,c.y);g.rotate(Math.atan2(dy,dx))
+for(let i=6;i<d;i+=6)line(color,.6,i,-1.3,i+1.5,0,i,1.3)
+g.restore()
+if(a!==end)ring(a.x,a.y,a.r,color)
+if(q.time-q.zapped<.46)ring(c.x,c.y,3.5,cyan)
+}
+line(cyan,jam==null?.7:1.5,end.x-end.r,end.y,end.x+end.r,end.y)
+for(const d of [-1,1])oval(cyan,end.x+d*end.r,end.y,1)
+const approach=Math.max(0,Math.min(1,(32-Math.hypot(c.x-end.x,c.y-end.y))/18))
+for(let i=0;i<6;i++){
+const side=i%2?1:-1,age=(jam||0)-(.45+.28*i)
+const gateX=end.x+side*[3.6,5.5,1.4,2.1,5.9,.55][i],gateY=end.y+1
+let x,y
+if(jam!=null){
+if(age>=0){
+if(age<.65){
+light(gateX,gateY,6-8*age,'#ff8a28')
+ring(gateX,gateY,.5+age*5,cyan)
+}
+continue
+}
+x=gateX;y=gateY-23*age
+}else{
+const at=q.wall+(i<4?11:0),p=i<2?c:q.path.find(b=>b.metres>=at)||end
+const d=i<2?11:at-p.metres,u=Math.cos(p.yaw),v=Math.sin(p.yaw),z=side*(i<2?7:i<4?3.7:5.4)
+x=p.x+d*u-z*v;y=p.y+d*v+z*u
+if(i<2){x+=(gateX-x)*approach;y+=(gateY-23*age-y)*approach}
+}
+line(black,1,x-1.6,y,x+1.6,y)
+for(const d of [-1,1])ring(x+d*1.6,y,.8,'#bbcedf')
+oval(red,x,y,.8)
+}
+for(const {x,y,age,fromX,fromY} of q.empShots){
+const u=1-age/1.35,r=Missions.empRadius
+if(u>0){
+oval('#ff14364d',x,y,r);ring(x,y,r,red);ring(x,y,r*u,'#fff')
+oval('#fff',x+u*(fromX-x),y+u*(fromY-y),.78)
+}else ring(x,y,.5-12*u,cyan)
+}
+}
 function driveView(s,t){
 if(s.campaign?.active&&s.campaign.impact&&!s.campaign.shot)return jumpView(s)
 if(s.world.town.patrol.ticket)return citationView(s.world.town.patrol.ticket,s.car)
@@ -13257,6 +13310,8 @@ g.translate(400,184);g.scale(4.2,4.2)
 g.beginPath();g.rect(-74,-24,148,48);g.clip()
 const subject=s.world.town.craft||s.world.town.walk||s.car
 g.translate(-subject.x,-subject.y);map(g,s,true)
+const q=s.campaign
+if(q?.phase==='blackout'&&q.active&&!q.shot)blackout(q,subject)
 g.restore()
 }
 function room(){
@@ -23810,6 +23865,248 @@ geo.attributes.position.needsUpdate=true
 }
 }
 
+function createBlackout(parts,paint,night){
+const {T,V,group,mesh,box,beam,plane,texture,glow,pool,batch,ink,steel}=parts
+const {blue,red,gold,sun}=paint
+const place=(o,g,d=0)=>{
+const x=g.x+d*Math.cos(g.yaw),z=g.y+d*Math.sin(g.yaw)
+o.position.set(x,District.ground(x,z),z);o.rotation.y=-g.yaw
+}
+const arc=texture(256,512,c=>{
+c.lineJoin='round'
+c.beginPath()
+for(let i=0;i<=32;i++){
+const x=128+39*Math.sin(i*.52)+24*Math.sin(i*13.8),y=512-i*16
+c.lineTo(x,y)
+if(i%5===2){
+const d=i%2?1:-1
+c.lineTo(x+d*44,y-29);c.lineTo(x+d*31,y-36);c.lineTo(x+d*82,y-68)
+c.moveTo(x,y)
+}
+}
+c.shadowColor='#562dff';c.shadowBlur=18;c.strokeStyle='#7045ff';c.lineWidth=11;c.stroke()
+c.shadowColor='#349bff';c.shadowBlur=5;c.strokeStyle='#dfffff';c.lineWidth=3;c.stroke()
+})
+const electric=new T.MeshBasicMaterial({map:arc,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+const shock=group(night),discharge=electric.clone()
+for(const d of [-1,1])mesh(shock,plane,discharge,-2.95,1.25,d*.98,2,2.6).rotation.set(0,-Math.PI/2,d*.39)
+const fixture=group(night),lamps=group(fixture),blocks=[]
+fixture.visible=false
+lamps.name='lamps'
+for(const d of [-1,1]){
+box(fixture,steel,0,3,d*10,.16,6,.16)
+box(fixture,steel,0,6,d*9,.21,.21,2.2)
+box(fixture,steel,0,5.95,d*8,1.3,.32,.84)
+box(lamps,sun,0,5.75,d*8,1.2,.1,.8)
+glow(lamps,0,5.65,d*8,0xffdd97,3.8,.65)
+pool(lamps,0,d*6,22,19,0xffb460,.48,.18)
+}
+batch(fixture);batch(lamps)
+let route,streets
+function wire(path){
+route=path
+streets=path.filter(g=>g.turn!=='Pass')
+let n=0,start=-36
+for(const g of streets){
+for(let at=g.metres-17;at>start+12;at-=27){
+if(!blocks[n]){
+const pair=fixture.clone()
+night.add(pair);blocks.push({pair,bulbs:pair.getObjectByName('lamps')})
+}
+const block=blocks[n++]
+block.at=at;place(block.pair,g,at-g.metres)
+}
+start=g.metres
+}
+for(;n<blocks.length;n++)blocks[n].at=-Infinity
+}
+const model=group(night),fan=new T.TorusGeometry(.84,.14,6,28)
+model.visible=false
+box(model,ink,0,.13,0,2.33,.67,1.35)
+box(model,steel,-.2,.54,0,1.38,.23,1.18)
+box(model,red,1.19,.19,0,.08,.22,1.14)
+box(model,sun,1.25,.2,0,.06,.09,.47)
+box(model,ink,.46,-.37,0,1.6,.43,.72)
+box(model,red,1.31,-.37,0,.18,.32,.56)
+box(model,sun,1.42,-.37,0,.08,.17,.27)
+for(const d of [-1,1]){
+beam(model,steel,V(.69,.19,d*.49),V(-.21,.18,d*1.46),.31)
+beam(model,red,V(1.1,.17,d*.7),V(.3,.51,d*.84),.1)
+beam(model,ink,V(-.81,.36,d*.49),V(-1.43,1.03,d*.76),.21)
+mesh(model,fan,ink,-.22,.17,d*1.85).rotation.x=Math.PI/2
+mesh(model,fan,red,-.22,.17,d*1.85,1.04,1.04,.38).rotation.x=Math.PI/2
+const blade=group(model,-.22,.17,d*1.85)
+blade.name='rotor'+d
+for(let j=0;j<3;j++)box(blade,steel,0,0,0,1.45,.06,.17).rotation.y=j*Math.PI/3
+box(blade,red,0,0,0,.27,.38,.27)
+batch(blade)
+}
+batch(model)
+const up=V(0,1,0),aim=V(),pulse=new T.TorusGeometry(1,.043,5,40)
+function detonation(parent,vertical){
+const blast=group(parent),ripple=mesh(blast,pulse,blue,0,0,0)
+ripple.rotation.x=vertical?0:-Math.PI/2
+const flare=glow(blast,0,0,0,vertical?0xff761b:0x642cff,6,.94)
+const spark=glow(blast,0,0,0,0x8fe9ff,3,.93)
+const bits=Array.from({length:vertical?14:9},(_,i)=>box(blast,vertical?[red,steel,gold][i%3]:blue,0,0,0,1,1,1))
+return (age,x,y,z)=>{
+const u=age/(vertical?.65:.5)
+blast.visible=u>=0&&u<1
+if(!blast.visible)return
+blast.position.set(x,y,z)
+ripple.scale.setScalar(.45+u*(vertical?2.35:4.5))
+flare.scale.setScalar(8*(1-u));spark.scale.setScalar(5*(1-u)**2)
+bits.forEach((bit,j)=>{
+const a=2.4*j,r=u*(3+j%4)
+bit.position.set(Math.cos(a)*r,u*(3+j%6-9*u),Math.sin(a)*r*(vertical?.45:1))
+bit.rotation.set(a+u*9,j*u,8*u)
+const w=(vertical?.19:.08)*(1-u)
+bit.scale.set(w,w*(j%3+2),w*1.8)
+})
+}
+}
+const swarm=Array.from({length:6},(_,i)=>{
+const ship=model.clone()
+night.add(ship)
+ship.scale.setScalar([.87,.87,1.09,1.09,1.24,1.24][i])
+if(i>=4)for(const d of [-1,1]){
+beam(ship,steel,V(-.59,.46,.38*d),V(-1.29,1.43,.48*d),.26)
+box(ship,gold,-1.29,1.43,.48*d,.28,.12,.3)
+}
+const lamp=glow(ship,1.48,-.37,0,0xff112c,2.4,.95)
+const left=ship.getObjectByName('rotor-1'),right=ship.getObjectByName('rotor1')
+const hit=detonation(night,true)
+const d=i%2?1:-1,delay=.45+.28*i
+const offset=d*[3.6,5.5,1.4,2.1,5.9,.55][i],y=[2.9,1.8,4.1,2.6,3.8,1.5][i]
+return (q,c,t,end,approach)=>{
+const jam=q.jammed,age=jam==null?-1:jam-delay,x=end.x+offset
+hit(age,x,y,end.y+.6)
+ship.visible=age<0
+if(!ship.visible)return
+let yaw,bank=.25*Math.sin(t*2.8+i),pitch=.11*Math.cos(t*3+i)
+if(jam!=null||i<2){
+const u=jam!=null?-age:delay
+ship.position.set(x+d*(3*u+1.25*Math.sin(u*5)),y+6*u,end.y+1+23*u)
+yaw=-Math.PI/2-d*.26
+pitch=-.32;bank=d*(.3+.64*Math.sin(7*u))
+if(jam==null){
+const dx=Math.cos(c.yaw),dz=Math.sin(c.yaw)
+aim.set(c.x+11*dx-d*7*dz,7.32+.19*Math.sin(t*2+i),c.y+11*dz+d*7*dx)
+ship.position.lerp(aim,1-approach)
+const heading=c.yaw-d*2.57,turn=yaw-heading
+yaw=heading+approach*Math.atan2(Math.sin(turn),Math.cos(turn))
+pitch=-.28
+}
+}else{
+const at=q.wall+(i<4?11:0)
+const k=streets.findIndex(g=>g.metres>=at),leg=streets[k]||end
+place(ship,leg,at-leg.metres)
+yaw=leg.yaw
+const j=k>0&&at<streets[k-1].metres+9?k-1:k
+const a=streets[j],b=streets[j+1]
+if(a&&b&&at>a.metres-9){
+const turn=b.yaw-a.yaw,u=T.MathUtils.smoothstep(at-a.metres,-9,9)
+yaw=a.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*u
+bank+=Math.sign(Math.sin(turn))*.44*Math.sin(Math.PI*u)
+}
+const side=d*(i<4?3.7:5.4)
+ship.position.x-=side*Math.sin(yaw);ship.position.z+=side*Math.cos(yaw)
+ship.position.y+=7+(i<4?0:2)+.6*Math.sin(2*t+i)
+}
+ship.rotation.set(bank,-yaw,pitch,'YXZ')
+lamp.scale.setScalar(2.6+.66*Math.sin(5*t+i))
+left.rotation.y=t*32+i;right.rotation.y=-t*32-i
+}
+})
+const shots=[]
+function makeShot(){
+const root=group(night),danger=group(root),bolt=group(root)
+const radius=Missions.empRadius
+const outer=mesh(danger,pulse,red,0,0,0,radius,radius,radius)
+const countdown=mesh(danger,pulse,sun,0,.02,0)
+outer.rotation.x=countdown.rotation.x=-Math.PI/2
+pool(danger,0,0,2*radius,2*radius,0xff1029,.8,.03)
+const hit=detonation(root,false)
+mesh(bolt,new T.ConeGeometry(.47,.94,6),red,0,-.47,0)
+box(bolt,sun,0,-1.78,0,.2,2.12,.2)
+glow(bolt,0,-.41,0,0xff1244,3.7,.96)
+for(const d of [-1,1]){
+beam(bolt,red,V(0,-.27,0),V(d*.82,-1.35,0),.16)
+mesh(bolt,plane,electric,0,-1.92,0,2.65,3.4).rotation.y=d*Math.PI/4
+}
+batch(bolt)
+return shot=>{
+root.visible=!!shot
+if(!shot)return
+const {x,y,age,fromX,fromY}=shot,h=District.ground(x,y)+.2
+const u=age/1.35
+danger.visible=bolt.visible=u<1
+hit(age-1.35,x,h,y)
+if(u>=1)return
+danger.position.set(x,h,y)
+countdown.scale.setScalar(radius*(1-u))
+aim.set(x-fromX,h-7,y-fromY)
+bolt.position.set(fromX,7,fromY).addScaledVector(aim,u)
+bolt.quaternion.setFromUnitVectors(up,aim.normalize())
+bolt.rotateY(age*6)
+}
+}
+const shield=group(night)
+const banner=texture(1024,144,c=>{
+c.fillStyle='#061727';c.fillRect(0,0,1024,144)
+Art.shopMark(c,33,25,505,94)
+c.fillStyle='#67ffff';c.font='italic 900 96px Arial';c.fillText('• SHIELD',553,106,442)
+})
+const panel=new T.MeshBasicMaterial({map:banner})
+box(shield,ink,0,6.93,0,.56,2.35,16)
+for(const d of [-1,1]){
+mesh(shield,plane,panel,d*.34,6.93,0,144/Roadside.southGate.half,2.35).rotation.y=d*Math.PI/2
+box(shield,ink,0,3.9,d*8,1.3,7.8,.86)
+box(shield,blue,0,3.9,d*7.54,1.43,7.8,.14)
+box(shield,blue,-.68,3.9,d*8,.08,7.8,.45)
+glow(shield,-.81,5.36,d*7.5,0x36faff,5,.88)
+for(let i=0;i<3;i++)beam(shield,blue,V(-4-3*i,.2,d*2.8),V(-2-3*i,.2,0),.27)
+}
+for(const y of [.18,5.37,7.7])box(shield,blue,0,y,0,1.34,.15,16)
+pool(shield,0,0,15,25,0x14f6ff,.77,.17)
+batch(shield)
+const cells=texture(768,256,c=>{
+c.fillStyle='#147cba';c.fillRect(0,0,768,256)
+c.lineWidth=3;c.strokeStyle='#60ffff';c.beginPath()
+for(let i=0;i<23;i++)for(let j=-1;j<8;j++){
+const x=36*i,y=(j+(i%2)*.5)*24*Math.sqrt(3)
+c.moveTo(x+24,y)
+for(let k=1;k<=6;k++)c.lineTo(x+24*Math.cos(k*Math.PI/3),y+24*Math.sin(k*Math.PI/3))
+}
+c.stroke()
+})
+const field=mesh(shield,plane,new T.MeshBasicMaterial({map:cells,transparent:true,depthWrite:false,
+blending:T.AdditiveBlending,side:T.DoubleSide}),0,2.7,0,15.1,5.3)
+field.rotation.y=Math.PI/2
+return (q,c)=>{
+if(route!==q.path)wire(q.path)
+const t=q.time+(q.jammed||0),g=q.goal,end=streets.at(-1)
+for(const {pair,bulbs,at} of blocks){
+pair.visible=at>q.wall-65&&at<q.wall+q.gap+125
+bulbs.visible=at>q.wall
+}
+shield.visible=g===streets.at(-2)||g.turn==='Finish'||q.jammed!=null
+if(shield.visible){
+place(shield,end);shield.scale.z=end.r/8
+field.material.opacity=.07+.34*T.MathUtils.smoothstep(q.jammed||0,0,.3)
+}
+const approach=1-T.MathUtils.smoothstep(Math.hypot(c.x-end.x,c.y-end.y),14,32)
+for(const fly of swarm)fly(q,c,t,end,approach)
+shock.visible=t-q.zapped<.46
+if(shock.visible){
+place(shock,c)
+discharge.opacity=1-T.MathUtils.smoothstep(t-q.zapped,.07,.46)
+}
+while(shots.length<q.empShots.length)shots.push(makeShot())
+shots.forEach((draw,i)=>draw(q.jammed==null&&q.empShots[i]))
+}
+}
+
 function createRunView(parts,paint){
 const {T,V,group,box,ball,cyl,beam,mesh,mat,basic,ink,steel,glow,pool,lot,fleet,pickup,convoy,batch}=parts
 const {gold,sun,blue,red,navy,black,ring}=paint
@@ -23867,27 +24164,7 @@ for(const d of [-1,1])beam(g,blue,V(a,h+.1,d*j.d/2),V(b,k+.1,d*j.d/2),.072)
 }
 batch(g);g.position.set(j.x,0,j.y)
 }
-const blackout=group(night)
-box(blackout,black,0,0,0,1,122,38)
-const beams=Array.from({length:4},(_,i)=>{
-const pivot=group(blackout,-.61,13,9*(i-1.5))
-const m=new T.MeshBasicMaterial({color:0xff1332,transparent:true,opacity:.21,depthWrite:false})
-cyl(pivot,m,0,-12,0,.22,24,2.6,18)
-glow(pivot,0,0,0,0xf11230,12,.81)
-pivot.rotation.z=-1.31
-return pivot
-})
-const blocks=Array.from({length:14},(_,i)=>{
-const g=group(night,53+17*i,0,14)
-for(const d of [-1,1]){
-cyl(g,steel,0,3,d*10,.092,6)
-box(g,steel,0,6,d*9,.13,.13,2.15)
-box(g,sun,0,5.92,d*8,.84,.09,.68)
-glow(g,0,5.89,d*8,0xf5e8b1,2.45)
-pool(g,0,d*7,16,18,0xffcb89,.55,.18)
-}
-return g
-})
+let blackout
 const target=ring(gunner,4,.18,red);target.rotation.x=-1.57
 const heat=pool(gunner,0,0,9,9,0xff0020,.84,.17)
 const cannon=group(gunner)
@@ -24222,7 +24499,7 @@ trailer.position.set(b.x,h,b.y)
 trailer.rotation.set(0,-b.yaw,Math.atan2(District.ground(c.x,c.y)-h,6),'YXZ')
 }
 if(q.impact)landingCamera(q.impact,c,cam,aspect)
-road.visible=!q.impact&&(phase==='haul'||run.visible||night.visible||finish.visible)
+road.visible=!q.impact&&(phase==='haul'||run.visible||night.visible&&q.goal.turn!=='Finish'||finish.visible)
 if(road.visible){
 const p=phase==='sprint'?{x:227,y:14,yaw:0,r:9}:q.goal
 arch.position.set(p.x,District.ground(p.x,p.y),p.y)
@@ -24239,11 +24516,14 @@ boost.position.x=-start
 }
 if(run.visible&&!ramps[0].children.length)s.world.town.ramps.forEach((j,i)=>deck(ramps[i],j))
 if(night.visible){
-const p=q.path.find(g=>g.metres>=q.wall)||q.goal,d=q.wall-p.metres
-blackout.position.set(p.x+d*Math.cos(p.yaw),0,p.y+d*Math.sin(p.yaw))
-blackout.rotation.y=Math.PI-p.yaw
-for(const g of blocks)g.visible=272-g.position.x>q.wall
-beams.forEach((b,i)=>b.rotation.y=Math.sin(i+q.time*3)*.46)
+blackout??=createBlackout(parts,paint,night)
+blackout(q,c)
+if(q.jammed!=null){
+const u=q.jammed/2.6
+cam.fov=aspect<1?78:53
+cam.position.set(-17+4*u,5.2-2.8*u,59-Math.max(16,12/aspect))
+cam.lookAt(-10,4.4-1.6*u,60)
+}
 }
 if(gunner.visible){
 const b=q.bolts.find(b=>!b.done)||q.bolts[0]
@@ -24396,10 +24676,11 @@ return {x:pad.x,y:pad.y,yaw:-2.83}
 }
 function speak(b,line,lines){
 b.line=line
-b.left=(lines?.[line[2]]?.duration||line[3])+(b.stage==='intro'&&line[2]!=='mop5'?0:.5)
+b.left=(lines?.[line[2]]?.duration||line[3])+.12
 b.newLine=true
 }
-const haze=[0,1.83,2.15]
+const haze=[0,1.6,1.85]
+const encore=(q,b)=>b.act===6&&!b.encore&&q.charge>=70&&b.stage==='miss'
 function step(q,c,dt,input,lines){
 const b=q.bucket
 q.on=Math.hypot(c.x-q.pad.x,c.y-q.pad.y)<q.pad.r+2
@@ -24416,11 +24697,14 @@ if(b.stage==='beat'){
 b.stage='miss';b.hit=false;b.left=1.15;b.tire=3;b.streak=0
 return 'miss'
 }
-if(b.stage==='applause'&&c.tune&&b.deck.length){
+if(!b.deck.length&&q.charge===100)return 'won'
+if(encore(q,b)){
+b.encore=true;b.stage='beat';b.left=1.5;b.hit=true
+}else if(b.stage==='applause'&&c.tune&&b.deck.length){
 b.stage='clear';b.left=haze[c.tune]
 }else{
 const item=b.deck.shift()
-if(!item)return q.charge===100?'won':'quiet'
+if(!item)return 'quiet'
 b.stage=item.stage
 speak(b,item.line,lines)
 if(item.move){
@@ -24434,16 +24718,18 @@ if(b.left<=1.2){
 b.stage='beat';b.left=1.5;b.hit=true
 }else if(move||b.cloud>0){
 b.stage='glare';b.streak=0
-q.charge=Math.max(0,q.charge-5)
+b.loss=Math.min(q.charge,5)
+q.charge-=b.loss
 speak(b,glare.find(a=>a[0]===b.guest),lines)
 return 'early'
 }
 }
 if(b.stage==='beat'&&press&&move===b.move){
-b.hit=false;b.stage='applause';b.left=Math.max(1,b.left)
+b.hit=false;b.stage='applause';b.left=Math.max(.85,b.left-.3)
 const bonus=++b.streak>1?3:0
-b.gain=25+2*c.tune+bonus
-q.charge=Math.min(100,q.charge+b.gain)
+const ceiling=100-10*(6-b.act)
+b.gain=Math.min(ceiling-q.charge,(b.act===6?30:25)+2*c.tune+bonus)
+q.charge+=b.gain
 q.gallery.cheer=.72+c.tune*.14
 b.plume=b.left+haze[c.tune]
 b.turnTime=b.left
@@ -24467,10 +24753,11 @@ c.y+=1.5*(Math.sin(a)-Math.sin(c.yaw))
 function prompt(q){
 const b=q.bucket,move=b.move==='Smoke'?'Gas + Brake':'Gas + steer'
 const hint=!q.on?'Back to the pad':b.hit?'HIT IT  •  '+move:
-b.stage==='setup'?'Wait  •  '+move:b.stage==='glare'?'Early  −5%':
+b.stage==='setup'?'Wait  •  '+move:encore(q,b)?'One more try • Release':
+b.stage==='glare'?'Early'+(b.loss?'  −'+b.loss+'%':''):
 b.stage==='miss'?'Missed!':b.stage==='applause'?(b.streak>1?'Streak! ':'On beat! ')+'+'+b.gain+'%':
 b.stage==='clear'?'Smoke clearing • Release':'Wait for HIT IT'
-return hint+'  /  Shield '+q.charge+'%'
+return hint+'  /  Shield '+q.charge+'%'+(b.act?'  •  '+b.act+'/6':'')
 }
 return {start,step,drive,prompt}
 })()
@@ -24552,8 +24839,8 @@ return (q,s,t,cam,aspect)=>{
 const b=q.bucket,hosted=b.guest==='Ten Mil',glare=b.stage==='glare'
 const talking=b.stage==='setup'||b.hit
 const title=b.hit?'HIT IT    •    '+(b.move==='Smoke'?'GAS + BRAKE':'GAS + STEER'):
-glare?'EARLY   /   −5%':b.stage==='miss'?'CRICKETS':b.stage==='video'?'KAREN    /    LIVE':
-b.stage==='applause'?'+ '+b.gain+'%   •   SHIELD':talking?(hosted?'CLOSING SET':b.act+' / 5')+'    •    '+b.guest.toUpperCase():'BUCKET   NIGHT'
+glare?'EARLY'+(b.loss?'   /   −'+b.loss+'%':''):b.stage==='miss'?'CRICKETS':b.stage==='video'?'KAREN    /    LIVE':
+b.stage==='applause'?'+ '+b.gain+'%   •   SHIELD':talking?(hosted?'CLOSING SET':b.act+' / 6')+'    •    '+b.guest.toUpperCase():'BUCKET   NIGHT'
 if(label!==title){
 label=title;ctx.fillStyle=b.hit?'#ffcd35':'#081423';ctx.fillRect(0,0,1024,144)
 ctx.fillStyle=b.hit?'#121622':glare?'#ff3656':'#75f8ff'
@@ -24670,7 +24957,8 @@ if(c.speed>limit){
 const k=limit/c.speed
 c.vx*=k;c.vy*=k;c.speed=limit
 }
-if(last&&there||q.pull>=22){q.quit=0;return 'quit'}
+if(last&&there){q.quit=0;return 'quit'}
+if(q.time>=24)return 'timeout'
 }
 const warmup=3,rescueRadius=12,rescueBonus=15
 const bends=[null,{x:160,y:14,turn:'Left'},{x:160,y:-128,turn:'Left'}]
@@ -24726,7 +25014,8 @@ q.near=dist(b,c)<rescueRadius
 q.connected=q.near&&c.speed<3.5&&(!input.gas||input.brake)
 if(q.connected)Object.assign(c,{speed:0,vx:0,vy:0,spin:0})
 q.warm=Math.max((q.warm||0)-dt/40,Math.min(1,5*(c.engineHeat||0)))
-if(q.connected)q.boost=Math.min(1,q.boost+dt/(5.4-3.2*q.warm))
+const seconds=c.tune===1?1.65-.55*q.warm:c.tune===2?4.4-.9*q.warm:4.5-1.7*q.warm
+if(q.connected)q.boost=Math.min(1,q.boost+dt/seconds)
 else q.boost=Math.max(0,q.boost-dt*.4)
 if(q.boost===1){
 q.holdBrake=!!input.brake
@@ -24755,7 +25044,7 @@ q.lock=Math.max(0,q.lock-dt)
 if(b.skid?.age===0&&!q.lock&&gap<7){
 q.lock=1.1;q.rams++;q.battery-=12;event='ram'
 }
-q.battery=Math.max(0,q.battery-dt*(gap<18?1.9:1))
+q.battery=Math.max(0,q.battery-dt*(gap<18?(c.tune===2?5:2.9):gap<95?1.9:0))
 if(b.skid){
 b.skid.age+=dt
 const k=Math.exp(-1.8*dt)
@@ -24778,7 +25067,7 @@ if(!lost)q.d+=clamp(ahead,-1,Math.max(1,b.pace*dt*2))
 }
 b.damage=Math.min(b.damage,45)
 for(const v of m.traffic)if(v!==b&&!v.quest&&v.dents&&!v.wrecker&&!v.service&&v.shoved!==b&&b.pace>5&&dist(v,b)<3.6)shove(b,v)
-q.lost=gap>125?q.lost+dt:0
+q.lost=gap>=95?q.lost+dt:0
 if(!q.battery&&b.pace<1.5)return 'won'
 return q.lost>5?'lost':event
 }
@@ -24811,13 +25100,15 @@ gate(84,-128,N,'Left')
 gate(-25,-128,W,'Ramp',7)
 }else if(q.phase==='blackout'){
 pass(227,14,W,-1)
-gate(160,14,W,'Left')
-gate(160,106,S,'Right')
-pass(-33,106,W,1)
-gate(-132,106,W,'Right')
-gate(-132,-128,N,'Right')
-pass(-54,-128,E,-1)
-gate(81,-128,E,'Finish',8)
+gate(160,14,W,'Right')
+gate(160,-128,N,'Left')
+pass(-54,-128,W,1)
+gate(-132,-128,W,'Left')
+gate(-132,73,S,'Left')
+const entry=(node?require('./roadside.js'):Roadside).southGate
+gate(entry.x,73,E,'Left')
+gate(entry.x,entry.y,N,'Finish',entry.half)
+q.empShots=[];q.shotsFired=q.strikes=0;q.nextBolt=1
 q.wall=-36;q.gap=36
 q.path=q.gates.slice()
 }else{
@@ -24877,6 +25168,43 @@ if(!shot)return 1
 if(!shot.bot.parts.length)return shot.gap<shot.speed*.23?.34:1
 return shot.bot.age<.13?.17:shot.bot.age<.34?.56:1
 }
+const empRadius=3.4
+function swarm(q,c,g,d,dt){
+const covered=g.metres-d
+q.wall=Math.max(covered-58,q.wall+dt*(q.time<2?12:q.time<11?21:27))
+q.gap=covered-q.wall
+if(q.gap<=0)return 'EMP drones caught you. Nitro on straights. Brake before turns.'
+if(g.turn==='Finish'){
+const shield=node?require('./heat.js'):Pursuit
+if(Math.abs(g.x-c.x)<g.r&&shield.inLot(c.x,c.y,-3)){
+q.jammed=0;q.empShots.length=0
+return 'jam'
+}
+if(c.y<g.y-10)return 'Missed DieselR. Enter the cyan shield through the south gate.'
+return
+}
+if(!q.flash&&g===q.path[3]&&d<119){q.flash=true;return 'storm'}
+if(q.time>=q.nextBolt&&d>38&&c.speed>6){
+const u=Math.cos(c.yaw),v=Math.sin(c.yaw),side=q.shotsFired++%2?1:-1
+const aim=Math.min(d-6,Math.max(15,c.speed*1.2))
+q.empShots.push({age:0,side,fromX:c.x+11*u-7*v*side,fromY:c.y+11*v+7*u*side,
+x:c.x+aim*(g.x-c.x)/d,y:c.y+aim*(g.y-c.y)/d})
+q.nextBolt=q.time+2.65
+}
+for(const bolt of q.empShots){
+const before=bolt.age
+bolt.age+=dt
+if(before<1.35&&bolt.age>=1.35){
+bolt.hit=dist(bolt,c)<empRadius
+if(bolt.hit){
+q.strikes++;q.zapped=q.time
+c.vx*=.8;c.vy*=.8;c.speed*=.8
+q.wall+=6
+}
+}
+}
+if(q.empShots[0]?.age>1.85)q.empShots.shift()
+}
 function race(q,c,input,dt){
 if(q.flight&&c.summitJump!==q.flight){
 if(q.impact)q.secondJump=q.flight.distance
@@ -24887,10 +25215,9 @@ if(q.impact)return flyThrough(q,c,dt)
 const g=q.goal,d=dist(g,c),ax=(g.x-c.x)*Math.cos(g.yaw)+(g.y-c.y)*Math.sin(g.yaw)
 if(q.phase==='run'&&(q.seconds-=dt)<=0)return 'Clock ran out. Weave through the gates.'
 if(q.phase==='blackout'){
-q.wall+=dt*(q.time<2?12:q.time<11?22:32)
-q.gap=g.metres-d-q.wall
-if(q.gap<=0)return 'The blackout caught you'
-if(!q.flash&&q.gates.length===5&&d<119){q.flash=true;return 'storm'}
+const event=swarm(q,c,g,d,dt)
+if(event||g.turn==='Finish')return event
+if(g.relay&&ax<-g.r)return 'Missed relay '+g.relay+'. Drive through the red box.'
 }
 if(q.phase==='launch'){
 const held=!!input.nitro
@@ -24934,7 +25261,7 @@ if(!q.gates.length)return 'won'
 q.goal=q.gates[0]
 }else if(ax<-g.r)return 'Missed gate. Follow the amber arches.'
 }
-return {looks,haul,towing,route,race,jumpRate,warmup,clear,cold,glowing,rescue,rescueGuide,rescueRadius,rescueBonus,chase,pursue,show,perform}
+return {looks,haul,towing,route,race,empRadius,jumpRate,warmup,clear,cold,glowing,rescue,rescueGuide,rescueRadius,rescueBonus,chase,pursue,show,perform}
 })()
 if(typeof module!=='undefined')module.exports=Missions
 
@@ -25361,8 +25688,10 @@ const q=s.campaign
 if(['recruit','taught','armour','thaw','scorch','free','flat','roar','ignite'].includes(name))complete(q)
 if(name==='scramble')checkpoint(4,'hunt')
 if(name==='dead')checkpoint(5,'sprint')
-clearHeld();engine.stopLine();say('');s.world.town.storyCall=null
-q.shot={name,t:name==='breach'&&s.driveBriefing?17.7:0,clip:cuts[name]}
+const driving=name==='storm'||name==='password'
+if(!driving)clearHeld()
+engine.stopLine();say('');s.world.town.storyCall=null
+q.shot={name,driving,t:name==='breach'&&s.driveBriefing?17.7:0,clip:cuts[name]}
 if(!['black','credits','call'].includes(name))engine.hit(.35,name==='dead'?48:116,.21)
 hud()
 }
@@ -25373,10 +25702,11 @@ Object.assign(s.car,{x,y:14,yaw:dir===1?0:Math.PI,armoured:s.armoured})
 District.step(s.world,s.car,0);lotControls()
 return run(n,phase)
 }
-function fight(n,wave=0){
+function fight(n,wave=0,replaying=false){
 startScrap(n===1?'lesson':'final')
 const q=run(n,'fight'),f=currentFight()
 f.chapter=q.chapter
+if(n===1&&replaying){scrapHud(f);hud();return}
 if(n===6){
 s.day=false;$('lightKey').textContent='Dusk'
 Scrap.startSiege(f,wave,s)
@@ -25414,10 +25744,10 @@ engine.beep(630,1200,.35)
 const advice=[
 ['Slow and steady','Good low-end pull','Fast start, runs hot'],
 ['Cool run, slow approach','Quick spool, watch heat','Fast charge, lift between ramps'],
-['Good grip, slower jump-starts','Quick jump-starts, good grip','Quick jump-starts, spins on ice'],
-['No heat, tight wall gap','Good pace, lift on turns','Open a gap, hot in 12s'],
+['Good grip, slower jump-starts','High idle • Fastest jump-starts','Fast approach, spins on ice'],
+['Cool • Boost to escape','Good pace, lift on turns','Open a gap, hot in 12s'],
 ['Cool, slower dodges','Quick turns, heats in 30s','Fast escapes, lift often'],
-['No heat, stay close','Quicker, mind the overshoot','Runs it down in cold air'],
+['No heat, stay close','Quicker, mind the overshoot','Fastest drain within 18 m'],
 ['Clean stop, quickest set','More laughs, lingering smoke','Huge laugh, release fast']
 ]
 function offer(n,ready=false){
@@ -25432,7 +25762,7 @@ const hints=advice[missionNumber(n)-2]
 clearHeld()
 if(!hints||savedStep==='hunt')return chapter(n)
 const card=$('tuneCard')
-$('pickTitle').textContent=stepTitle(n)+'  /  Choose a tune'
+$('pickTitle').textContent=stepTitle(n)+(n===3?'  /  Escape the EMP drones':'  /  Choose a tune')
 hints.forEach((hint,i)=>{
 const b=$('map'+i)
 b.querySelector('small').textContent=hint
@@ -25446,7 +25776,7 @@ chapter(n)
 card.showModal()
 $('map'+s.tune).focus()
 }
-function chapter(n,retryRamp=false){
+function chapter(n,replaying=false){
 const previous=Upgrades.story.run
 elapsed=0
 if(savedStep&&previous?.n===n){
@@ -25462,7 +25792,7 @@ if(n===5&&['run','sprint'].includes(savedStep))return escort(savedStep==='sprint
 if(n===6&&savedStep==='credits'){run(6,'credits');return play('credits')}
 if(n===6&&savedStep==='outro')return replay()
 if(n===6&&savedStep.startsWith('yard'))return defend(Number(savedStep.at(-1)))
-if(n===1||n===5){s.campaign={chapter:n};fight(n)}
+if(n===1||n===5){s.campaign={chapter:n};fight(n,0,replaying)}
 if(n===10){
 const q=road(n,'haul',325,1)
 Missions.haul(s.world.town,q,s.car)
@@ -25477,13 +25807,13 @@ checkpoint(2,'ramp2')
 }
 q.done=half?1:0
 Missions.route(s.world.town,q,s.car)
-if(!half&&!retryRamp)play('pack')
-if(retryRamp||half)q.said=new Set(['launch0'])
+if(!half&&!replaying)play('pack')
+if(replaying||half)q.said=new Set(['launch0'])
 }
 if(n===3){
 const q=road(3,'blackout',272,-1,5)
 Missions.route(s.world.town,q,s.car)
-play('dark')
+if(!replaying)play('dark')
 }
 if(n===4){
 const q=road(4,'turrets',54,1)
@@ -25657,10 +25987,11 @@ const q=s.campaign
 if(q.phase==='retry')action()
 else say('Mission active  /  × to leave. Return to the circle to resume.',2.6)
 }
-function exitShot(){
+function exitShot(event){
 const q=s.campaign,shot=q?.shot
 if(!shot)return
-engine.stopLine();clearHeld();q.shot=null
+if(!shot.driving||event?.key==='Escape')clearHeld()
+engine.stopLine();q.shot=null
 switch(shot.name){
 case 'recruit':next(q,10);break
 case 'ray':detach();offer(10,true);break
@@ -25787,7 +26118,7 @@ return q.roast
 }
 function retry(q,reason){
 failure(q,reason)
-if(q.phase==='launch'||q.phase==='rescue'){
+if(['launch','rescue','haul','chase','blackout','run','sprint','turrets'].includes(q.phase)){
 Object.assign(s.car,{vx:0,vy:0,speed:0,spin:0,boosting:false,surge:0,rpm:800})
 s.load=s.boost=0;s.rpm=800
 if(q.phase==='launch')q.restartIn=3
@@ -25805,7 +26136,7 @@ return
 if(q.phase==='retry'){
 q.roast=''
 engine.stopLine()
-chapter(q.chapter,q.chapter===2)
+chapter(q.chapter,true)
 }else if(q.phase==='link'&&Math.abs(s.car.x)<14&&Math.abs(s.car.y-14)<10){
 defend(0)
 }else if(q.phase==='glow')say('Wait for the amber light to go out, then hold Gas')
@@ -25867,6 +26198,16 @@ a.voiced=key;engine.speak(key,offset,a.name==='scramble'&&!engine.takes?.has(key
 if(a.t>=a.clip[0])exitShot()
 return true
 }
+if(q.jammed!=null){
+q.jammed+=dt
+if(q.crashes<6&&q.jammed>=.45+.28*q.crashes){
+engine.hit(.72,68+q.crashes%3*26,.25)
+if(q.crashes%2===0)servoBreak(.58)
+q.crashes++
+}
+if(q.jammed>=2.6)play('scorch')
+return true
+}
 if(q.phase==='fight'&&m.patrol.fight?.party?.failed){
 retry(q,'Power lost. Move or roll out of EMP rings while firing.')
 return true
@@ -25879,7 +26220,12 @@ return true
 }
 }
 if(q.phase==='fight'){
-if(m.patrol.fight?.chapter)chat(q,m.patrol.fight)
+const f=m.patrol.fight
+if(q.chapter===1&&f?.time>=24&&f.down<f.bots.length){
+retry(q,'The bots wiped their memory. Hold Attack to recover a head before the wipe.')
+return true
+}
+if(f?.chapter)chat(q,f)
 return false
 }
 if(q.phase==='retry'){
@@ -25905,6 +26251,10 @@ const onRow=Math.abs(c.y-14)<13
 switch(q.phase){
 case 'haul':{
 const event=Missions.towing(q,c,s.tune,dt)
+if(event==='timeout'){
+retry(q,'Load test missed. Steer through all five amber gates to reproduce the stall.')
+return true
+}
 if(event==='quit'){clearHeld();engine.hit(.7,57,.33)}
 if(q.quit!=null){
 c.boosting=false;c.rpm=s.rpm=s.load=0
@@ -25916,7 +26266,17 @@ break
 case 'launch':case 'blackout':case 'run':{
 const wasReady=q.ready
 const wasFlying=q.flight
+const shots=q.shotsFired,hits=q.strikes
 const event=Missions.race(q,c,input,dt)
+if(q.shotsFired!==shots)engine.beep(880,390,.23)
+if(q.strikes!==hits)engine.hit(.54,110,.27)
+if(event==='jam'){
+complete(q);clearHeld();endCall(m)
+Object.assign(c,{vx:0,vy:0,speed:0,spin:0,boosting:false,surge:0,rpm:800})
+s.load=s.boost=0;s.rpm=800;q.crashes=0
+engine.beep(460,1280,.32)
+return true
+}
 if(wasFlying&&!q.flight&&q.firstJump&&!q.impact)checkpoint(2,'ramp2')
 if(q.phase==='launch'&&!wasReady&&q.ready)engine.beep(540,970,.18)
 if(event==='saved'){checkpoint(2,'ramp2');engine.beep(680,1400,.28)}
@@ -25958,7 +26318,7 @@ break
 case 'chase':{
 const event=Missions.pursue(m,q,c,dt)
 if(event==='won')play('flat')
-else if(event==='lost')retry(q,'Karen got away. Stay on the truck’s tail.')
+else if(event==='lost')retry(q,'Karen got away. Stay within 95 m of the beige truck. Ram it to drain the battery.')
 else{
 if(event==='ram')say('Battery −12%',1)
 if(q.battery<56&&!q.half){q.half=true;play('password')}
@@ -26029,7 +26389,7 @@ q.puff=q.quit+.09
 s.smoke.push({x:c.x+1.9*Math.cos(c.yaw),y:c.y+1.9*Math.sin(c.yaw),life:1,strength:1.2,h:1.35,vx:Math.random()-.5,vy:Math.random()-.5})
 }
 function waypoint(q){
-if(!q?.active||q.shot||q.impact)return
+if(!q?.active||q.shot||q.impact||q.jammed!=null)return
 const c=s.car,row=x=>({x,y:14})
 switch(q.phase){
 case 'haul':case 'launch':case 'blackout':case 'run':return q.goal
@@ -26061,12 +26421,12 @@ return (q.firstJump>0?'Jump 1  '+q.firstJump.toFixed(1)+' m  /  ':'')+'Jump 2  '
 }
 function prompt(q){
 const m=s.world.town,c=m.craft
-if(q.phase==='ignition')return [q.beat<0?q.glow?(q.early?'Release Gas • ':'')+'Wait for glow plugs • '+Math.ceil(q.glow)+'s':'Light out • Hold Gas':chain[q.beat]]
+if(q.phase==='ignition')return [q.beat<0?q.glow?q.early?'Release Gas to start countdown':'Wait for glow plugs • '+Math.ceil(q.glow)+'s':'Light out • Hold Gas':chain[q.beat]]
 if(q.phase==='phone')return canAnswer()?['The shop phone is ringing','Answer']:['Walk inside DieselR • Answer the phone']
 if(q.phase==='retry')return [q.reason,'Retry']
 if(q.phase==='fight'&&m.patrol.fight?.siege){
 const f=m.patrol.fight,b=f.bots.find(b=>b.chief&&Scrap.live(b))
-if(f.argument)return ['Argument '+Math.floor(f.argument.progress*100)+'%  •  Bays '+Math.ceil(f.siege.hull)+'%  •  '+(f.empHint||'Dodge, don’t fire')]
+if(f.argument)return ['Release Attack • '+(f.empHint||'Dodge')+' • Argument '+Math.floor(f.argument.progress*100)+'% • Bays '+Math.ceil(f.siege.hull)+'%']
 const cue=f.empHint||(f.next?'Wave clear':b?'Karen · '+(b.armour?b.armour+(b.armour===1?' plate':' plates'):'Exposed'):'Hold Attack')
 return [cue+'  •  '+f.count+'/15  •  Bays '+Math.ceil(f.siege.hull)+'%']
 }
@@ -26074,8 +26434,9 @@ if(q.phase==='fight'&&m.patrol.fight?.party){
 const {party,count}=m.patrol.fight
 return [(m.patrol.fight.empHint||attackCue())+'  •  '+count+'/11   •   Power '+Math.ceil(party.signal)+'%'+(party.assists?'   •   Assists '+party.assists:'')]
 }
-if(q.phase==='fight')return [q.chapter===1?attackCue()+' to take Unit 10’s head':'Break the blockade  /  '+(currentFight()?.count||0)+' of 11']
-if(q.phase==='haul')return [q.quit!=null?'She quit. Too much load for this hill.':(q.strain>.6?'She’s bogging down':'Pull the trailer up the hill')+' • '+route()]
+if(q.phase==='fight')return [q.chapter===1?attackCue()+' for the head • Memory wipe in '+Math.max(0,Math.ceil(24-(currentFight()?.time||0)))+'s':'Break the blockade  /  '+(currentFight()?.count||0)+' of 11']
+if(q.phase==='haul')return [q.quit!=null?'She quit! Fault reproduced.':'Load test • Gate '+(6-q.gates.length)+'/5 • '+route()+' • '+Math.ceil(24-q.time)+'s']
+if(q.jammed!=null)return [q.jammed<1.5?'DieselR shield • Signal jammed':'Zero bars • Six missed calls']
 if(q.impact){
 const metres=(q.flight?.distance??q.secondJump??0).toFixed(1)
 return [(q.impact.landed?'Pack charged  /  100%':q.impact.bot.parts.length?'Direct hit!':'Order interceptor')+'  •  '+metres+' m']
@@ -26097,7 +26458,8 @@ const hint=off?'Turn now • '+route():
 turn==='Pass'?'Pass on the '+q.goal.side+' • '+d+' m':turn==='Finish'?'Finish • '+route():
 (d<50?'Brake • ':q.phase==='blackout'?'Nitro • ':'')+turn+' in '+d+' m'
 if(q.phase==='launch')return [(q.firstJump>0?'Jump 1  '+q.firstJump.toFixed(1)+' m':'Pack '+(q.done*50+(q.weak?10:0))+'%')+' • '+hint]
-if(q.phase==='blackout')return ['Dark '+Math.ceil(q.gap)+' m back • '+hint]
+if(q.phase==='blackout')return [turn==='Finish'?'Drive through the cyan shield • '+route():
+q.gates.length===2?'Brake • Left into DieselR in '+d+' m':hint]
 if(q.phase==='run')return ['Escort Ray '+q.seconds.toFixed(1)+'s • '+hint]
 }
 if(q.phase==='turrets')return ['Keep driving • Brake or weave out of red  /  '+Math.ceil(q.timer)+'s  /  '+q.shield+' shields']
@@ -26121,7 +26483,11 @@ const direction=route().replace('Straight · ','')
 const action=brake?'Brake for the gold ring':d<20?'Roll into the gold ring':'Park in gold to jump-start'
 return [action+' • '+direction]
 }
-if(q.phase==='chase')return ['Ram it or tail it  •  '+route()+'  •  Battery '+Math.ceil(q.battery)+'%']
+if(q.phase==='chase'){
+if(!q.battery)return ['Battery empty • Brake and let her stop']
+if(q.lost>0)return ['Losing her in '+Math.ceil(5-q.lost)+'s • Get within 95 m • '+route()]
+return ['Ram the beige truck or stay within 18 m • '+route()+' • Battery '+Math.ceil(q.battery)+'%']
+}
 if(q.phase==='show')return [Bucket.prompt(q)]
 if(q.phase==='sprint')return ['GAS + NITRO NOW  /  '+q.seconds.toFixed(1)+'s']
 if(q.phase==='link')return waypoint(q)==null?['Portal opens in '+Math.ceil(3-q.link)+'s','Open now']:['Gold ring  /  '+route()]
@@ -26132,13 +26498,13 @@ const q=s.campaign,a=q?.shot,film=$('cinema'),bar=$('objective'),btn=$('act')
 film.hidden=!a
 bar.hidden=!q?.active||!!a||!!(s.garage||s.atlas||s.hunt||menuOpen())
 document.body.classList.toggle('rolling',!!a)
-document.body.classList.toggle('jumpShot',!bar.hidden&&!!q.impact)
+document.body.classList.toggle('jumpShot',!bar.hidden&&(!!q.impact||q.jammed!=null))
 document.body.classList.toggle('onRun',!bar.hidden)
 const launch=!bar.hidden&&q.phase==='launch'&&q.goal?.turn==='Ramp'
 document.body.classList.toggle('boostCue',!!(launch&&q.ready&&!q.primed&&!q.held))
 document.body.classList.toggle('chargingPack',!!(launch&&q.primed))
 document.body.classList.toggle('rampRetry',!bar.hidden&&q.phase==='retry'&&q.restartIn!=null)
-document.body.classList.toggle('coldRetry',!bar.hidden&&q.phase==='retry'&&q.chapter===7)
+document.body.classList.toggle('manualRetry',!bar.hidden&&q.phase==='retry'&&q.restartIn==null)
 document.body.classList.toggle('bucketNight',!bar.hidden&&q.phase==='show')
 document.body.classList.toggle('homeRun',!bar.hidden&&[10,8,6].includes(q.chapter))
 document.body.classList.toggle('ringing',!bar.hidden&&['phone','ignition'].includes(q.phase))
@@ -26149,14 +26515,14 @@ const [d,title]=a.clip
 const {who,words}=dialogue(a)
 film.firstElementChild.textContent=title
 film.querySelector('small').textContent=({
-ray:'FIRST CUSTOMER   /   HAUL A FULL LOAD UP PINE RIDGE',
+ray:'TEST RAY’S TRUCK   /   REPRODUCE THE STALL IN FIVE GATES',
 breach:'LOT SHIELD ONLINE   /   TWO STOWAWAYS INSIDE THE PERIMETER',
 recruit:'ORDERS   /   ERASE DIESELR BEFORE ANYBODY CAN TUNE A DIESEL',
 pack:a.t<8.6?'TWO JUMPS CHARGE THE RESCUE PACK':'TAP NITRO ON GREEN  /  FOLLOW THE AMBER GATES',
 armour:q.secondJump>0?jumpResults(q)+'  •  RESCUE PACK CHARGED':'RESCUE PACK CHARGED',
-storm:'ROOK’S WRIST PAD   /   OPENING PORTALS BY ITSELF',
-scorch:'STRAY PORTAL   /   SHOP FLOOR SCORCHED',
-dark:'KAREN CUT THE POWER   /   OUTRUN THE BLACKOUT',
+storm:'DRONES TRACKING ROOK   /   DIESELR CAN JAM THEIR SIGNAL',
+scorch:'SIX DRONES DOWN   /   ONE SCORCHED SHOP FLOOR',
+dark:'EMP DRONES   /   FRONT GATE BLOCKED   /   REACH DIESELR’S SOUTH SHIELD',
 dead:'ENGINE CUT   /   BARRICADE AHEAD',
 smash:'FORGE   /   BREAKING THROUGH IN HIS BATTLE-RIG',
 frost:a.t<5.3?'JUMP-START THREE TRUCKS BEFORE YOUR CAB FREEZES':'PARK IN GOLD  /  THE CABLES CONNECT AUTOMATICALLY',
@@ -26197,9 +26563,17 @@ bar.classList?.toggle('retry',q.phase==='retry')
 if(d)bar.style.setProperty('--argument',d.progress*100+'%')
 bar.querySelector('b').textContent=['ignition','phone'].includes(q.phase)?'06:16  /  DieselR':d?'Let them talk':missionNumber(q.chapter)+' / '+storyOrder.length+'   '+name
 const rescue=q.phase==='rescue',cold=rescue||q.phase==='glow'
-bar.classList?.toggle('cold',cold)
+const chase=q.phase==='blackout'&&q.jammed==null
+bar.classList?.toggle('cold',cold||chase)
 bar.classList?.toggle('connected',rescue&&q.connected)
-bar.classList?.toggle('freezing',rescue&&q.seconds<=10)
+bar.classList?.toggle('freezing',rescue&&q.seconds<=10||chase&&q.gap<18)
+if(chase){
+const d=District.distance(s.car,q.goal),metres=Math.ceil(q.path.at(-1).metres-q.goal.metres+d)
+bar.querySelector('b').textContent=missionNumber(q.chapter)+' / '+storyOrder.length+'   EMP drones • '+Math.ceil(q.gap)+' m back'
+const warning=q.time-q.zapped<.9?'EMP hit!':q.empShots[0]?.age<1.35?'Dodge red circles':
+q.gates.length<=2?'Jammers ready':d<50?'Follow gold gates':'Nitro on straights'
+$('rescueTip').textContent='DieselR shield '+metres+' m • '+warning
+}
 if(cold){
 bar.querySelector('b').textContent=missionNumber(q.chapter)+' / '+storyOrder.length+'   Cold snap   •   '+q.done+'/3 running'
 bar.style.setProperty('--start',q.boost)
@@ -26255,7 +26629,7 @@ pause();lotControls();hud()
 say('Paused  /  Return to the cyan circle for '+stepTitle(storyMission(s)),4)
 }
 document.addEventListener('keydown',e=>{
-if(s.campaign?.active&&s.campaign.impact&&!s.campaign.shot){
+if(s.campaign?.active&&(s.campaign.impact||s.campaign.jammed!=null)&&!s.campaign.shot){
 if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()!=='m'){
 e.preventDefault();e.stopImmediatePropagation()
 }
@@ -26263,7 +26637,7 @@ return
 }
 if(!s.campaign?.shot||e.ctrlKey||e.metaKey||e.altKey)return
 e.preventDefault();e.stopImmediatePropagation()
-if(!e.repeat&&['Enter','Escape',' '].includes(e.key))exitShot()
+if(!e.repeat&&['Enter','Escape',' '].includes(e.key))exitShot(e)
 if(!e.repeat&&e.key.toLowerCase()==='m')$('audio').click()
 },true)
 }
@@ -35579,7 +35953,8 @@ if(c.armoured)salvoStep(c,dt)
 if(!walk?.sky&&!s.world.calm)patrolStep(dt)
 else if(s.world.calm){
 Pursuit.clear(s.world.town)
-if(s.campaign.chapter===7&&s.campaign.phase==='rescue'){
+const q=s.campaign
+if(q?.active&&!q.impact&&!q.shot&&!walk&&!craft&&['launch','rescue','blackout','turrets','chase','show','run','sprint'].includes(q.phase)){
 const contact=EcoPatrol.step(s,dt)
 if(contact?.kind==='smash')servoBreak(.75)
 else if(contact?.kind==='bump')engine.hit(.34,150,.18)
