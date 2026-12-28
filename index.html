@@ -12041,8 +12041,8 @@ g.restore()
 const q=s.campaign
 if(q?.active&&q.phase==='rescue'&&!q.shot){
 const b=q.stops[q.done],guide=Missions.rescueGuide(q,s.car)
-const color=q.connected?'#65ffcb':'#ffca56'
-line(guide===b?[s.car,b]:[s.car,guide,b],color,.62)
+const color=q.plug===1?'#65ffcb':'#ffca56'
+if(!q.connected)line(guide===b?[s.car,b]:[s.car,guide,b],color,.62)
 g.beginPath();g.arc(b.x,b.y,Missions.rescueRadius,0,Math.PI*2)
 g.strokeStyle=color;g.lineWidth=.85;g.stroke()
 }
@@ -12111,7 +12111,7 @@ dot(gate,'#6fffe0',8);dot(gate,'#102032',4)
 }
 const dest=m.job?D.delivery:D.depot
 if(m.job){g.setLineDash([5,5]);line([s.car,dest],'#64ffb5',2/scale);g.setLineDash([])}
-for(const [p,color] of [[dest,'#64ffb5'],[D.peak,'#ffb42a'],[D.gates[m.next],'#7be7ff']]){
+if(!(q?.active&&q.chapter===7))for(const [p,color] of [[dest,'#64ffb5'],[D.peak,'#ffb42a'],[D.gates[m.next],'#7be7ff']]){
 dot(p,color,Math.max(6,10/scale));dot(p,'#0f2030',Math.max(3,5/scale))
 }
 if(m.craft&&!m.call){
@@ -13181,6 +13181,42 @@ if(bot.age<.19)light(u,v,30*(1-bot.age/.19),'#ffaf55')
 }
 }
 }
+function charging(q,c){
+const green='#65ffcb',b=q.stops[q.done]
+g.save();g.translate(c.x,c.y);g.rotate(c.yaw);g.scale(.1,.1)
+box(black,-26,-10,24,20);box(gold,-24,-8,20,16)
+for(const y of [-6,-2,2])box(black,-22,y,7,2)
+poly(black,-10,-6,-6,-6,-10,-1,-6,-1,-13,7,-11,1,-14,1)
+oval(q.connected?green:steel,-25,0,3)
+g.restore()
+for(const p of q.stops){
+if(p!==b&&!p.live)continue
+const beside=Math.abs(c.x-p.x)<4
+const x=p.x+(beside?(c.x<p.x?6.5:-6.5):0),y=p.y-(beside?0:3.7)
+line(black,2.2,x-3,y,x+3,y)
+line('#fff',1,x+3,y,x+3.5,y)
+line(p.live||q.boost?green:'#ff5340',1.3,x-2.6,y,x-2.6+(p.live?5.2:Math.max(.45,5.2*q.boost)),y)
+}
+if(!b||!q.connected)return
+const x=c.x-2.5*Math.cos(c.yaw),y=c.y-2.5*Math.sin(c.yaw)
+const u=Math.cos(b.yaw),v=Math.sin(b.yaw),side=(y-b.y)*u>(x-b.x)*v?1:-1
+const a=b.x-1.5*u-side*v,d=b.y-1.5*v+side*u
+const reach=q.plug,dx=1.3*side*v,dy=-1.3*side*u
+const px=x+(a-x-dx)*reach,py=y+(d-y-dy)*reach
+oval(black,a,d,.65);oval(green,a,d,.46)
+g.save()
+g.beginPath();g.moveTo(x,y)
+g.quadraticCurveTo((x+px)/2-dx*3*reach,(y+py)/2-dy*3*reach,px,py)
+g.strokeStyle=black;g.lineWidth=.86;g.stroke()
+g.strokeStyle='#ff8722';g.lineWidth=.46;g.stroke()
+if(reach===1){
+g.setLineDash([1,2]);g.lineDashOffset=-q.boost*30
+g.strokeStyle=green;g.stroke()
+}
+g.restore()
+line(black,1.1,px,py,px+dx,py+dy)
+line('#fff',.66,px,py,px+dx,py+dy)
+}
 function blackout(q,c){
 const a=q.goal,end=q.path.at(-1),jam=q.jammed,red='#ff3055',cyan='#54ffff'
 function ring(x,y,r,color){
@@ -13306,11 +13342,28 @@ const subject=show&&zoom===16?show.bot:s.car
 g.translate(-subject.x,-subject.y)
 map(g,s,true);g.restore();return
 }
+const subject=s.world.town.craft||s.world.town.walk||s.car
+const q=s.campaign
+const cold=q?.active&&!q.shot&&(q.phase==='glow'||q.phase==='rescue')
+if(cold){
+const {width,height,clientWidth:w,clientHeight:h}=g.canvas
+const scale=Math.min(w/45,h/50)
+g.translate(400,150);g.scale(width/w,height/h)
+g.fillStyle='#141b2a';g.fillRect(-w/2,-h/2,w,h)
+g.scale(scale,scale)
+}else{
 g.translate(400,184);g.scale(4.2,4.2)
 g.beginPath();g.rect(-74,-24,148,48);g.clip()
-const subject=s.world.town.craft||s.world.town.walk||s.car
+}
+if(cold)for(const b of q.stops){
+const k=Math.min(1,(26-District.distance(subject,b))/14)
+if(k<=0)continue
+g.scale(1+k,1+k)
+g.translate((subject.x-b.x)*k/2,(subject.y-b.y)*k/2)
+break
+}
 g.translate(-subject.x,-subject.y);map(g,s,true)
-const q=s.campaign
+if(cold)charging(q,subject)
 if(q?.phase==='blackout'&&q.active&&!q.shot)blackout(q,subject)
 g.restore()
 }
@@ -22944,7 +22997,7 @@ const doubles=group(lot),extras=[],mounts=new Map()
 function kit(parent,id){
 const o=group(parent),car=id==='rs',loader=id==='svl'
 const h=car?1.34:loader?2.17:2.32,x=loader?-.19:.18
-const head=group(o,x,h,0)
+const head=group(o,x,h,0),pods=group(o)
 cyl(head,ink,0,.05,0,.39,.13)
 cyl(head,steel,0,.13,0,.3,.09)
 box(head,plate,0,.24,0,.68,.26,.49)
@@ -22953,7 +23006,7 @@ for(const d of [-1,1]){
 const tube=(m,cx,r,w)=>cyl(head,m,cx,.25,d*.136,r,w).rotation.z=1.571
 tube(ink,-.72,.067,.93);tube(steel,-.41,.09,.26);tube(brass,-1.14,.087,.18)
 for(let j=0;j<3;j++)tube(ink,-1.2+j*.046,.09,.021)
-const pod=group(o,car?1.37:loader?.57:1.97,car?1.09:loader?1.94:1.93,d*(car?.71:loader?.84:.75))
+const pod=group(pods,car?1.37:loader?.57:1.97,car?1.09:loader?1.94:1.93,d*(car?.71:loader?.84:.75))
 pod.rotation.z=.23
 const k=car?.72:loader?.85:1
 pod.scale.setScalar(k)
@@ -22988,7 +23041,7 @@ box(o,plate,-1.91,1.66,0,1.22,.12,1.72)
 }
 if(car)head.scale.setScalar(.72)
 batch(o);batch(head)
-return {o,head,h}
+return {o,head,h,pods}
 }
 const fx=group(lot),flash=glow(fx,0,0,0,0xff8720,7,1)
 const shock=mesh(fx,new T.TorusGeometry(1,.03,6,36),yellow,0,0,0)
@@ -23022,6 +23075,7 @@ if(!a?.armoured)return
 const id=a.spec.id
 if(!mounts.has(id))mounts.set(id,kit(body||truck.body,id))
 const rig=mounts.get(id),v=a.salvo
+if(id==='pickup')update.bed.pods=rig.pods
 rig.o.visible=true;rig.head.rotation.y=0
 if(!v||s.world.town.walk||s.hunt||s.world.town.craft)return
 fx.visible=true
@@ -23044,6 +23098,7 @@ flash.visible=shock.visible=v.hit
 flash.position.copy(end);flash.material.opacity=1-k
 shock.position.copy(end);shock.position.y=District.ground(v.x,v.y)+.16;shock.scale.setScalar(.6+4*k)
 }
+update.bed={o:truck.body}
 update.kit=kit
 return update
 }
@@ -23471,7 +23526,8 @@ box(o,ink,d*.21,.48,0,.21,.95,.26)
 box(o,navy,d*.44,1.25,.2,.17,.76,.2).rotation.x=-.81
 }
 }
-const rig=pickup(stage);rig.setup(2);convoy.kit(rig.body,'pickup')
+const rig=pickup(stage),filmKit=convoy.kit(rig.body,'pickup')
+rig.setup(2)
 const rides=[5,1].map(i=>{
 const v=fleet.double(i,stage);v.update(v.car,0,false)
 convoy.kit(v.body,v.car.spec.id)
@@ -23791,9 +23847,13 @@ box(station,gold,0,1.11,0,1.47,.04,1.15)
 box(station,ink,0,1.2,0,.41,.14,.29)
 box(station,steel,0,1.3,.02,.45,.08,.115)
 const callLight=glow(station,0,1.37,0,0xff2639,1.45)
-let wakeUp
+let wakeUp,generator
 return (s,t,cam,aspect)=>{
 const q=s.campaign
+const kit=q?.shot?(['frost','thaw'].includes(q.shot.name)?filmKit:null):
+q?.active&&s.mode==='lot'&&(q.phase==='glow'||q.phase==='rescue')?convoy.bed:null
+if(kit)generator??=createGenerator(parts)
+generator?.mount(kit,q?.connected,t)
 station.visible=!!(q?.active&&q.phase==='phone'&&!q.shot)
 callLight.visible=Math.sin(t*18)>0
 if(station.visible)keepsake.position.set(Campaign.receiver.x+.41,1.14,Campaign.receiver.y+.34)
@@ -23803,7 +23863,7 @@ wakeUp??=createColdStart(parts,sign)
 return wakeUp(q,s,cam,aspect)
 }
 keepsake.visible=!!(s.metRay||s.saved)
-live(q?.active&&!q.shot&&s.mode==='lot'?q:null,s,t,cam,aspect)
+live(q?.active&&!q.shot&&s.mode==='lot'?q:null,s,t,cam,aspect,generator?.outlet)
 const h=s.world?.town.arrival?.hold
 if(h>0&&h<22){
 shot({name:'breach',t:h,clip:[22]},cam,aspect)
@@ -24107,6 +24167,146 @@ shots.forEach((draw,i)=>draw(q.jammed==null&&q.empShots[i]))
 }
 }
 
+function createGenerator({T,box,cyl,mesh,texture,plane,ink,steel,basic,batch}){
+const unit=new T.Group(),frame=new T.Group()
+unit.name='Diesel generator'
+unit.userData.foreground=true
+unit.add(frame)
+unit.position.set(2.01,1.59,0)
+const yellow=basic(0xffb321),orange=basic(0xff5b0b),green=basic(0x51ffd5)
+box(frame,ink,0,.06,0,1.31,.12,1.83)
+box(frame,yellow,0,.54,0,1.12,.85,1.58)
+box(frame,ink,0,1.01,0,1.18,.1,1.64)
+for(const s of [-1,1]){
+for(const x of [-.56,.56])cyl(frame,steel,x,.61,s*.83,.057,1.12)
+box(frame,steel,0,1.16,s*.83,1.21,.09,.09)
+box(frame,steel,s*.56,1.16,0,.09,.09,1.66)
+for(let i=0;i<5;i++)box(frame,ink,-.22,.33+i*.102,s*.795,.45,.055,.045)
+box(frame,ink,.3,.53,s*.795,.4,.58,.04)
+for(let i=0;i<4;i++)box(frame,steel,-.28,1.07,s*(.25+.114*i),.4,.036,.053)
+}
+cyl(frame,steel,-.27,1.09,0,.135,.07)
+cyl(frame,ink,-.27,1.14,0,.11,.05)
+cyl(frame,steel,-.32,1.23,-.57,.095,.44)
+cyl(frame,ink,-.32,1.46,-.57,.071,.025)
+box(frame,ink,.57,.52,0,.045,.73,1.45)
+for(let i=0;i<6;i++)box(frame,steel,.605,.34+i*.078,.52,.061,.032,.29)
+for(let i=0;i<3;i++)
+mesh(frame,new T.TorusGeometry(.18+i*.048,.028,6,24),orange,.62,.53,-.363).rotation.y=Math.PI/2
+const tag=texture(512,128,(g,w,h)=>{
+g.fillStyle='#ffbe26';g.fillRect(0,0,w,h)
+g.fillStyle='#10141f';g.font='900 110px sans-serif'
+g.fillText('DIESEL',16,105,390)
+g.beginPath();g.moveTo(445,10)
+for(const [x,y] of [[501,10],[463,52],[499,52],[427,120],[444,73],[411,73]])g.lineTo(x,y)
+g.fill()
+})
+const badge=new T.MeshBasicMaterial({map:tag})
+mesh(frame,plane,badge,.28,1.069,0,1.43,.36).rotation.set(-Math.PI/2,Math.PI/2,0,'YXZ')
+mesh(frame,plane,badge,.66,.196,.1,.86,.216).rotation.y=Math.PI/2
+batch(frame)
+const outlet=cyl(unit,ink,.685,.53,-.363,.14,.19)
+outlet.name='Charge reel'
+outlet.rotation.z=Math.PI/2
+const lamp=box(unit,yellow,.606,.64,.11,.029,.25,.32)
+const fan=new T.Group()
+unit.add(fan);fan.position.set(.615,.36,.11)
+for(let i=0;i<3;i++)box(fan,steel,0,0,0,.05,.29,.046).rotation.x=i*Math.PI/3
+batch(fan)
+let parent
+return {outlet,mount(kit,charging,t){
+if(parent!==kit){
+if(parent){if(parent.pods)parent.pods.visible=true;parent.o.remove(unit)}
+if(kit)kit.o.add(unit)
+parent=kit
+}
+if(!kit)return
+if(kit.pods)kit.pods.visible=false
+lamp.material=charging?green:yellow
+fan.rotation.x=t*(charging?16:3)
+unit.position.y=1.59+(charging?.01*Math.sin(51*t):0)
+}}
+}
+
+function createChargeLead({T,V,group,box,cyl,mesh,ink,steel,basic,batch,glow},cold,green){
+const hub=group(cold),port=group(hub),handle=group(hub),meter=group(hub)
+hub.userData.foreground=true
+port.name='EV socket';handle.name='EV plug'
+const white=basic(0xf3f8ff),orange=basic(0xff6a11),low=basic(0xff402b)
+cyl(port,ink,0,0,0,.31,.11).rotation.x=Math.PI/2
+mesh(port,new T.TorusGeometry(.237,.047,7,20),green,0,0,.064)
+cyl(handle,steel,0,0,.14,.143,.28).rotation.x=Math.PI/2
+cyl(handle,white,0,0,.39,.211,.39,.168).rotation.x=Math.PI/2
+cyl(handle,ink,0,0,.28,.212,.078).rotation.x=Math.PI/2
+box(handle,white,0,-.18,.6,.26,.6,.25).rotation.x=-.47
+box(handle,ink,0,-.4,.73,.22,.25,.23).rotation.x=-.47
+box(handle,green,0,.19,.444,.17,.04,.18)
+batch(handle)
+const shine=glow(handle,0,.19,.44,0x2affae,1.7,.73)
+box(meter,white,0,0,0,2.55,.96,.08)
+box(meter,white,1.33,0,0,.22,.42,.08)
+box(meter,ink,0,0,.06,2.36,.76,.06)
+const fill=box(meter,low,0,0,.12,1,.56,.045)
+const route=new T.CatmullRomCurve3([V(),V(),V(),V(),V()])
+const [from,guide,sag,foot,to]=route.points
+const lead=new T.InstancedMesh(new T.CylinderGeometry(.089,.089,1,8),orange,24)
+lead.name='EV charging cable'
+lead.frustumCulled=false
+hub.add(lead)
+const link=new T.Object3D(),up=V(0,1,0),previous=V(),point=V(),delta=V()
+const pulses=Array.from({length:4},()=>cyl(hub,green,0,0,0,.133,.38))
+function sample(at,p){
+route.getPoint(at,p)
+p.y=Math.max(p.y,District.ground(p.x,p.z)+.27)
+}
+return (q,a,b,outlet,cam)=>{
+hub.visible=!!(b&&outlet&&q.connected)
+if(!hub.visible)return
+outlet.getWorldPosition(from)
+const u=Math.cos(b.yaw),v=Math.sin(b.yaw)
+const side=(from.z-b.y)*u>(from.x-b.x)*v?1:-1
+const g=District.ground(b.x,b.y)
+port.position.set(b.x-1.13*u-side*.95*v,g+.94,b.y-1.13*v+side*.95*u)
+port.rotation.y=-b.yaw+(side<0?Math.PI:0)
+handle.rotation.y=port.rotation.y
+handle.position.lerpVectors(from,port.position,q.plug)
+handle.position.y+=Math.sin(q.plug*Math.PI)
+handle.localToWorld(to.set(0,-.46,.76))
+foot.copy(to);foot.y=Math.max(g+.28,to.y-.36)
+const x=Math.cos(a.yaw),z=Math.sin(a.yaw)
+const dir=(to.z-a.y)*x>(to.x-a.x)*z?1:-1
+guide.copy(from)
+guide.x-=(x*.48+z*dir*1.6)*q.plug
+guide.z-=(z*.48-x*dir*1.6)*q.plug
+sag.lerpVectors(guide,foot,.58)
+sag.y=Math.max(District.ground(sag.x,sag.z)+.18,sag.y-.95*q.plug)
+previous.copy(from)
+for(let i=0;i<lead.count;i++){
+sample((i+1)/lead.count,point)
+link.position.lerpVectors(point,previous,.5)
+delta.subVectors(point,previous)
+link.scale.y=delta.length()+.054
+link.quaternion.setFromUnitVectors(up,delta.normalize())
+link.updateMatrix()
+lead.setMatrixAt(i,link.matrix)
+previous.copy(point)
+}
+lead.instanceMatrix.needsUpdate=true
+shine.visible=q.plug===1
+pulses.forEach((p,i)=>{
+p.visible=shine.visible
+const at=(q.time*.8+i/pulses.length)%1
+sample(at,p.position)
+p.quaternion.setFromUnitVectors(up,route.getTangent(at,delta))
+})
+meter.position.set(b.x,g+2.9,b.y)
+meter.quaternion.copy(cam.quaternion)
+fill.scale.x=2.16*Math.max(.05,q.boost)
+fill.position.x=fill.scale.x/2-1.08
+fill.material=shine.visible?green:low
+}
+}
+
 function createRunView(parts,paint){
 const {T,V,group,box,ball,cyl,beam,mesh,mat,basic,ink,steel,glow,pool,lot,fleet,pickup,convoy,batch}=parts
 const {gold,sun,blue,red,navy,black,ring}=paint
@@ -24226,7 +24426,7 @@ const sign=new T.Sprite(new T.SpriteMaterial({map:parking,depthWrite:false,depth
 sizeAttenuation:false,transparent:true,fog:false}))
 sign.center.set(.5,0);sign.renderOrder=7;sign.frustumCulled=false
 halt.add(sign)
-const cable=[red,ink].map(m=>box(cold,m,0,0,0,.07,1,.07))
+let chargeLead
 const plug=group(cold),amber=box(plug,gold,0,0,0,.5,.5,.05),coil=glow(plug,0,0,.05,0xff9a1f,2.2,.8)
 for(let i=0;i<3;i++)mesh(plug,new T.TorusGeometry(.13,.028,6,18),ink,(i-1)*.15,0,.05)
 let phone
@@ -24400,7 +24600,7 @@ c.y+uy*(target-back)+ux*side)
 cam.lookAt(c.x+ux*target,h+1.08+.9*Math.sin(pull*Math.PI),c.y+uy*target)
 }
 let stageShow
-return (q,s,t,cam,aspect)=>{
+return (q,s,t,cam,aspect,outlet)=>{
 root.visible=!!q
 if(!q)return
 const phase=q.phase,c=s.car
@@ -24429,7 +24629,8 @@ halt.visible=phase==='rescue'&&!!b
 if(halt.visible){
 const g=District.ground(b.x,b.y)
 halt.position.set(b.x,g+.12,b.y);pin.position.y=4.4+.3*Math.sin(t*4);pin.rotation.y=t*2
-edge.material=pin.material=q.connected?linked:gold
+pin.visible=!q.connected
+edge.material=q.plug===1?linked:gold
 const gap=District.distance(a,b)
 sign.visible=!q.near&&gap<140
 sign.position.y=pin.position.y+.75
@@ -24439,7 +24640,8 @@ const lift=1-T.MathUtils.smoothstep(District.distance(a,b),9,26)
 if(lift){
 const dx=Math.cos(a.yaw+s.orbit),dz=Math.sin(a.yaw+s.orbit)
 const aim=cam.getWorldDirection(V()).multiplyScalar(10).add(cam.position)
-cam.position.lerp(V(a.x-dx*8,y+12,a.y-dz*8),lift)
+const height=Math.max(aspect<1?12.6:14,(Math.min(gap,radius)+5)/(2*Math.tan(cam.fov*Math.PI/360)*aspect))
+cam.position.lerp(V(a.x-dx*8,y+height,a.y-dz*8),lift)
 cam.lookAt(aim.lerp(V((a.x+b.x)/2,g+.6,(a.y+b.y)/2),lift))
 }
 const guide=Missions.rescueGuide(q,a)
@@ -24455,13 +24657,8 @@ mark.rotation.y=-yaw
 }
 routeMarks.forEach((mark,i)=>mark.visible=i<n)
 }else for(const mark of routeMarks)mark.visible=false
-cable.forEach((o,i)=>{
-o.visible=halt.visible&&q.connected
-if(!o.visible)return
-const from=V(a.x,y+1.1,a.y+(i-.5)*.4),to=V(b.x,District.ground(b.x,b.y)+1,b.y+(i-.5)*.4),d=to.clone().sub(from)
-o.position.copy(from).addScaledVector(d,.5);o.scale.y=d.length()
-o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())
-})
+chargeLead??=createChargeLead(parts,cold,linked)
+chargeLead(q,a,b,outlet,cam)
 }
 if(tail.visible){
 const b=q.runner,g=District.ground(b.x,b.y)
@@ -24960,12 +25157,13 @@ c.vx*=k;c.vy*=k;c.speed=limit
 if(last&&there){q.quit=0;return 'quit'}
 if(q.time>=24)return 'timeout'
 }
-const warmup=3,rescueRadius=12,rescueBonus=15
+const warmup=3,rescueRadius=12,rescueBonus=15,plugTime=.25
 const bends=[null,{x:160,y:14,turn:'Left'},{x:160,y:-128,turn:'Left'}]
 function cold(m,q,done=0){
 const l=lane()
 closeRoads(m)
 q.glow=warmup;q.seconds=60;q.done=done;q.boost=0;q.crank=0
+q.connected=false;q.plug=0
 const at=(x,y)=>{
 let best=0,gap=Infinity
 for(let d=0;d<l.len;d+=3){const g=dist(l.pose(d,3.2),{x,y});if(g<gap){gap=g;best=d}}
@@ -25015,11 +25213,17 @@ q.connected=q.near&&c.speed<3.5&&(!input.gas||input.brake)
 if(q.connected)Object.assign(c,{speed:0,vx:0,vy:0,spin:0})
 q.warm=Math.max((q.warm||0)-dt/40,Math.min(1,5*(c.engineHeat||0)))
 const seconds=c.tune===1?1.65-.55*q.warm:c.tune===2?4.4-.9*q.warm:4.5-1.7*q.warm
-if(q.connected)q.boost=Math.min(1,q.boost+dt/seconds)
-else q.boost=Math.max(0,q.boost-dt*.4)
+if(q.connected){
+const travel=Math.min(dt,(1-q.plug)*plugTime)
+q.plug=Math.min(1,q.plug+travel/plugTime)
+q.boost=Math.min(1,q.boost+(dt-travel)/(seconds-plugTime))
+}else{
+q.plug=0
+q.boost=Math.max(0,q.boost-dt*.4)
+}
 if(q.boost===1){
 q.holdBrake=!!input.brake
-q.done++;q.boost=0;q.connected=q.near=false;b.live=true
+q.done++;q.boost=q.plug=0;q.connected=q.near=false;b.live=true
 if(q.done<q.stops.length)q.seconds+=rescueBonus
 return q.done===q.stops.length?'won':'boosted'
 }
@@ -25744,7 +25948,7 @@ engine.beep(630,1200,.35)
 const advice=[
 ['Slow and steady','Good low-end pull','Fast start, runs hot'],
 ['Cool run, slow approach','Quick spool, watch heat','Fast charge, lift between ramps'],
-['Good grip, slower jump-starts','High idle • Fastest jump-starts','Fast approach, spins on ice'],
+['Good grip, slower charging','High idle • Fastest charging','Fast approach, spins on ice'],
 ['Cool • Boost to escape','Good pace, lift on turns','Open a gap, hot in 12s'],
 ['Cool, slower dodges','Quick turns, heats in 30s','Fast escapes, lift often'],
 ['No heat, stay close','Quicker, mind the overshoot','Fastest drain within 18 m'],
@@ -26142,7 +26346,7 @@ defend(0)
 }else if(q.phase==='glow')say('Wait for the amber light to go out, then hold Gas')
 else if(q.phase==='rescue'){
 if(offRoute(q))return chapter(7)
-say('Stop in gold and wait. The cables connect automatically.')
+say('Park in gold. The diesel generator plugs into each EV automatically.')
 }
 else if(q.goal)say('Follow the amber gates')
 }
@@ -26304,11 +26508,12 @@ checkpoint(7,'truck1');engine.hit(1,64,.5)
 return true
 }
 case 'rescue':{
-const before=q.seconds
+const before=q.seconds,plugged=q.plug===1
 const event=Missions.rescue(q,c,dt,input)
+if(q.plug===1&&!plugged)engine.beep(410,790,.13)
 if(before>10&&q.seconds<=10)engine.beep(730,325,.37)
 if(event==='won')play('thaw')
-else if(event==='froze')retry(q,'Your cab froze at −40°. Park in the gold ring by the stalled truck. Wait for the cables to start it.')
+else if(event==='froze')retry(q,'Your cab froze at −40°. Park in the gold ring. Let the diesel generator charge the EV.')
 else if(event==='boosted'){
 checkpoint(7,steps[7][q.done])
 cue(q,'boosted'+q.done);engine.hit(.8,72,.4);engine.beep(520,1180,.24)
@@ -26469,7 +26674,7 @@ if(q.interlock>0)return ['Hands off Gas • Starter cooling']
 return [q.autoStart?'Auto-start in '+Math.ceil(q.glow)+'s':'Wait for glow plugs • '+Math.ceil(q.glow)+'s']
 }
 if(q.phase==='rescue'){
-if(q.connected)return ['Stay parked • Jump-starting '+Math.floor(q.boost*100)+'%']
+if(q.connected)return ['Stay parked • '+(q.plug<1?'Plugging in':'EV charge '+Math.floor(q.boost*100)+'%')]
 const next=waypoint(q),d=District.distance(s.car,next)
 if(offRoute(q))return ['Off route • Truck '+(q.done+1)+' is '+Math.ceil(District.distance(s.car,q.stops[q.done]))+' m away','Retry truck']
 if(!q.near&&route().startsWith('Turn around'))return ['Turn around • '+Math.ceil(d)+' m back to '+(next.turn?'the turn':'the gold ring')]
@@ -26480,7 +26685,7 @@ const ahead=((next.x-x)*vx+(next.y-y)*vy)/Math.max(speed,.01)
 const lateral=Math.abs((next.x-x)*vy-(next.y-y)*vx)/Math.max(speed,.01)
 const brake=speed>3.5&&lateral<Missions.rescueRadius&&ahead>0&&ahead<Math.min(.3*speed,6.25)+speed*speed/50
 const direction=route().replace('Straight · ','')
-const action=brake?'Brake for the gold ring':d<20?'Roll into the gold ring':'Park in gold to jump-start'
+const action=brake?'Brake for the gold ring':d<20?'Roll into the gold ring':'Park in gold to charge'
 return [action+' • '+direction]
 }
 if(q.phase==='chase'){
@@ -26525,7 +26730,7 @@ scorch:'SIX DRONES DOWN   /   ONE SCORCHED SHOP FLOOR',
 dark:'EMP DRONES   /   FRONT GATE BLOCKED   /   REACH DIESELR’S SOUTH SHIELD',
 dead:'ENGINE CUT   /   BARRICADE AHEAD',
 smash:'FORGE   /   BREAKING THROUGH IN HIS BATTLE-RIG',
-frost:a.t<5.3?'JUMP-START THREE TRUCKS BEFORE YOUR CAB FREEZES':'PARK IN GOLD  /  THE CABLES CONNECT AUTOMATICALLY',
+frost:a.t<5.3?'YOUR DIESEL GENERATOR  /  CHARGE THREE STRANDED EVs':'PARK IN GOLD  /  THE PLUG CONNECTS AUTOMATICALLY',
 thaw:'THREE ELECTRIC TRUCKS   /   ONE DIESEL   /   ZERO CHARGERS',
 heist:'REMOTE DRIVER   /   KAREN, 2030   /   CAMERA ON',
 password:'THIRD RESCUE   /   OWNER MATCH',
@@ -26578,9 +26783,9 @@ if(cold){
 bar.querySelector('b').textContent=missionNumber(q.chapter)+' / '+storyOrder.length+'   Cold snap   •   '+q.done+'/3 running'
 bar.style.setProperty('--start',q.boost)
 const help=$('rescueTip')
-help.textContent=!rescue?'Jump-start 3 trucks • No Nitro needed':
+help.textContent=!rescue?'Diesel generator • Charge 3 EVs':
 'Cab freeze in '+Math.ceil(q.seconds)+'s  •  '+(q.cue&&q.time-q.cueAt<2.4?'Truck started! +'+Missions.rescueBonus+'s':
-q.connected?'Cables connected':offRoute(q)?'Keep rescues':q.near?'Stay parked':q.done===2?'Last truck':q.done===0?'No Nitro needed':'+'+Missions.rescueBonus+'s per start')
+q.connected?(q.plug<1?'Diesel generator':'Generator plugged in'):offRoute(q)?'Keep rescues':q.near?'Stay parked':q.done===2?'Last truck':q.done===0?'No Nitro needed':'+'+Missions.rescueBonus+'s per start')
 }
 if(q.phase==='retry'&&q.chapter===7)bar.querySelector('b').textContent='Cold snap  /  '+q.done+' of 3 saved'
 if(q.impact)bar.querySelector('b').textContent='Launch  /  02'
