@@ -1489,6 +1489,32 @@ width:174px;letter-spacing:.03em;box-shadow:0 3px 12px #0004
 #pursuit>span{color:#ffd36b}
 #pursuit.safe strong{color:#6df7ce}
 #pursuit.hit{box-shadow:0 0 12px #fe32a9b0}
+#pursuit.vitals{--pulse:#62f2bc;border-left-color:var(--pulse)}
+#pursuit.vitals.critical{--pulse:#ff6181}
+#pursuit.vitals i{
+height:7px;background:linear-gradient(to right,var(--pulse) var(--shield),#485574 var(--shield));
+mask:linear-gradient(90deg,#000 calc(100% - 3px),transparent 0) 0 0 / calc(100% / 3) 100%
+}
+#pursuit.vitals div span{color:var(--pulse);white-space:nowrap}
+#pursuit.vitals.hit{background:#242756;box-shadow:0 0 16px #79eeff}
+#pursuit.vitals.down{
+z-index:80;pointer-events:auto;position:fixed;inset:0;width:auto;
+transform:none;text-align:center;align-content:center;font-size:16px;
+border:0;background:radial-gradient(#0c1422bf,#080d1cf5)
+}
+#pursuit.down div,#pursuit.down i{width:min(240px,78vw);margin:10px auto}
+#pursuit.down div strong{font-size:24px;color:var(--pulse)}
+#pursuit.down small{font-size:16px}
+#pursuit.down>span{display:none}
+main:has(#pursuit.down:not([hidden])) :is(#lot,#scrapHud,header){visibility:hidden}
+@media(orientation:landscape) and (any-pointer:coarse),(orientation:landscape) and (max-height:510px){
+.scene:has(#pursuit.armed:not([hidden])) #scrapHud:not(.huddle) #crewRadio{top:calc(4% + 60px);bottom:auto}
+}
+/* On quiet walks, keep the three pips on the existing walk prompt. */
+#target.swap.fit::after{
+content:"";position:absolute;inset:auto 6px 2px;height:3px;
+background:linear-gradient(90deg,#62f2bc calc(100% - 3px),transparent 0) 0 0 / calc(100% / 3) 100%
+}
 #reticle.locked{border-color:#ff3488;box-shadow:0 0 0 2px #391635,0 0 6px #ff1177}
 #reticle.locked:after{background:#ffa8c9}
 @media (max-width:940px),(max-height:540px){
@@ -4791,6 +4817,17 @@ for(const e of boundary)if((y-e.y)*e.tx-(x-e.x)*e.ty < -pad-1e-7)return false
 return true
 }
 const protectedAt=(m,a)=>!m.shieldDown&&inLot(a.x,a.y)
+function tase(w,source){
+const m=w.town,a=m.walk,v=m.vitals
+if(!v||!a||a.god||a.sky||a.swim||a.dive||a.ragdoll||m.peace||m.storyGrace>0||
+w.calm||protectedAt(m,a)||v.immune>0||v.down)return
+v.hp--
+v.contact=source&&{x:source.x,y:source.y}
+v.immune=1
+v.heal=6
+if(!v.hp)v.down=1.7
+w.shake=Math.max(w.shake,.17)
+}
 const fresh=()=>({units:[],stars:0,level:0,shield:100,seq:0,lost:0,grace:0,next:0,clock:0,lock:{}})
 function report(w,amount,category){
 const m=w.town
@@ -5090,6 +5127,7 @@ b.scan=1.14+.11*(b.seq%3)
 p.hit=grounded&&!roll&&!a.ragdoll&&dist(a,p)<=p.radius&&clearLine(b,a,D,W,.07)
 h.after=p
 if(p.hit){
+tase(w)
 h.shield=Math.max(0,h.shield-(8+2*b.type)*(1-.15*(w.gear?.armour||0)))
 h.lastHit=h.clock
 w.shake=Math.max(w.shake,.13)
@@ -5207,6 +5245,7 @@ h.cooling=!!safe||(!spotted&&h.clock-(h.contact||0)>3)
 if(spotted)h.contact=h.clock
 h.cold=safe?2.5:5
 pulse(w,h,a,D,W)
+if(m.vitals?.down)return
 siege().step(w,h,a,dt,{...context,safe:!!safe})
 if(h.won&&h.shield>0){
 h.won=false
@@ -5251,7 +5290,7 @@ h.next=1.48
 }
 }
 }
-return {report,step,clear,collision,strike,names,inLot,protectedAt,solid,toggleLimit,get limit(){return limit}}
+return {report,step,clear,tase,collision,strike,names,inLot,protectedAt,solid,toggleLimit,get limit(){return limit}}
 })()
 if(typeof module!=='undefined')module.exports=Pursuit
 
@@ -11642,7 +11681,7 @@ if(inside&&!s.blocked&&!f.roll&&!a.ragdoll&&!f.stun&&
 clearStrike(f,a,b,!s.low&&a.jumpV?1.85:1.24)){
 f.chain=0;f.stun=.34
 tell(f,['Dispatch',s.low?'Ankles cited. Jump the next sweep.':'Printer jam. Step sideways when the lane lights up.'],1.9)
-event(f,'jam')
+f.events.push({type:'jam',source:b})
 }else{
 b.pinned=1.46
 if(range(a,b)<3.4&&!a.ragdoll){f.counter=b;f.counterUntil=f.time+1.31}
@@ -25773,17 +25812,23 @@ callHome(calls[directions]?directions:'route')
 m.returnCall=null
 }
 }
+function standAtShop(){
+const m=s.world.town
+const p=m.walk={x:hub.x,y:hub.y+7,yaw:-Math.PI/2,onFoot:true,speed:0,stride:0,lift:0}
+s.orbit=p.yaw-s.car.yaw
+District.surface(p)
+if(!Wreck.clearFooting(s.world,p.x,p.y))Wreck.freeWalker(s.world)
+District.step(s.world,s.car,0)
+lotControls()
+}
 function visitHub(){
 if(s.atlas)closeMap()
 if(s.saved){jobs.story();return}
 if(s.campaign?.active)return
 s.pit=s.jump=false
 reset()
-const m=s.world.town
 Object.assign(s.car,{x:-9.5,y:15,yaw:-Math.PI/2})
-const p=m.walk={x:hub.x,y:hub.y+7,yaw:-Math.PI/2,onFoot:true,speed:0,stride:0,lift:0}
-District.surface(p);District.step(s.world,s.car,0)
-lotControls()
+standAtShop()
 guide()
 }
 function guide(){
@@ -26888,7 +26933,7 @@ if(!e.repeat&&e.key.toLowerCase()==='m')$('audio').click()
 },true)
 }
 function replay(){run(6,'outro');play('beyond')}
-return {review,receiver,cuts,hud,bind,failure,saveWave,leaveFlight,flightWon,retryRun,update,afterFight,resume,detach,pause,restart,replay,stepTitle,waypoint,hub,hubLabel,hubVisible,visitHub,approach,shieldCall}
+return {review,receiver,cuts,hud,bind,failure,saveWave,leaveFlight,flightWon,retryRun,update,afterFight,resume,detach,pause,restart,replay,stepTitle,waypoint,hub,hubLabel,hubVisible,visitHub,standAtShop,approach,shieldCall}
 })()
 
 </script>
@@ -29065,8 +29110,34 @@ list.push(o={rig:robot.rig,wheels:[],lights:robot.lights,robot,crumple:bodywork(
 o.unit=b
 return o
 }
+let arcs
+function taser(m){
+const a=m.walk,v=m.vitals,b=v?.contact
+const age=v?.down?1.7-v.down:1-v?.immune
+if(!a||!b||age>=.26){if(arcs)arcs.visible=false;return}
+if(!arcs){
+const geo=new T.BufferGeometry()
+geo.setAttribute('position',new T.BufferAttribute(new Float32Array(2*9*2*3),3))
+arcs=new T.LineSegments(geo,new T.LineBasicMaterial({color:0x9affff,transparent:true}))
+arcs.frustumCulled=false
+arcs.name='Taser contact'
+glow(arcs,0,0,0,0x40cdff,1.8,.75)
+lot.add(arcs)
+}
+arcs.visible=true
+arcs.position.set(a.x,a.ground+(a.lift||0)+1.1,a.y)
+arcs.material.opacity=1-age/.26
+const line=arcs.geometry.attributes.position
+for(let i=0;i<line.count;i++){
+const k=Math.floor((i%18+1)/2),u=k/9
+const r=Math.sin(Math.PI*u)*.16,phase=k*17+Math.floor(age*32)+(i<18?0:2)
+line.setXYZ(i,(b.x-a.x)*u+r*Math.cos(phase),r*Math.sin(phase),(b.y-a.y)*u+r*Math.sin(phase*4))
+}
+line.needsUpdate=true
+}
 function showResponse(s,cam,t){
 const m=s.world.town,f=m.patrol?.fight,h=f?.party||f?.siege?f:m.heat,impact=h?.after
+taser(m)
 if(laneMarker)laneMarker.arrow.visible=false
 if(stencil||h?.emp||impact)(stencil??=createStencil())(h)
 const used=[0,0,0]
@@ -32998,7 +33069,10 @@ if(s.tenMil&&(e.type==='dodge'||e.type==='win'))engine.speak(e.type)
 if(e.type==='truck'){if(f.mode!=='final'||f.time>11.6)engine.speak('truck');engine.hit(.24,97,.53)}
 if(e.type==='cover')engine.beep(1760,215,.14)
 if(e.type==='pulse')engine.beep(1640,104,.63)
-if(e.type==='jam')engine.beep(314,167,.3)
+if(e.type==='jam'){
+if(f.mode==='street')Pursuit.tase(s.world,e.source)
+engine.beep(314,167,.3)
+}
 if(e.type==='roll'){
 engine.hit(.16,190,.23)
 if(f.counterUntil>f.time)engine.beep(520,1140,.13)
@@ -33084,7 +33158,7 @@ f.siege?missionLabel(6)+' · Last stand  '+f.count+'/15':
 f.mode==='lesson'?'Protect Ten Mil  '+f.count+'/2':
 f.mode==='final'?'Defend shop  '+f.count+'/11':
 Scrap.titles[f.wave]+'   '+f.down+'/'+f.bots.length
-const action=f.stun?'JAM':f.counterUntil>f.time?'COUNTER':f.roll?'ROLL':
+const action=f.stun?street?'TASED':'JAM':f.counterUntil>f.time?'COUNTER':f.roll?'ROLL':
 f.swing?.stage===3?'LAUNCH':f.swing?.stage===2?'BACKHAND':f.warning||(threat?'DODGE!':'')
 $('scrapCombo').textContent=f.power?'Rockets • '+Math.round(s.world.town.walk.lift)+' m • Invincible':
 f.score+' pts'+(f.chain?'  /  ×'+f.chain:'')+(action?'  /  '+action:'')
@@ -33189,13 +33263,53 @@ canvas.addEventListener(type,e=>release(e.pointerId))
 }
 }
 
+function healthStep(m,dt){
+const v=m.vitals??={hp:3,immune:0,heal:0,down:0}
+if(v.down){
+v.down=Math.max(0,v.down-dt)
+if(!v.down){
+clearHeld()
+Pursuit.clear(m)
+m.patrol.fight=m.swap=m.dialog=null
+m.patrol.armed=false
+m.storyGrace=4
+v.hp=3;v.immune=v.heal=0
+s.lookPitch=-.34;s.firstPerson=false
+Campaign.standAtShop()
+engine.beep(523,784,.24)
+say('Back at DieselR  /  Full health',2.6)
+}
+return true
+}
+v.immune=Math.max(0,v.immune-dt)
+if(v.hp<3){
+v.heal-=dt
+if(Pursuit.protectedAt(m,m.walk||m.craft||s.car)){v.hp=3;v.heal=v.immune=0}
+else if(v.heal<=0){
+v.hp++;v.heal=v.hp===3?0:3
+engine.beep(490,720,.14)
+}
+}
+}
+function healthHit(m,before){
+const v=m.vitals
+if(v.hp===before)return false
+engine.beep(1720,100,.19)
+if(!v.down)return false
+clearHeld()
+if(document.pointerLockElement)document.exitPointerLock()
+s.load=0;s.rpm=800
+return true
+}
 function pursuitHud(){
-const m=s.world?.town,h=m?.heat
+const m=s.world?.town,h=m?.heat||{stars:0}
 let panel=$('pursuit')
 const f=m?.patrol?.fight,target=f?.point?.vehicle||f?.guide?.vehicle
+const a=m?.walk,v=a&&!a.god&&!a.sky&&!a.dive&&!a.swim&&(!f||f.mode==='street')&&m.vitals
+$('target').classList.toggle('fit',!!(v&&v.hp===3&&!f&&!h.stars&&!h.banner&&!s.saved&&!s.campaign?.active))
 $('reticle').classList.toggle('locked',!!(target?.police&&!target.disabled&&!m.peace||f?.target&&f?.manual))
 if(s.mode!=='lot'||s.campaign?.active||s.hunt||s.garage||s.atlas||s.saved||m?.craft||m?.race||s.air?.shot>=0||
-m?.arrival||m?.tow||m?.patrol?.ticket||$('workshop').open||!h||!h.stars&&!h.banner){
+m?.arrival||m?.tow||m?.dance||m?.patrol?.ticket||$('workshop').open||!h.stars&&!h.banner&&(!v||!f&&v.hp===3)){
 if(panel)panel.hidden=true
 return
 }
@@ -33206,21 +33320,27 @@ panel.innerHTML='<div><strong></strong><span></span></div><i></i><small></small>
 $('reticle').parentNode.append(panel)
 }
 panel.hidden=false
+panel.classList.toggle('vitals',!!v)
+panel.classList.toggle('critical',v?.hp<=1)
+panel.classList.toggle('down',!!v?.down)
 panel.classList.toggle('armed',!!f)
 panel.classList.toggle('safe',!h.stars||h.cooling)
-panel.classList.toggle('hit',h.clock-h.lastHit<.32)
-panel.style.setProperty('--shield',h.shield+'%')
+panel.classList.toggle('hit',v?v.immune>.68:h.clock-h.lastHit<.32)
+panel.style.setProperty('--shield',(v?v.hp*100/3:h.shield)+'%')
 const stars='★'.repeat(h.stars)+'☆'.repeat((h.stars?h.limit:Pursuit.limit)-h.stars)
-const shield=h.stars?'Shield '+Math.ceil(h.shield):'Clear'
+const shield=v?'Health '+v.hp+'/3':h.stars?'Shield '+Math.ceil(h.shield):'Clear'
 const roadblock=h.banner&&h.text.startsWith('Roadblock ')
-const label=!h.stars||roadblock?h.text:h.hint||h.empHint?h.hint||h.empHint:
+const label=v?.down?'Waking up at DieselR…':v&&h.empHint?h.empHint:
+v&&v.hp<3?(v.immune>.2?'Tased! Move or roll':'Heal +1 in '+Math.ceil(v.heal)+'s'):
+v&&!h.stars&&!h.banner?'Roll to dodge tasers':!h.stars||roadblock?h.text:h.hint||h.empHint?h.hint||h.empHint:
 target?.police?target.disabled?'Patrol disabled':(Pursuit.names[target.type||0]+' · '+Math.ceil(target.integrity??42)+' HP'):
 h.cooling?'Lose ★ in '+(h.cold-h.lost).toFixed(1)+' s':
 h.banner?h.text: h.shield<40?'Shop shield clears stars':'Shop shield or east hills'
 const [row,,info,money]=panel.children
 const stake=h.stars?'At stake $'+Math.floor(h.pot).toLocaleString('en-CA'):''
 if(money.textContent!==stake)money.textContent=stake
-if(row.firstChild.textContent!==stars)row.firstChild.textContent=stars
+const title=v?.down?'TASED OUT':v&&!h.stars?'ON FOOT':stars
+if(row.firstChild.textContent!==title)row.firstChild.textContent=title
 if(row.lastChild.textContent!==shield)row.lastChild.textContent=shield
 if(info.textContent!==label)info.textContent=label
 }
@@ -35714,6 +35834,7 @@ b.onclick=e=>{if(e.detail===0)finish(i)}
 window.addEventListener('keydown',e=>{
 if(Retro.active())return
 if(restartDialog.open||$('invoice').open||$('tuneCard').open)return
+if(s.mode==='lot'&&s.world?.town.vitals?.down)return
 if($('moves').open){
 if(e.key.toLowerCase()==='h'&&!e.repeat)$('moves').close()
 return
@@ -36044,6 +36165,7 @@ say('Blown @ '+p.failed+' RPM  /  Peak '+Math.round(p.hp)+' HP  →  0 HP',7)
 }
 }else if(s.mode==='lot'){
 const c=s.car
+if(healthStep(s.world.town,dt))return
 if(s.world.town.tow){towStep(dt);return}
 if(s.world.town.patrol.ticket){ticketStep(dt);return}
 if(s.air.shot>=0&&(s.air.shot+dt>=Flight.duration||input.gas||input.brake||input.left||input.right||input.hand))follow(false)
@@ -36191,6 +36313,7 @@ s.lastCrash=clock
 s.rpm=craft?850+craft.speed*63:walk?800:c.rpm
 if(!race)s.load=input.gas&&!walk?1:0
 const salvage=walk&&['return','pull'].includes(s.world.town.lakeJob?.phase)&&LakeSwim.near(walk,LakeSwim.remote,18)
+const hp=s.world.town.vitals.hp
 if(walk?.swim){
 if(s.world.town.patrol.fight)holster()
 walk.armed=false
@@ -36206,6 +36329,7 @@ if(contact?.kind==='smash')servoBreak(.75)
 else if(contact?.kind==='bump')engine.hit(.34,150,.18)
 }
 }
+if(healthHit(s.world.town,hp))return
 streetStep(dt)
 if(s.world.snapped){
 s.world.snapped=false;s.restored=clock+1.62
