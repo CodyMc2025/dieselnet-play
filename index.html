@@ -1282,6 +1282,25 @@ border:2px solid #2a1600;outline:2px solid var(--amber);box-shadow:0 4px 20px #0
 .homeRun #lot .row,.ringing :is(#driftTip,#footAction,#quickRocket,#quickGrenade,#quickDrive,#quickMap,#hint){visibility:hidden}
 #objective #pauseRun{min-width:44px;min-height:44px}
 
+/* The lit stretch on Motor Row and the Nitro switch share one cue. */
+.boostCue #objective,.chargingPack #objective{border-color:#6effa6;box-shadow:0 2px 20px #15fc8966;background:#05281cf5}
+.boostCue #objective span,.chargingPack #objective span{color:#b4ffd6;font-weight:800}
+.boostCue #nitro{border-color:white;background:#76ff9f;color:#05172a;box-shadow:0 0 0 3px #0b271d,0 0 22px #43ed92}
+.boostCue #nitro::after{background:white}
+.rampRetry .scene>:not(#view,#game,#objective,.screen),.rampRetry #lot,.rampRetry #lot *{visibility:hidden}
+.rampRetry #objective.retry{
+top:48%;left:50%;transform:translate(-50%,-50%);width:min(92%,410px);max-width:94%;
+display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;padding:16px;
+background:linear-gradient(120deg,#122134fa,#070f1cfa);border:1px solid #536377;
+border-top:3px solid #ffbb4d;box-shadow:0 9px 40px #000b,0 0 0 110vmax #03071463
+}
+.rampRetry #objective>div{grid-column:1/-1}
+.rampRetry #objective.retry b{font-size:clamp(13px,3.25vw,15px);line-height:1.45;color:#ffcb69;white-space:normal}
+.rampRetry #objective.retry span{display:block;margin-top:7px;font-size:clamp(15px,1.4vw,18px)}
+.rampRetry #objective.retry em{color:#96cbda;font:italic 14px/1.25 system-ui}
+.rampRetry #objective.retry button{min-height:46px}
+.rampRetry #objective.retry::after{mask:none;background:#ffbf51;transform-origin:left;transform:scaleX(var(--restart))}
+
 </style>
 <style>
 #logSwitch{min-height:23px;padding:2px 8px;color:var(--ice);font-size:12px}
@@ -23734,7 +23753,26 @@ for(let i=0;i<4;i++)box(arch,sun,0,i*1.5,d*9,.21,.29,.22)
 }
 box(arch,gold,0,6,0,.12,.12,18)
 pool(arch,0,0,8,23,0xffc100,.63,.17)
-const boost=pool(arch,-17,0,30,19,0x00eaff,.92,.19)
+const stripe=parts.texture(512,1024,(c,w,h)=>{
+c.fillStyle='#07734b';c.fillRect(0,0,w,h)
+c.fillStyle='#b1ffca'
+for(const x of [0,w-9])c.fillRect(x,0,9,h)
+for(const y of [0,h-26])c.fillRect(0,y,w,26)
+c.fillStyle='#31ff83'
+for(const y of [26,h-37])c.fillRect(0,y,w,11)
+for(let i=0;i<5;i++){
+const y=70+i*127
+c.beginPath();c.moveTo(56,y+77);c.lineTo(256,y);c.lineTo(456,y+77)
+c.lineWidth=27;c.strokeStyle='#74ffa8';c.stroke()
+}
+c.fillStyle='#052d23';c.fillRect(10,714,492,226)
+c.save();c.translate(256,890);c.scale(1,1.7)
+c.font='italic 900 107px sans-serif';c.fillStyle='#f5fff0';c.textAlign='center'
+c.fillText('NITRO',0,0,433);c.restore()
+})
+const strip=mesh(arch,parts.plane,new T.MeshBasicMaterial({map:stripe}),0,.16,0)
+strip.rotation.set(-Math.PI/2,-Math.PI/2,0,'YXZ')
+const boost=pool(arch,0,0,6,19,0x3aff83,.95,.19)
 const ramps=[group(run),group(run)]
 function deck(g,j){
 const steps=22
@@ -24047,7 +24085,14 @@ const p=phase==='sprint'?{x:227,y:14,yaw:0,r:9}:q.goal
 arch.position.set(p.x,District.ground(p.x,p.y),p.y)
 arch.rotation.y=-p.yaw
 arch.scale.z=Math.min(1,p.r/9)
-boost.visible=p.turn==='Ramp'&&q.ready
+strip.visible=!!p.zone
+boost.visible=strip.visible&&q.ready
+if(strip.visible){
+const {start,end}=p.zone
+strip.position.x=-(start+end)/2
+strip.scale.set(18,start-end,1)
+boost.position.x=-start
+}
 }
 if(run.visible&&!ramps[0].children.length)s.world.town.ramps.forEach((j,i)=>deck(ramps[i],j))
 if(night.visible){
@@ -24574,6 +24619,7 @@ return q.lost>5?'lost':event
 const show=(m,q)=>(node?require('./bucket.js'):Bucket).start(q,wreck().pad)
 const perform=(...args)=>(node?require('./bucket.js'):Bucket).step(...args)
 const E=0,W=Math.PI,S=W/2,N=-S
+const boostZone={start:46,end:11}
 function route(m,q,c){
 closeRoads(m)
 q.gates=[]
@@ -24581,6 +24627,7 @@ let prev=c,metres=0,i=0
 function gate(x,y,yaw,turn,r=14){
 metres+=dist(prev,{x,y})
 prev={x,y,yaw,turn,r,metres}
+if(turn==='Ramp')prev.zone=boostZone
 q.gates.push(prev)
 }
 function pass(x,y,yaw,side){
@@ -24625,22 +24672,30 @@ if(!q.flash&&q.gates.length===5&&d<119){q.flash=true;return 'storm'}
 if(q.phase==='launch'){
 const held=!!input.nitro
 if(g.turn==='Ramp'){
-q.ready=d<32&&ax>0
-if(held&&!q.held)q.earlyBoost=!q.ready
-if(!held)q.primed=false
-else if(!q.held&&q.ready)q.primed=true
+const {start,end}=g.zone
+const lane=Math.abs((g.x-c.x)*Math.sin(g.yaw)-(g.y-c.y)*Math.cos(g.yaw))<=g.r+1e-8
+q.ready=ax<=start&&ax>=end&&lane&&!q.weak
+if(held&&!q.held){
+q.earlyBoost=ax>start
+if(q.ready)q.primed=true
+}
+if(input.brake||q.weak||ax>start||!lane)q.primed=false
 const j=c.summitJump
 if(j?.flying&&d<7&&Math.abs(j.x-g.x)<2&&!q.weak){
 if(q.primed&&c.boosting&&c.speed>21){
-q.done++;q.primed=false
+q.done++;q.primed=q.ready=q.earlyBoost=false;q.held=held
 q.gates.shift();q.goal=q.gates[0]
 return q.done===1?'saved':'won'
 }else{
-j.vz*=.25;q.weak=true
+j.vz*=.25;q.weak=true;q.slow=c.speed<=21;q.ready=q.primed=false
 }
 }
-if(q.weak)return j?.flying?undefined:'Weak charge. Hold Nitro when the ramp lights up.'
-if(ax<-4)return 'Missed ramp. Follow the gate.'
+if(q.weak){
+if(j?.flying)return
+if(q.slow)return 'Too slow. Keep Gas down through the ramp.'
+return q.earlyBoost?'Too early. Tap Nitro between the green lines.':'Weak charge. Tap Nitro between the green lines.'
+}
+if(ax<-4)return 'Missed ramp. Aim between the green lines.'
 }
 q.held=held
 if(g.turn==='Ramp')return
@@ -24691,7 +24746,7 @@ return lines[key][i]
 function loss(book,q,c,tune,reason){
 book.losses=(book.losses||0)+1
 const road=['haul','launch','blackout','turrets','chase','run','sprint'].includes(q.phase)
-const key=book.losses===3?'Third':q.phase==='launch'&&q.earlyBoost&&/charge/i.test(reason)?'Early':
+const key=book.losses===3?'Third':q.phase==='launch'&&q.earlyBoost&&(q.weak||/charge/i.test(reason))?'Early':
 q.phase==='launch'&&/ramp|charge/i.test(reason)?'Ramp':
 road&&c.damage>=45?'Damage':road&&tune===2&&c.damage>(q.boltDamage||0)?'Crash':
 road&&q.cooked?'Hot':road&&tune===0?'Stock':
@@ -25162,7 +25217,7 @@ chapter(n)
 card.showModal()
 $('map'+s.tune).focus()
 }
-function chapter(n){
+function chapter(n,retryRamp=false){
 const previous=Upgrades.story.run
 elapsed=0
 if(savedStep&&previous?.n===n){
@@ -25189,7 +25244,8 @@ const half=savedStep==='ramp2',q=road(2,'launch',half?74:302,-1)
 if(half){s.car.y=-128;checkpoint(2,'ramp2')}
 q.done=half?1:0
 Missions.route(s.world.town,q,s.car)
-if(!half)play('pack')
+if(!half&&!retryRamp)play('pack')
+if(retryRamp||half)q.said=new Set(['launch0'])
 }
 if(n===3){
 const q=road(3,'blackout',272,-1,5)
@@ -25490,6 +25546,11 @@ return q.roast
 }
 function retry(q,reason){
 failure(q,reason)
+if(q.phase==='launch'){
+Object.assign(s.car,{vx:0,vy:0,speed:0,spin:0,boosting:false,surge:0,rpm:800})
+s.load=s.boost=0;s.rpm=800
+q.restartIn=3
+}
 clearHeld();endCall(s.world.town);q.phase='retry';q.reason=reason
 engine.hit(.38,80,.38)
 }
@@ -25503,7 +25564,7 @@ return
 if(q.phase==='retry'){
 q.roast=''
 engine.stopLine()
-chapter(q.chapter)
+chapter(q.chapter,q.chapter===2)
 }else if(q.phase==='link'&&Math.abs(s.car.x)<14&&Math.abs(s.car.y-14)<10){
 defend(0)
 }else if(q.phase==='glow')say('Wait for the amber light to go out, then hold Gas')
@@ -25576,7 +25637,10 @@ if(q.phase==='fight'){
 if(m.patrol.fight?.chapter)chat(q,m.patrol.fight)
 return false
 }
-if(q.phase==='retry')return true
+if(q.phase==='retry'){
+if(q.restartIn!=null&&(q.restartIn-=dt)<=0)action()
+return true
+}
 if(q.phase==='ignition'){q.time+=dt;lightTown(q,dt,input);return true}
 if(q.phase==='phone'){
 q.time+=dt
@@ -25605,7 +25669,9 @@ if(event==='taught')play(event)
 break
 }
 case 'launch':case 'blackout':case 'run':{
+const wasReady=q.ready
 const event=Missions.race(q,c,input,dt)
+if(q.phase==='launch'&&!wasReady&&q.ready)engine.beep(540,970,.18)
 if(event==='saved'){checkpoint(2,'ramp2');engine.beep(680,1400,.28)}
 else if(event==='storm')play(event)
 else if(event==='won'){
@@ -25703,7 +25769,7 @@ q.seconds=3;say('Try again! Hold gas + nitro together.',1.7)
 }
 break
 }
-return !!q.shot
+return !!q.shot||q.phase==='retry'
 }
 function steam(q,c){
 if(q.quit<(q.puff||0))return
@@ -25755,8 +25821,16 @@ if(q.phase==='haul')return [q.quit!=null?'She quit. Too much load for this hill.
 if(q.goal&&q.phase!=='sprint'){
 const {turn,x,y}=q.goal,a=s.car,d=Math.ceil(District.distance(a,q.goal))
 const off=Math.cos(Math.atan2(y-a.y,x-a.x)-a.yaw)<.78
+if(q.phase==='launch'&&turn==='Ramp'){
+const key=typeof matchMedia==='function'&&!matchMedia('(any-pointer:coarse)').matches?'Shift':'Nitro'
+const ax=(x-a.x)*Math.cos(q.goal.yaw)+(y-a.y)*Math.sin(q.goal.yaw)
+const {start,end}=q.goal.zone
+const tip=q.weak?'Weak charge':off?route():q.primed?'Boost locked • Keep Gas down':
+ax<end?'Outside boost zone':q.held?'Release '+key+' • Tap on green':q.ready?'NITRO NOW!  /  '+key:
+ax<=start?'Line up with the green strip':'Gas • '+key+' in '+Math.ceil(ax-start)+' m • Green zone'
+return ['Pack '+(q.done*50)+'% • '+tip]
+}
 const hint=off?'Turn now • '+route():
-turn==='Ramp'?(q.weak?'Weak charge':q.primed?'Hold Nitro!':q.held?'Release Nitro':q.ready?'NITRO NOW!':'Gas • Wait for Nitro')+' • '+d+' m':
 turn==='Pass'?'Dodge • '+route():turn==='Finish'?'Finish • '+route():
 (d<50?'Brake • ':q.phase==='blackout'?'Nitro • ':'')+turn+' in '+d+' m'
 if(q.phase==='launch')return ['Pack '+(q.done*50+(q.weak?10:0))+'% • '+hint]
@@ -25778,6 +25852,10 @@ film.hidden=!a
 bar.hidden=!q?.active||!!a||!!(s.garage||s.atlas||s.hunt||menuOpen())
 document.body.classList.toggle('rolling',!!a)
 document.body.classList.toggle('onRun',!bar.hidden)
+const launch=!bar.hidden&&q.phase==='launch'&&q.goal?.turn==='Ramp'
+document.body.classList.toggle('boostCue',!!(launch&&q.ready&&!q.primed&&!q.held))
+document.body.classList.toggle('chargingPack',!!(launch&&q.primed))
+document.body.classList.toggle('rampRetry',!bar.hidden&&q.phase==='retry'&&q.restartIn!=null)
 document.body.classList.toggle('bucketNight',!bar.hidden&&q.phase==='show')
 document.body.classList.toggle('homeRun',!bar.hidden&&[10,8,6].includes(q.chapter))
 document.body.classList.toggle('ringing',!bar.hidden&&['phone','ignition'].includes(q.phase))
@@ -25834,6 +25912,10 @@ bar.classList?.toggle('debate',!!d)
 bar.classList?.toggle('retry',q.phase==='retry')
 if(d)bar.style.setProperty('--argument',d.progress*100+'%')
 bar.querySelector('b').textContent=['ignition','phone'].includes(q.phase)?'06:16  /  DieselR':d?'Let them talk':missionNumber(q.chapter)+' / '+storyOrder.length+'   '+name
+if(q.phase==='retry'&&q.restartIn!=null){
+bar.querySelector('b').textContent='FAILED  /  Ramp '+(q.done+1)+'  /  Restarting in '+Math.ceil(q.restartIn)
+bar.style.setProperty('--restart',q.restartIn/3)
+}
 bar.style.setProperty('--chapter',missionNumber(q.chapter))
 const aside=bar.querySelector('em')
 aside.hidden=!q.roast||Upgrades.story.roast===false
@@ -35041,8 +35123,9 @@ const {walk,craft,race}=s.world.town
 const ride=craft||c
 const eligible=race?race.phase==='live'&&race.you.rt!==null&&!race.you.et:
 !!craft||!walk&&!c.push&&!c.hop&&!c.airborne&&!c.summitJump?.flying&&!c.rollout
-const wait=s.campaign?.active&&s.campaign.phase==='launch'&&!s.campaign.primed
-if(Nitro.step(ride,input,dt,eligible&&!wait))engine.hit(.22,695,.31)
+const launch=s.campaign?.active&&s.campaign.phase==='launch'
+const throttle=launch&&s.campaign.primed?{nitro:true,brake:input.brake}:input
+if(Nitro.step(ride,throttle,dt,eligible&&(!launch||s.campaign.primed)))engine.hit(.22,695,.31)
 if(race){
 race.you.boosting=c.boosting
 stripStep(race,c,t,dt)
@@ -35737,7 +35820,7 @@ if(!document.hidden){
 advance(elapsed)
 const show=s.mode==='lot'&&!s.garage&&s.world.drift?.show
 const rev=show?Math.min(1,.34+show.time*.48)*Math.max(0,1-show.bot.age):0
-const paused=menuOpen()||!!s.campaign?.shot
+const paused=menuOpen()||!!s.campaign?.shot||!!(s.campaign?.active&&s.campaign.phase==='retry')
 engine.mix(show?800+rev*2360:s.rpm,show?rev:s.load,s.boost,s.tune,s.mode==='lot'&&!s.hunt?Math.max(.62*rev,s.car.slip,s.car.burn):0,
 s.mode==='lot',s.mode==='room'&&s.fight.mode!=='truck',s.air,s.car,s.car.yaw+s.orbit,s.mode==='lot'&&!s.hunt?s.world.town:null,paused)
 thunder.frame(s,paused)
