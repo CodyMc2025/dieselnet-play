@@ -7020,7 +7020,6 @@ const rocks=[[327,26],[392,46],[463,1],[551,9]].map(([x,y])=>({x,y,w:5,d:6,h:2.4
 const blocks=[]
 function block(x,y,w,d,h,name=''){blocks.push({x,y,w,d,h,name})}
 block(-88,-12,26,126,9);block(-12,-101.5,113,19,9)
-block(58.5,-19,5,24,6)
 for(const [x,y,w,d,h,n] of [
 [61,-54,18,44,16,'APEX'],[119,-45,34,46,12,'TURBO LAB'],[116,48,35,22,9,'PIT STOP'],
 [60,43,17,25,7,'AFTERSHIFT'],[119,-97,38,24,23,'NORTH STAR'],
@@ -8091,6 +8090,7 @@ const robots=()=>typeof module!=='undefined'?require('./robots.js'):Robots
 const cap=192, radius=1.1, offsets=[1.79,0,-1.79]
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
 const outline=[[-65,-82],[45,-82],[45,44],[-25,64],[-65,64]]
+const east={x:36,lip:17,y:-26,width:6,height:7.82,runup:67}
 const panelHeight=.9
 const perimeter=outline.map(([x,y],i)=>{
 const [bx,by]=outline[(i+1)%outline.length],len=Math.hypot(bx-x,by-y)
@@ -8099,6 +8099,7 @@ const panels=[]
 for(let j=0;j<n;j++){
 const u=(j+.5)*width
 if(town.open(i,u,len))continue
+if(i===1&&Math.abs(y+u*ty-east.y)<(east.width+width)/2)continue
 panels.push({u,x:x+u*tx,y:y+u*ty,w:width,d:.56,id:j*outline.length+i,red:j%3===0,lamp:j%8===0})
 }
 return {x,y,tx,ty,angle:-Math.atan2(ty,tx),panels}
@@ -8345,7 +8346,6 @@ const along=(a.vx*Math.cos(a.yaw)+a.vy*Math.sin(a.yaw))/speed
 const pitch=clamp(Math.atan2(along*a.vh,speed)*.68,-.68,.68)
 a.pitch+=(pitch+(a.rampTrim||0)-a.pitch)*(1-Math.exp(-dt*4))
 }
-const east={x:36,lip:17,y:-26,width:6,height:7.82}
 const eastWall=buildings[0][0]+buildings[0][2]/2
 const shopTiles=plan.roofs.filter(p=>p.kind==='roof'&&p.building<buildings.length)
 function roofHeight(w,x,y){
@@ -8717,13 +8717,15 @@ structure.wallRubble(w.site,p,edge.angle,a)
 }
 function lotImpact(w,edge,a,h){
 const normal=-(a.vx*h.nx+a.vy*h.ny),power=normal*impactScale(a,h)
-if(power<13){strike(w,a,h);return}
+const front=(h.x-a.x)*Math.cos(a.yaw)+(h.y-a.y)*Math.sin(a.yaw)
+const threshold=front>1.3?7:10
+if(power<threshold){strike(w,a,h);return}
 const side=Math.abs(edge.tx*a.vx+edge.ty*a.vy)
-const reach=Math.min(4.6,1.8+.11*(power-13)+1.7*side/Math.max(normal,1))
+const reach=Math.min(4.6,1.8+.11*(power-threshold)+1.7*side/Math.max(normal,1))
 for(const p of edge.panels){
 if(!w.gaps.has(p.id)&&Math.abs(p.u-h.u)<p.w/2+reach)smashPanel(w,edge,p,a)
 }
-const impulse=normal*.42/Math.max(.8,a.spec?.mass||1)
+const impulse=normal*.28/Math.max(.8,a.spec?.mass||1)
 damage(w,a,h.x,h.y,impulse)
 a.vx+=h.nx*impulse;a.vy+=h.ny*impulse
 if(a===w.bodies[0])w.shake=Math.max(w.shake,Math.min(.82,power/42))
@@ -12113,6 +12115,7 @@ if(h.arc>0&&h.arc<1&&c.bot)
 dot({x:h.x+(c.bot.x-h.x)*h.arc,y:h.y+(c.bot.y-h.y)*h.arc},'#ffd754',.29)
 }
 const e=Wreck.east
+line([{x:e.runup,y:e.y},{x:e.x,y:e.y}],'#328a96',.62)
 line([{x:e.x,y:e.y},{x:e.lip,y:e.y}],'#57efff',.78)
 const x4=m.craft?.id==='quad'?m.craft:D.port
 g.save();g.translate(x4.x,x4.y);g.rotate(x4.yaw)
@@ -12793,6 +12796,9 @@ const e=Wreck.east
 ctx.fillStyle='#171c27';ctx.strokeStyle='#57faff';ctx.lineWidth=.55
 ctx.fillRect(e.lip,e.y-e.width/2,e.x-e.lip,e.width)
 ctx.strokeRect(e.lip,e.y-e.width/2,e.x-e.lip,e.width)
+for(let x=e.x+3;x<e.runup;x+=5){
+ctx.beginPath();ctx.moveTo(x+.6,e.y-1.8);ctx.lineTo(x-.6,e.y);ctx.lineTo(x+.6,e.y+1.8);ctx.stroke()
+}
 for(let x=e.x-2;x>e.lip;x-=4){
 ctx.beginPath();ctx.moveTo(x,e.y-2);ctx.lineTo(x-1.4,e.y);ctx.lineTo(x,e.y+2);ctx.stroke()
 }
@@ -20328,8 +20334,8 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     batch(room)
     return room
   }
-  for(const [i,b] of D.blocks.entries()){
-    if(!b.name)continue
+  for(const [index,b] of Wreck.streets.entries()){
+    const i=index+3 // Preserve the original venue palette independently of street obstacles.
     const {x,y:z,w,d,h}=b,p=group(scene,x,0,z),light=[pink,ice,red,gold,mint][i%5]
     const interior=venues[b.name]?furnish(p,b):null
     buildings.push({p,b,interior})
@@ -29351,13 +29357,17 @@ deck.remove(panel)
 const [cx,,width,,height]=Wreck.buildings[0],gap=e.lip-(cx+width/2)
 const bridge=box(deck,steel,e.lip-gap/2,(height+e.height)/2-.09,e.y,Math.hypot(gap,height-e.height),.18,e.width)
 bridge.rotation.z=-Math.atan2(height-e.height,gap)
+for(let x=e.x+3;x<e.runup;x+=5)for(const side of [-1,1]){
+box(deck,cyan,x,.059,e.y+side*(e.width/2-.1),3,.018,.13)
+box(deck,bright,x,.061,e.y+side*.91,.23,.018,2.16).rotation.y=side*.57
+}
 batch(deck)
 const town=group(lot)
 const frost=basic(0xabe0ff),amber=basic(0xffac5a)
-for(const [i,b] of District.blocks.entries()){
-if(!b.name)continue
+for(const [index,b] of Wreck.streets.entries()){
+const i=index+3 // Same venue palette as the daytime facades.
 const bank=group(town)
-bank.userData.id=Wreck.streets.indexOf(b)
+bank.userData.id=index
 for(const d of [-1,1]){
 for(let j=-b.w/2+1.7;j<b.w/2;j+=3.2){
 for(let y=4;y<b.h-1;y+=3.1){
