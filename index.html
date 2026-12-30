@@ -1661,6 +1661,8 @@ position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
 background:linear-gradient(#04061a40,#09031a78,#04061a80)
 }
 #retroResult{font:clamp(12px,2.5vw,19px)/1.4 var(--pixel);text-align:center;text-transform:uppercase;text-shadow:0 2px 3px #000}
+#retroSay{margin:-4px 0 0;max-width:86%;color:#ffd771;text-align:center;font:clamp(12px,2.3vw,17px)/1.3 Arial,sans-serif;text-shadow:0 1px 3px #000}
+#retroCard:has(#retroSay:not([hidden])){background:#04061ac4}
 #retro #retroStart{color:#0f0d24;min-width:139px;font-size:16px;min-height:44px;background:var(--game);box-shadow:0 4px #050416;border:none}
 .retro-status{height:47px;color:#d0d7ef}
 #retroStatus{font-size:12px;color:#dfe5fa}
@@ -2244,6 +2246,10 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
 #snowButtons button:last-child{height:73px;width:73px}
 }
 
+#passage{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff6ff,#8a3bff 45%,#120a34)}
+#passage.go{animation:passage .55s ease-out}
+@keyframes passage{0%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#passage{background:#120a34}}
 .snowStick{background:#0b213a99;border:2px solid #def6ff99;border-radius:50%;touch-action:none}
 .snowStick b{display:block;width:48%;height:48%;position:absolute;top:26%;left:26%;background:#ecfaffcf;border:2px solid #fff;border-radius:50%;transform:translate(var(--dx,0),var(--dy,0))}
 .snowStick i{position:absolute;top:48%;left:3%;height:4%;width:12%;background:white;transform-origin:390%}
@@ -2261,6 +2267,17 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
 @media(min-width:651px) and (max-height:510px){
 #atlas #districtOptions #snowMap{position:absolute;bottom:20px;left:8px;max-width:114px;min-height:46px;white-space:normal;font-size:12px}
 }
+
+#snowRecap{white-space:pre-line;line-height:1.5!important}
+#snowMedal{display:block;font:italic 950 16px system-ui;text-transform:uppercase;color:#9fb4c9}
+#snowMedal[data-medal="1"]{color:#e59a5c}#snowMedal[data-medal="2"]{color:#dfeaf5}#snowMedal[data-medal="3"]{color:#ffd34d}
+#snowWord{position:absolute;top:58px;left:14px;display:flex;gap:3px;font:italic 1000 17px system-ui}
+#snowWord i{width:22px;padding:3px 0;text-align:center;background:#0a1428b0;color:#6d8199}
+#snowWord i.got{background:#ffd34d;color:#141b2b}
+#snowCombo{position:absolute;top:92px;left:14px;font:italic 1000 34px/1.1 system-ui;color:#ffd34d;text-shadow:0 2px 5px #000}
+#snowCombo::after{content:'';display:block;height:4px;width:64px;background:#ffd34d;transform-origin:left;transform:scaleX(var(--left,1))}
+@media(max-width:570px){#snowWord{top:108px;font-size:15px}#snowWord i{width:19px}#snowCombo{top:140px;font-size:28px}#snowRead{top:22%!important}}
+@media(max-height:520px) and (min-width:571px){#snowCombo{font-size:28px}#snowRead{left:58%!important;max-width:56%!important}}
 
 </style>
 </head>
@@ -2312,6 +2329,7 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
 </aside>
 <div class="scene">
   <button id="snowEnter" hidden>Ski + Snowboard <kbd>Enter</kbd></button>
+  <div id="passage" aria-hidden="true"></div>
   <div id="snowHud" hidden>
     <button id="snowExit">Exit ×</button>
     <section id="snowPick">
@@ -2320,15 +2338,15 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
       <div id="snowLines"><button>01 Rollers</button><button>02 Rail yard</button><button>03 Big air</button></div>
       <small id="snowAbout"></small>
       <button id="snowStart">Drop in</button>
-      <small>Ramps launch you. Release Jump at the lip for extra lift.<br>In the air, steer to spin, tilt up or down to flip. Release to land.</small>
+      <small>Ramps launch you. Release Jump at the lip for extra lift.<br>In the air, steer to spin, tilt up or down to flip. Release to land.<br>Link tricks for a combo. Collect D I E S E L.</small>
     </section>
     <div id="snowRide" hidden>
-      <div id="snowTools"><button id="snowSelect">Lines</button><button id="snowReset">Restart</button></div>
-      <div id="snowStats"></div><div id="snowRead"><b id="snowCall"></b><small id="snowTip"></small></div><div id="snowProgress"></div>
+      <div id="snowTools"><button id="snowMusic" aria-label="Music">♪</button><button id="snowSelect">Lines</button><button id="snowReset">Restart</button></div>
+      <div id="snowStats"></div><div id="snowWord" aria-hidden="true"></div><div id="snowCombo" hidden></div><div id="snowRead"><b id="snowCall"></b><small id="snowTip"></small></div><div id="snowProgress"></div>
       <div class="snowStick" role="group" aria-label="Carve, tuck or brake. Spin or flip in the air."><i></i><i></i><i></i><i></i><b></b></div>
       <div id="snowButtons"><button data-hold="grab">Grab<span>SHIFT</span></button><button data-hold="pop">Jump<span>SPACE</span></button></div>
     </div>
-    <section id="snowEnd" hidden><h2 id="snowPoints"></h2><small id="snowRecap"></small><div><button id="snowAgain">Ride again</button><button id="snowChange">Change line</button></div></section>
+    <section id="snowEnd" hidden><b id="snowMedal"></b><h2 id="snowPoints"></h2><small id="snowRecap"></small><div><button id="snowAgain">Ride again</button><button id="snowChange">Change line</button></div></section>
   </div>
   <div id="cinema" hidden>
     <strong></strong><small></small><button id="cutSkip">Skip <kbd>Enter</kbd></button>
@@ -7179,9 +7197,17 @@ return h
 }
 const ground=(x,d)=> (typeof module!=='undefined'?require('./district.js'):District).ground(x,top-d)+.12
 const tau=2*Math.PI
+const word='DIESEL'
+const letters=lanes.map((lane,i)=>{
+const all=jumps.filter(f=>f.i===i).map(f=>({x:f.x,d:f.d+5,up:f.h+1.6}))
+if(i===1)for(const r of rails)all.push({x:r.x,d:(r.start+r.end)/2,up:railHeight(r,(r.start+r.end)/2)+1.1})
+for(const [d,dx] of [[[199,4]],[[199,4]],[[60,-4],[121,4],[186,-4]]][i])all.push({x:lane+dx,d,up:1.1})
+return all.sort((a,b)=>a.d-b.d).map((a,n)=>({...a,z:0,c:word[n]}))
+})
+const medals=[[1500,2800,5000],[1700,3000,5500],[1100,2800,6000]]
 function create(i=0,board=false){
 return {i,board,x:lanes[i],d:0,z:ground(lanes[i],0),v:5,dx:0,vy:0,bank:0,t:0,
-score:0,landed:0,falls:0,spin:0,flip:0,crouch:0,grab:0,air:0,down:0,
+score:0,landed:0,falls:0,combo:0,top:0,chain:0,last:'',got:[],edge:0,boost:0,sv:0,fv:0,clean:false,medal:0,spin:0,flip:0,crouch:0,grab:0,air:0,down:0,
 flash:'',timer:0,previous:false,pop:0,jump:0}
 }
 function notify(p,msg,sec=1.15){p.flash=msg;p.timer=sec}
@@ -7192,25 +7218,35 @@ p.wasGas=p.forward;p.wasTurn=p.turn
 }
 function trick(p,landing){
 const n=Math.round(p.spin/Math.PI),k=Math.round(p.flip/tau)
-const title=[]
+const title=[],sharp=Math.max(Math.abs(p.spin-n*Math.PI)/1.25,Math.abs(p.flip-k*tau)/1.21)
 if(k)title.push((Math.abs(k)>1?'Double ':'')+(p.offAxis?'Cork':k<0?'Backflip':'Frontflip'))
 if(n)title.push(Math.abs(n)*180+'°')
 if(p.grabTime>.12)title.push(p.board?'Indy':'Cross grab')
 if(!landing)return title.join(' · ')||'Air'
-const bad=Math.abs(p.spin-n*Math.PI)>.99||Math.abs(p.flip-k*tau)>1.21
+const bad=Math.abs(p.spin-n*Math.PI)>1.25||Math.abs(p.flip-k*tau)>1.21
 if(bad){
-p.falls++;p.down=.86;p.v*=.43;p.dx*=.25
+p.falls++;p.combo=0;p.last='';p.clean=false;p.down=.86;p.v*=.43;p.dx*=.25
 notify(p,'Bail! Let go sooner to level out.',1.5)
 }else{
 const points=Math.round((p.d-p.start)*3)+Math.abs(n)*70+Math.abs(k)*240+
 (p.grabTime>.12?90:0)+(p.offAxis&&k&&n?180:0)
-p.score+=points;p.landed++
-notify(p,(title.join(' · ')||Math.round(p.d-p.start)+' m air')+'   +'+points)
+const did=title.join(' · '),again=did&&did===p.last
+p.landed++;p.clean=!!did&&sharp<.22
+if(p.clean){p.v=Math.min(23,p.v+2.4);p.boost++}
+else if(sharp>.6)p.v*=.8
+if(did)link(p)
+const total=Math.round(points*(did?gain(p):1)*(p.clean?1.25:1)*(again?.6:1))
+if(did)p.last=did
+p.score+=total
+notify(p,(p.clean?'Stomped! ':sharp>.6?'Sketchy. ':'')+(did||Math.round(p.d-p.start)+' m air')+(again?' again':'')+'   +'+total+(p.combo>1?'   ×'+gain(p):''),1.6)
 }
-p.spin=p.flip=p.air=p.grab=p.vy=0;p.squash=1
+p.sv=p.fv=0;p.spin=p.flip=p.air=p.grab=p.vy=0;p.squash=1
 }
+function link(p){p.combo=Math.min(7,p.combo+1);p.chain=4;p.top=Math.max(p.top,p.combo)}
+const gain=p=>(p.combo+1)/2
 function step(p,u,dt){
 if(p.done)return
+if(!p.air&&!p.rail&&p.combo&&(p.chain-=dt)<=0){p.combo=0;p.last=''}
 p.timer-=dt;p.t+=dt;p.down=Math.max(0,p.down-dt);p.squash=Math.max(0,(p.squash||0)-dt*3.8)
 const turn=p.down?0:(+u.right||0)-(+u.left||0),fwd=p.down?0:(+u.gas||0)-(+u.brake||0)
 p.turn=turn;p.forward=fwd
@@ -7220,7 +7256,12 @@ p.crouch=u.hand?Math.min(1,p.crouch+dt*2.6):Math.max(0,p.crouch-dt*3)
 p.pop=Math.max(0,p.pop-dt)
 if(p.previous&&!u.hand&&!p.down)p.pop=.21
 const speed=p.down?5:fwd<0?6:fwd>0?19:p.board?14.7:15.3
-p.v+=(speed-p.v)*(1-Math.exp(-dt*(fwd<0?4:1.55)))
+if(turn&&Math.abs(p.bank)>.6)p.edge=Math.min(1,p.edge+dt*1.5)
+else if(!turn&&p.edge){
+if(p.edge>.55&&!p.down){p.v=Math.min(21,p.v+1.7*p.edge);p.boost++}
+p.edge=0
+}
+p.v+=(speed-Math.abs(turn)*1.1-p.v)*(1-Math.exp(-dt*(fwd<0?4:1.55)))
 const side=(p.board?9:10)*turn
 p.dx+=(side-p.dx)*(1-Math.exp(-dt*(p.board?4.7:6.5)))
 p.bank+=(turn-p.bank)*(1-Math.exp(-dt*7))
@@ -7229,8 +7270,10 @@ if(fwd!==p.wasGas)p.wasGas=0
 if(turn!==p.wasTurn)p.wasTurn=0
 const spin=p.wasTurn?0:turn,flip=p.wasGas?0:fwd
 const settle=(a,unit)=>a+(Math.round(a/unit)*unit-a)*(1-Math.exp(-dt*8))
-p.spin=spin?p.spin+dt*spin*8.65:settle(p.spin,Math.PI)
-p.flip=flip?p.flip+dt*flip*5.98:settle(p.flip,tau)
+const wind=1-Math.exp(-dt*16),tuck=1+.05*p.grab
+p.sv+=(spin*8.65*tuck-p.sv)*wind;p.fv+=(flip*5.98*tuck-p.fv)*wind
+p.spin=spin?p.spin+dt*p.sv:settle(p.spin,Math.PI)
+p.flip=flip?p.flip+dt*p.fv:settle(p.flip,tau)
 if(flip&&spin)p.offAxis=true
 p.grab+=((u.sprint?1:0)-p.grab)*(1-Math.exp(-dt*12))
 if(u.sprint)p.grabTime+=dt
@@ -7249,14 +7292,18 @@ else p.z=Math.max(p.z,z)
 }else{
 const rail=p.rail
 if(rail&&(p.d>=rail.end||p.pop||Math.abs(turn)>.8&&p.d>rail.start+2)){
-p.rail=null;p.score+=Math.round((p.d-rail.start)*9)
-notify(p,rail.name+'   +'+Math.round((p.d-rail.start)*9))
+link(p)
+const total=Math.round(((p.d-rail.start)*9+(p.press||0)*110)*gain(p))
+p.rail=null;p.score+=total
+notify(p,(p.press>.2?'Press · ':'')+rail.name+'   +'+total+(p.combo>1?'   ×'+gain(p):''))
 flight(p,p.pop?1:-.6*p.v)
 }
 if(!p.air&&!p.down&&!p.rail){
-for(const f of rails)if(old<f.start&&p.d>=f.start&&Math.abs(p.x-f.x)<f.w/2+1.55)p.rail=f
+for(const f of rails)if(old<f.start&&p.d>=f.start&&Math.abs(p.x-f.x)<f.w/2+1.55){p.rail=f;p.press=0}
 }
 if(p.rail){
+if(u.sprint)p.press+=dt
+p.grab+=((u.sprint?.5:0)-p.grab)*(1-Math.exp(-dt*12))
 p.x+=(p.rail.x-p.x)*(1-Math.exp(-dt*18));p.dx=0
 p.z=ground(p.x,p.d)+railHeight(p.rail,p.d);p.bank=0
 }else if(!p.air){
@@ -7269,7 +7316,15 @@ flight(p,lift-.56*p.v)
 }
 }
 }
+letters[p.i].forEach((a,n)=>{
+if(p.got.includes(n)||Math.abs(a.d-p.d)>2.4||Math.abs(a.x-p.x)>2.5)return
+if(Math.abs(ground(a.x,a.d)+a.up-p.z-.8)>3.3)return
+p.got.push(n);p.score+=60
+if(p.got.length===6){p.score+=1000;notify(p,'D I E S E L   +1000',2)}
+else notify(p,'Letter '+a.c+'   +60')
+})
 if(p.d>=end){
+p.medal=medals[p.i].filter(n=>p.score>=n).length
 p.done=true;p.dx=p.v=p.spin=p.flip=p.air=p.bank=0;p.z=ground(p.x,p.d)
 }
 }
@@ -7297,7 +7352,7 @@ tick(1/60)
 }
 return {riders,tick}
 }
-return {top,end,road,lanes,names,colors,grade,relief,onRoad,near,access,ground,jumps,rails,railHeight,create,step,guests,trick}
+return {top,end,road,lanes,names,colors,grade,relief,onRoad,near,access,ground,letters,word,medals,gain,jumps,rails,railHeight,create,step,guests,trick}
 })()
 if(typeof module!=='undefined')module.exports=SnowPark
 
@@ -9657,6 +9712,8 @@ if(p.h<=1.25||w.broken.has(i)||aimed&&p.kind==='glass'&&p.x===chatter.door.x)ret
 if(w.claimed.has(i))p.empty.forEach(q=>test(q,0,p.h))
 else test(p)
 })
+if(typeof Retro!=='undefined'&&Math.hypot(a.x-60,a.y-60)<130)for(const c of Retro.furniture)
+if(Retro.stands(w.site,c))test({x:c.x,y:c.y,w:c.w||1.1,d:c.d||1.1},0,c.w?1.5:2.5)
 function car(p){
 const c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw))
 const was=t
@@ -9702,6 +9759,27 @@ break
 }
 }
 }
+function smashGames(w,x,y,r,power,vx,vy){
+const hits=Retro.smash(w,x,y,r,power,vx,vy)
+for(const {c,done} of hits){
+const color=parseInt(c.color.slice(1),16)
+scatter(w,c.x,c.y,2,vx,vy,color,done?12:3,'steel')
+scatter(w,c.x,c.y,1.8,vx,vy,0xbfefff,done?18:7,'glass')
+w.shake=Math.max(w.shake,done?.3:.12)
+}
+return hits
+}
+function driveThroughGames(w){
+for(const a of w.bodies){
+const v=Math.hypot(a.vx||0,a.vy||0)
+if(v<2.5||a.height>2||Math.abs(a.x-60)>140||Math.abs(a.y-80)>120)continue
+const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+for(const u of [1.6,0,-1.6]){
+const n=smashGames(w,a.x+u*c,a.y+u*s,1.05,1,a.vx,a.vy).length
+if(n){const drag=.93**n;a.vx*=drag;a.vy*=drag}
+}
+}
+}
 const chaos=()=>typeof module!=='undefined'?require('./chaos.js'):Chaos
 function blast(w,from,{x,y,radius:r,tool,vehicle,height,quiet}){
 const heat=typeof module!=='undefined'?require('./heat.js'):Pursuit
@@ -9710,6 +9788,7 @@ const explosive=tool===3||tool===5||tool===7
 if(!quiet)heat.report(w,1,'shot')
 ;(typeof module!=='undefined'?require('./siege.js'):Siege).blast(w,x,y,height,r,tool,vehicle)
 ;(typeof module!=='undefined'?require('./crowd.js'):Crowd).blast(w,x,y,r,peak)
+if(typeof Retro!=='undefined')smashGames(w,x,y,explosive?r*.75:.8,[.5,.5,.6,1,.25,1,.34,1][tool]??1,Math.cos(angle)*peak*.5,Math.sin(angle)*peak*.5)
 if(explosive&&r>0)blastFixtures(w,x,y,height,r,peak,angle)
 const push={x,y,vx:Math.cos(angle)*peak*.68,vy:Math.sin(angle)*peak*.68}
 const force=p=>peak*Math.max(0,1-Math.hypot(Math.max(0,Math.abs(p.x-x)-p.w*.5),
@@ -9842,6 +9921,7 @@ repairClock(w,dt)
 moveDoors(w,dt)
 w.bodies[0].tip=0
 w.events.length=0;animate(w,dt)
+if(typeof Retro!=='undefined')driveThroughGames(w)
 structure.step(w,dt,scatter,damage)
 parkedStep(w,dt)
 for(let i=0;i<w.bodies.length;i++){
@@ -10273,7 +10353,7 @@ w.town.diveSplash={x:p.x,y:p.y,time:w.town.time}
 swimming.swim(w,p,input,angle,dt)
 }
 }
-return {bearImpact,clearTowPath,clearFooting,footDeck,stand,atDyno,releaseTruck,openDoor,roofHeight,east,repairClock,create,step,trace,blast,sail,streets,officeDoor,getOut,tumbleSpeed,freeWalker,jumpFoot,walk,jetJump,landJet,canLandJet,pad,poles,ramp,pillars,props,buildings,outline,perimeter,cap,scatter,animate,plan,lampLimit}
+return {smashGames,bearImpact,clearTowPath,clearFooting,footDeck,stand,atDyno,releaseTruck,openDoor,roofHeight,east,repairClock,create,step,trace,blast,sail,streets,officeDoor,getOut,tumbleSpeed,freeWalker,jumpFoot,walk,jetJump,landJet,canLandJet,pad,poles,ramp,pillars,props,buildings,outline,perimeter,cap,scatter,animate,plan,lampLimit}
 })()
 if(typeof module!=='undefined')module.exports=Wreck
 
@@ -12025,7 +12105,7 @@ let gain=presets[zone]?.preset ? (cue||busy||rolling?.13:.39) : song===tracks.me
 song===camp ? (busy||cue ? .12 : .42)*campLevel(town.walk) :
 song===tracks.lease ? .54*proximity :
 song===tracks.shop ? (busy ? .045 : .115) : (cue ? .16 : .46)
-if(thunder.playing)gain=.012
+if(thunder.playing||state.snow)gain=.012
 if(playing.level!==gain){
 playing.level=gain
 playing.volume.gain.setTargetAtTime(gain,engine.ctx.currentTime,cue ? .022 : song===tracks.menu ? .26 : song===tracks.lease ? .24 : .15)
@@ -12587,6 +12667,8 @@ shot.x=vehicle?.x??target.x;shot.y=vehicle?.y??target.y
 if(shot.miss)return
 if(f.mode==='street'&&(shot.obstructed||radius))
 f.events.push({type:'blast',x:shot.x,y:shot.y,tool,vehicle,height:shot.height,radius:radius||.95})
+if(f.mode==='street'&&tool<2&&!shot.obstructed)
+f.events.push({type:'bash',x:a.x+ux*reach*.7,y:a.y+uy*reach*.7,ux,uy,tool})
 if(radius){
 f.blast={x:shot.x,y:shot.y,age:0,radius,height:shot.height}
 }
@@ -20139,11 +20221,404 @@ place(p,root,hit)
 
 </script>
 <script>
+const Haul=(()=>{
+const towns=['Lethbridge','Coaldale','Taber','Grassy Lake','Bow Island','Medicine Hat','Maple Creek','Swift Current','Moose Jaw','Still prairie','More prairie']
+const TOWN=800,NOSE=7,HIT=.56,CLOSE=.82
+const says={
+short:["You didn't make Coaldale. People walk to Coaldale.",'Short haul. We bill by the kilometre.','That was the parking lot.'],
+truck:['You threaded the needle. The needle was a grain truck.',"Freight delivered. To the back of someone else's.",'The gap was right there. So was the truck.','It had lights on. You matched them up nicely.'],
+karen:['Karen has your plate number. She also has your bumper.',"She'd like to add your bumper to the complaint.",'You got pulled over. By the front of her car.'],
+tow:['You were the tow truck. Now you need one.','The trailer says it saw the whole thing.'],
+far:["That's further than the warranty goes.",'I had you down for Coaldale. I owe Ray twenty bucks.']
+}
+const loads=['Hay bales','Pivot pipe','Crate motor']
+const skies=[
+{top:'#1c1551',mid:'#bb297e',low:'#ffab64',far:'#682475',near:'#110e30',field:['#7e235b','#562055'],road:'#2a2543',sun:'#ffb05d',beam:true},
+{top:'#050a26',mid:'#132a63',low:'#3d5fa3',far:'#16285a',near:'#070d26',field:['#1a2a57','#131f47'],road:'#1b2038',moon:true,beam:true},
+{top:'#03101f',mid:'#0a3440',low:'#1c6d62',far:'#0d3a47',near:'#04121d',field:['#12423f','#0c3034'],road:'#182631',aurora:true,beam:true},
+{top:'#232c45',mid:'#51607f',low:'#a9b8cc',far:'#5b6b89',near:'#2b3650',field:['#a3b2c8','#8b9cb6'],road:'#3d475c',snow:true,beam:true},
+{top:'#2a2a6b',mid:'#d9648a',low:'#ffe09a',far:'#8a4a86',near:'#2a1c46',field:['#a9743f','#8b5c3a'],road:'#3a3048',sun:'#fff1b8'}
+]
+const speedAt=d=>30+46*(1-Math.exp(-d/3400))
+const gapAt=d=>speedAt(d)*(.74+.8*Math.exp(-d/2100))
+
+function create({s,rng,hit,end,sound,draw}){
+const {rect,disc,line,text,stamp,stars,minmax,W,H,white,pink,aqua,yellow,mint,sky,tank}=draw
+let x=0,vx=0,dist=0,gas=60,hull=3,shield=0,combo=0,comboT=0,boost=false,best=0
+let next=96,free=0,row=0,town=0,hooked=null,shake=0,flash=0,karen=null,karenAt=1150,shaved=0
+const road=[],pops=[],puffs=[]
+let sign={at:TOWN,name:towns[1]},banner={str:'',sub:'',t:0}
+const stage=()=>skies[town%skies.length]
+const name=i=>towns[Math.min(i,towns.length-1)]
+const say=(str,sub='',color=yellow)=>{banner={str,sub,t:1.9,color}}
+const pop=(str,at,color)=>{for(const p of pops)p.up+=15;pops.push({str,x:at,t:.9,color,up:0});if(pops.length>3)pops.shift()}
+
+function lay(){
+const at=next,hard=Math.min(1,at/5600)
+row++
+free=minmax(free+Math.floor(rng()*3)-1,-1,1)
+const shut=[-1,0,1].filter(l=>l!==free),odds=.26+.56*hard
+const picks=shut.map(()=>rng()<odds)
+if(!picks[0]&&!picks[1])picks[+(rng()<.5)]=true
+const kinds=shut.map(()=>rng()),wander=rng(),tint=rng()
+shut.forEach((lane,i)=>{
+if(!picks[i])return
+const kind=kinds[i]<.3?'semi':kinds[i]<.44?'beige':'pickup'
+road.push({at:at+i*3,lane,kind,tint:Math.floor(tint*4+i)%4})
+})
+if(picks[0]!==picks[1]&&free&&at>1500&&wander<.2+.25*hard){
+const a=road[road.length-1]
+a.to=shut[+picks[0]];a.from=a.lane
+}
+const half=gapAt(at)*.5
+if(row%4===1)road.push({at:at+half,lane:free,kind:'gas'})
+if(row%17===11)road.push({at:at+half,lane:free,kind:'hitch',load:Math.floor(row/17)%loads.length})
+next=at+gapAt(at)
+}
+function hurt(why){
+if(shield)return
+hull--;shield=1.5;combo=0;shake=.38;flash=.12
+sound(150,52,.24)
+if(hooked&&why!=='karen')why='tow'
+hooked=null
+if(hull)return
+flash=0;banner.t=0
+const list=says[town>=4?'far':town<1&&dist<520?'short':why]
+s.say=list[Math.floor(dist)%list.length]
+s.pay=Math.min(1000,100+100*town)
+s.title='Wrecked '+(town?'past '+name(town):'leaving Lethbridge')
+end(false,Math.floor(dist)+' m    Best combo x'+best)
+}
+function chain(){
+combo=Math.min(9,combo+1);comboT=4.5;best=Math.max(best,combo)
+return combo
+}
+function patrol(dt){
+if(!karen){
+if(dist<karenAt||hooked)return
+karen={x:-Math.sign(x||1)*.9,d:-13,mode:'join',t:0,rams:0}
+say("KAREN'S PATROL",'Make her hit traffic',pink)
+sound(520,860,.22);return
+}
+const k=karen
+k.t+=dt
+if(k.mode==='out'){
+k.d-=dt*26;k.spin+=dt*9
+if(k.d<-26){karen=null;karenAt=dist+1250}
+return
+}
+const wall=road.find(a=>a.solid&&!a.done&&a.at-dist<k.d+2.2&&a.at-dist>k.d-2.2&&Math.abs(a.lane-k.x)<.5)
+if(wall&&k.mode!=='join'){
+wall.done=true;k.mode='out';k.spin=0;shake=.2
+hit(750);sound(240,58,.3)
+gas=Math.min(100,gas+25)
+say('KAREN WRECKED','+750',mint);return
+}
+if(k.mode==='join'){
+k.d+=(-7.6-k.d)*Math.min(1,dt*3.4)
+if(k.t>1.1){k.mode='hunt';k.t=0}
+}else if(k.mode==='hunt'){
+const ahead=road.find(a=>a.solid&&!a.done&&a.at-dist>-9&&a.at-dist<9&&Math.abs(a.lane-k.x)<.7)
+const goal=ahead?ahead.lane+(k.x>=ahead.lane?.9:-.9):x
+k.x+=minmax(goal-k.x,-2.1*dt,2.1*dt)
+k.x=minmax(k.x,-1.35,1.35)
+k.d+=(-7.6-k.d)*Math.min(1,dt*5)
+if(k.t>1.7){
+if(k.rams===4){k.mode='quit';k.t=0;hit(200);say('SHE GAVE UP','+200',mint)}
+else{k.mode='wind';k.t=0;sound(740,980,.12)}
+}
+}else if(k.mode==='wind'){
+if(k.t>.72){k.mode='ram';k.t=0;k.rams++;sound(300,130,.16)}
+}else if(k.mode==='ram'){
+k.d=-7.6+7*Math.sin(Math.min(1,k.t/.5)*Math.PI)
+if(k.t>.14&&k.t<.36&&Math.abs(k.x-x)<.5)hurt('karen')
+if(k.t>.5){k.mode='hunt';k.t=0}
+}else{
+k.d-=dt*9
+if(k.d<-20){karen=null;karenAt=dist+1250}
+}
+}
+function step(k,t,dt,ax){
+while(next<dist+190)lay()
+boost=!!k.a&&gas>0
+if(boost)gas=Math.max(0,gas-dt*18)
+const speed=speedAt(dist)+(boost?22:0),snow=stage().snow
+vx+=(ax*(3+(speed-30)*.016)*(hooked?.84:1)-vx)*Math.min(1,dt*(snow?8:26))
+x=minmax(x+vx*dt,-1.31,1.31)
+dist+=dt*speed
+shield=Math.max(0,shield-dt);shake=Math.max(0,shake-dt);flash=Math.max(0,flash-dt)
+banner.t=Math.max(0,banner.t-dt);shaved=Math.max(0,shaved-dt)
+if(combo&&!(comboT=Math.max(0,comboT-dt)))combo=0
+s.score+=dt*speed*(boost?1.45:1)
+if(hooked){
+hooked.x+=(x-hooked.x)*Math.min(1,dt*6)
+if(dist>=hooked.to){
+const pay=500+100*Math.min(5,town)
+hit(pay);hull=Math.min(3,hull+1)
+say('LOAD DELIVERED','+'+pay+'   Hull '+hull,mint);sound(420,1180,.25)
+hooked=null
+}
+}
+for(const a of road){
+const d=a.at-dist
+a.solid=a.kind!=='gas'&&a.kind!=='hitch'
+if(a.to!=null&&d<74){
+a.blink=true
+if(d<52)a.lane=a.from+(a.to-a.from)*Math.min(1,(52-d)/24)
+}
+if(a.done)continue
+const gap=Math.abs(x-a.lane)
+if(!a.solid){
+if(Math.abs(d)<3&&gap<.6){
+a.done=true
+if(a.kind==='gas'){gas=Math.min(100,gas+32);hit(90);pop('+NITRO',a.lane,yellow)}
+else if(!hooked&&!karen&&!shield){
+hooked={x,load:a.load,from:dist,to:dist+430}
+hit(50);say('HOOKED UP',loads[a.load]+' / 430 m',aqua);sound(190,330,.14)
+}
+}
+continue
+}
+if(Math.abs(d)<3){
+a.near=Math.min(a.near??9,gap)
+if(gap<HIT&&!shield){a.done=true;hurt('truck');if(s.over)return}
+}else if(d<-3){
+if(!a.passed){
+a.passed=true
+if(a.near<CLOSE&&a.near>=HIT&&!shield){
+const n=chain(),points=25*n*(boost?2:1)
+hit(points);gas=Math.min(100,gas+5);shaved=.22
+pop('CLOSE x'+n+'  +'+points,a.lane,aqua)
+}
+}
+if(hooked&&d<-3&&d>-6&&Math.abs(hooked.x-a.lane)<.5&&!shield){
+a.done=true;hooked=null;combo=0;shake=.2
+say('LOAD LOST','Give the trailer room',pink);sound(210,70,.2)
+}
+}
+}
+while(road.length&&road[0].at<dist-34)road.shift()
+if(dist>=sign.at){
+town++;hit(250)
+say(name(town).toUpperCase(),'+250');sound(392,784,.22)
+sign={at:sign.at+TOWN,name:name(town+1)}
+}
+patrol(dt)
+if(s.over)return
+if(boost&&(row+s.time*60)%4<1)puffs.push({x:x+(puffs.length%2?.2:-.2),t:.55})
+for(const list of [pops,puffs])for(let i=list.length-1;i>=0;i--)if((list[i].t-=dt)<=0)list.splice(i,1)
+s.status=sign.name+' '+Math.ceil(sign.at-dist)+' m    '+(hooked?'Drop '+Math.ceil(hooked.to-dist)+' m':'Hull '+hull+'    Nitro '+Math.ceil(gas))
+}
+
+const depth=d=>1/(1+(d+NOSE)/23)
+const bend=()=>46*Math.sin(dist/310)*Math.min(1,dist/300)
+const mid=z=>192+bend()*(1-z)*(1-z)-x*9*(1-z)
+const wide=z=>11+78*z
+const spot=(d,lane)=>{const z=depth(d);return {z,x:mid(z)+wide(z)*lane,y:97+122*z}}
+
+function backdrop(c){
+const p=stage(),g=c.createLinearGradient(0,0,0,112),slide=bend()*.8-x*5
+g.addColorStop(0,p.top);g.addColorStop(.7,p.mid);g.addColorStop(1,p.low)
+rect(c,g,0,0,W,116)
+if(p.moon||p.aurora){
+c.save();c.beginPath();c.rect(0,0,W,92);c.clip();stars(c,0);c.restore()
+}
+if(p.aurora)for(let i=0;i<48;i++){
+const h=22+15*Math.sin(i*.42+s.time*.9)+9*Math.sin(i*.17-s.time*.5)
+rect(c,i%2?'#3dffb033':'#5affd01f',i*8,18+9*Math.sin(i*.3+s.time*.4),8,h)
+}
+if(p.moon){disc(c,'#e8efff',292+slide*.3,34,13);disc(c,p.top,287+slide*.3,31,11)}
+if(p.sun){
+disc(c,p.sun,206+slide*.4,78,33)
+for(let i=0;i<6;i++)rect(c,p.mid,170+slide*.4,76+i*5,72,1+i*.33)
+}
+for(let i=-1;i<34;i++)rect(c,p.far,i*12+slide*.6%12,106-7-5*Math.sin(i*.7+town),13,14)
+for(const [i,base] of [[0,38],[1,318],[2,142]]){
+const X=base+slide+i*3
+if((i+town)%3===2){
+for(const [a,h] of [[0,34],[34,27]]){
+line(c,p.near,X+a,106,X+a,106-h,2)
+for(let b=0;b<3;b++){
+const r=s.time*1.5+a+b*2.094
+line(c,p.near,X+a,106-h,X+a+12*Math.cos(r),106-h+12*Math.sin(r),1.5)
+}
+}
+}else{
+rect(c,p.near,X-9,72,20,36);rect(c,p.near,X-5,64,12,10)
+rect(c,p.near,X+11,84,17,24);rect(c,'#ffd98a',X-1,79,3,4)
+}
+}
+rect(c,p.near,0,105,W,4)
+}
+function surface(c){
+const p=stage()
+for(let y=106;y<H;y++){
+const z=(y-97)/122,d=23/z-23-NOSE,band=Math.floor((dist+d)/7)%2
+const half=wide(z)*1.6,m=mid(z)
+rect(c,p.field[band?1:0],0,y,W,1)
+rect(c,band?white:pink,m-half-3*z-1,y,half*2+6*z+2,1)
+rect(c,p.road,m-half,y,half*2,1)
+if(band)for(const f of [-.5,.5])rect(c,'#e9e2f0b0',m+f*wide(z)-z,y,1+z*2,1)
+}
+}
+function rear(c,o,X,y,z){
+const paint=['#f07f35','#8f6bff','#d7dbe8','#2f9bd8'][o.tint]
+c.save();c.translate(X,y);c.scale(z*1.22,z*1.22)
+rect(c,'#0007',-26,-1,52,5)
+for(const k of [-23,13])rect(c,'#0a0d1e',k,-13,10,15)
+if(o.kind==='semi'){
+rect(c,'#3a3f57',-25,-62,50,53);rect(c,paint,-23,-60,46,47)
+rect(c,'#0004',-1,-60,2,47);rect(c,'#fff5',-23,-60,46,3)
+for(const k of [-8,6])rect(c,'#cfd6e8',k,-52,2,34)
+rect(c,'#1a1e33',-25,-13,50,5)
+for(let i=-2;i<3;i++)rect(c,'#ffb340',i*9-1,-64,3,2)
+}else if(o.kind==='beige'){
+rect(c,'#d8c39a',-20,-41,40,22);rect(c,'#1b2036',-16,-38,32,13)
+rect(c,'#d8c39a',-24,-23,48,17);rect(c,'#f4e7c8',-24,-8,48,3)
+rect(c,white,-7,-17,14,6)
+}else{
+rect(c,paint,-19,-33,38,14);rect(c,'#130f2b',-15,-31,30,10)
+rect(c,paint,-24,-20,48,16);rect(c,'#0003',-20,-17,40,8);rect(c,'#cfd6e8',-24,-6,48,3)
+}
+for(const k of [-24,18])rect(c,'#ff2840',k,-18,6,8)
+if(o.blink&&Math.floor(s.time*7)%2)rect(c,'#ffc52e',o.to>o.from?17:-25,-20,8,11)
+c.restore()
+}
+function hero(c,X,y,z){
+c.save();c.translate(X+vx*.7,y);c.scale(z*1.22,z*1.22);c.rotate(vx*.012)
+rect(c,'#38f3ec55',-28,-1,56,5)
+for(const k of [-26,14])rect(c,'#0a0d1e',k,-14,12,17)
+rect(c,'#c3cad9',-21,-46,3,17);rect(c,'#c3cad9',18,-46,3,17)
+rect(c,'#e0182f',-19,-36,38,16);rect(c,'#120e24',-16,-34,32,11)
+rect(c,'#38f3ec',-14,-33,9,2)
+for(let i=-2;i<3;i++)rect(c,'#ffb340',i*7-1,-38,3,2)
+rect(c,'#f5223b',-25,-21,50,17);rect(c,'#a80f22',-21,-18,42,9)
+rect(c,white,-10,-16,20,5);rect(c,'#0d1020',-8,-15,3,3);rect(c,'#0d1020',-3,-15,3,3);rect(c,'#e0182f',3,-15,5,3)
+rect(c,'#e6ebf5',-25,-6,50,4)
+for(const k of [-25,18])rect(c,boost?'#ffd0d6':'#ff5a6e',k,-19,7,8)
+if(boost)for(const f of [-1,1]){
+const h=9+4*Math.sin(s.time*80)
+rect(c,aqua,f*16-3,-2,6,h);rect(c,white,f*16-1,-2,2,h*.6)
+}
+c.restore()
+}
+function trailer(c){
+const a=spot(-3.9,hooked.x),b=spot(-.4,x)
+line(c,'#8d93ab',b.x,b.y-7,a.x,a.y-10,4)
+c.save();c.translate(a.x,a.y);c.scale(a.z*1.22,a.z*1.22)
+rect(c,'#0007',-25,0,50,4)
+for(const k of [-25,16])rect(c,'#0a0d1e',k,-10,9,12)
+if(hooked.load===0){
+for(const [i,j] of [[-22,-21],[0,-21],[-11,-32]]){
+rect(c,'#e5b437',i,j,21,11);rect(c,'#b98422',i,j+4,21,1);rect(c,'#b98422',i+7,j,1,11)
+}
+}else if(hooked.load===1){
+for(let i=0;i<4;i++){disc(c,'#aebdd0',-17+i*11,-16,6);disc(c,'#2a3047',-17+i*11,-16,3)}
+for(let i=0;i<3;i++){disc(c,'#c9d5e4',-11+i*11,-25,6);disc(c,'#2a3047',-11+i*11,-25,3)}
+}else{
+rect(c,'#8a5a33',-17,-31,34,21);rect(c,'#5f3b20',-17,-22,34,2)
+rect(c,'#5f3b20',-1,-31,2,21);text(c,'D',0,-20,white,12)
+}
+rect(c,'#e0182f',-24,-10,48,4)
+for(const k of [-24,19])rect(c,'#ff6072',k,-9,5,4)
+c.restore()
+}
+function cop(c){
+const k=karen,p=spot(k.d,k.x),on=Math.floor(s.time*9)%2
+if(k.mode==='wind'){
+const a=spot(-1,k.x),on2=Math.floor(s.time*12)%2
+if(on2)for(let i=0;i<3;i++)text(c,'▲',a.x,a.y+4-i*13,pink,15)
+}
+c.save();c.translate(p.x,p.y);c.scale(p.z*1.22,p.z*1.22)
+if(k.mode==='out'){c.translate(0,-14);c.rotate(k.spin);c.translate(0,14)}
+rect(c,'#0007',-26,-1,52,5)
+for(const q of [-24,14])rect(c,'#0a0d1e',q,-13,10,15)
+rect(c,'#ff8cc6',-20,-35,40,16);rect(c,'#151233',-16,-32,32,11)
+rect(c,'#ff8cc6',-25,-20,50,16);rect(c,'#2e6bff',-25,-14,50,5);rect(c,white,-25,-5,50,3)
+rect(c,on?'#ff2f6d':'#5b1734',-13,-40,12,5);rect(c,on?'#173a7a':'#4aa0ff',1,-40,12,5)
+c.restore()
+}
+function gantry(c){
+const d=sign.at-dist
+if(d>150||d<-NOSE+1)return
+const z=depth(d),m=mid(z),y=97+122*z,w=wide(z)*1.75,h=152*z
+for(const f of [-1,1])rect(c,'#99a3b8',m+f*w-2*z,y-h-24*z,Math.max(1,4*z),h+24*z)
+rect(c,'#dfe7e4',m-w*.86,y-h-26*z,w*1.72,31*z)
+rect(c,'#0b7a4b',m-w*.86+1.5*z,y-h-24.5*z,w*1.72-3*z,28*z)
+if(z>.24)text(c,sign.name.toUpperCase(),m,y-h-10*z,white,Math.round(21*z))
+}
+function picture(c){
+const jolt=shake?Math.sin(s.time*95)*shake*7:0
+c.save();c.translate(0,jolt)
+backdrop(c);surface(c);gantry(c)
+const seen=road.filter(a=>!(a.done||a.at-dist>105||a.at-dist<-NOSE-7)).sort((a,b)=>b.at-a.at)
+const put=a=>{
+const p=spot(a.at-dist,a.lane)
+if(a.kind==='gas')stamp(c,tank,[0,yellow,'#e68422',white],p.x,p.y-15*p.z-2*Math.sin(s.time*6),4.4*p.z)
+else if(a.kind==='hitch'){
+if(hooked||karen)return
+rect(c,'#38f3ec55',p.x-30*p.z,p.y-3*p.z,60*p.z,6*p.z)
+rect(c,aqua,p.x-21*p.z,p.y-34*p.z,42*p.z,21*p.z);rect(c,sky,p.x-19*p.z,p.y-32*p.z,38*p.z,17*p.z)
+text(c,'TOW',p.x,p.y-23*p.z,aqua,Math.max(5,Math.round(15*p.z)))
+rect(c,aqua,p.x-1.5*p.z,p.y-13*p.z,3*p.z,13*p.z)
+}else rear(c,a,p.x,p.y,p.z)
+}
+for(const a of seen)if(a.at>=dist)put(a)
+const me=spot(0,x)
+if(stage().beam){
+const a=spot(26,x)
+c.fillStyle='#fff3b01c';c.beginPath();c.moveTo(me.x-16,me.y-22);c.lineTo(a.x-34,a.y);c.lineTo(a.x+34,a.y);c.lineTo(me.x+16,me.y-22);c.fill()
+}
+for(const p of puffs){
+const g=1-p.t/.55,q=spot(-g*4,p.x)
+disc(c,'#1a1b26'+(p.t>.3?'c0':'70'),q.x,q.y-46-g*26,3+g*8)
+}
+if(!shield||s.over||Math.floor(s.time*12)%2)hero(c,me.x,me.y,me.z)
+if(shaved)for(const f of [-1,1])for(let i=0;i<3;i++)rect(c,yellow,me.x+f*(25+i*4),me.y-8-i*5,3,2)
+if(hooked)trailer(c)
+for(const a of seen)if(a.at<dist)put(a)
+if(karen)cop(c)
+if(stage().snow)for(let i=0;i<54;i++){
+const u=(i*.137+s.time*(.7+i%5*.13)+dist*.004)%1,a=i*2.399,r=12+u*u*270
+rect(c,'#ffffffd0',192+Math.cos(a)*r,100+Math.sin(a)*r*.7,1+u*3,1+u*3)
+}
+c.restore()
+for(const p of pops)text(c,p.str,minmax(mid(.8)+wide(.8)*p.x,72,W-72),140-p.up-(.9-p.t)*20,p.color,13)
+for(let i=0;i<3;i++){
+rect(c,i<hull?'#f5223b':'#0006',10+i*17,10,14,6);rect(c,i<hull?'#ff8191':'#0004',13+i*17,6,8,4)
+}
+rect(c,'#0008',W-92,8,82,9);rect(c,gas>20?aqua:pink,W-91,9,80*gas/100,7)
+text(c,'NITRO',W-96,13,white,10,'right')
+if(combo){
+text(c,'x'+combo,10,31,yellow,18,'left');rect(c,yellow,10,42,34*comboT/4.5,3)
+}
+if(hooked){
+rect(c,'#0008',142,8,100,7);rect(c,mint,143,9,98*(dist-hooked.from)/(hooked.to-hooked.from),5)
+}
+if(banner.t){
+c.save();c.globalAlpha=Math.min(1,banner.t*3)
+rect(c,'#060718b8',52,40,W-104,banner.sub?42:28)
+text(c,banner.str,192,55,banner.color,18)
+if(banner.sub)text(c,banner.sub,192,73,white,12)
+c.restore()
+}
+if(flash)rect(c,'#ffffff66',0,0,W,H)
+}
+for(let i=0;i<4;i++)lay()
+s.view=()=>({x,dist,hull,gas,combo,town,road,karen,hooked,next,speed:speedAt(dist)})
+return {step,draw:picture}
+}
+return {create,towns,says,speedAt,gapAt}
+})()
+if(typeof module!=='undefined')module.exports=Haul
+
+</script>
+<script>
 const Retro=(()=>{
 const games=[
 ['relay','Pulse Grid','#38f3ec','Collect the six chips. Pulse freezes the sentries.','Pulse',4],
 ['fight','Diesel Combat','#ff4661','Step in. Punch, kick or parry. Spend half a bar on a special.','Jab',4],
-['highway','Night Haul','#ff9d39','Dodge trucks and collect gold tanks. Boost to score faster.','Boost',2],
+['highway','Night Haul','#ff9d39','Shave past traffic for a combo. Gold tanks fill Boost.','Boost',2],
 ['swarm','Sky Patrol','#97a5ff','Clear three waves. Dodge the returning fire.','Fire',2],
 ['volley','Neon Volley','#56ff9d','First to five wins. Slide at contact for a sharper angle.','Serve',2],
 ['darts','Six Darts','#ff7071','Lock the horizontal aim, then the vertical. Six throws.','Lock',0],
@@ -20165,15 +20640,34 @@ cabinets.push({...games[n],x:x+5,y:y-2.25,yaw:0,venue:v})
 }
 const tables=[{x:56.9,y:38.65,w:1.65,d:3,id:'pool'},{x:63.1,y:47.35,w:1.65,d:3,id:'volley'}]
 const features=tables.map(t=>({...games.find(g=>g.id===t.id),...t,venue:0}))
-const furniture=[...cabinets,...features]
+const furniture=[...cabinets,...features].map((c,n)=>Object.assign(c,{n}))
 function intact(site,v){
 if(!site?.damaged?.size)return true
 const [x,y]=venues[v]
 const key=District.blocks.filter(b=>b.name).findIndex(b=>b.x===x&&b.y===y)
 return !site.damaged.has(Wreck.buildings.length+key)
 }
+const stands=(site,c)=>!site?.smashed?.has(c.n)&&(c.venue===0||intact(site,c.venue))
+function smash(w,x,y,r,power,vx=0,vy=0){
+const site=w.site,down=[]
+if(!venues.some(v=>Math.abs(v[0]-x)<16&&Math.abs(v[1]-y)<20))return down
+for(const c of furniture){
+if(!stands(site,c))continue
+const d=Math.hypot(Math.max(0,Math.abs(x-c.x)-(c.w||1.32)/2),Math.max(0,Math.abs(y-c.y)-(c.d||1.32)/2))
+if(d>r)continue
+const worn=site.worn??=new Map(),hurt=(worn.get(c.n)||0)+power
+worn.set(c.n,hurt)
+const done=hurt>=.99
+if(done){(site.smashed??=new Set()).add(c.n);w.points+=150}
+const all=done&&c.venue===0&&furniture.every(a=>a.venue||!stands(site,a))
+if(all)w.points+=2000
+const hit={c,done,all,vx,vy}
+down.push(hit);(site.crash??=[]).push(hit)
+}
+return down
+}
 function blocked(x,y,site){
-return furniture.some(c=>Math.abs(x-c.x)<(c.w||1.32)*.5+.27&&Math.abs(y-c.y)<(c.d||1.32)*.5+.27&&intact(site,c.venue))
+return furniture.some(c=>Math.abs(x-c.x)<(c.w||1.32)*.5+.27&&Math.abs(y-c.y)<(c.d||1.32)*.5+.27&&stands(site,c))
 }
 function near(p,site){
 if(!p||p.ragdoll||p.jumpV||p.lift>.48||p.mantle||p.sky||p.rollout)return null
@@ -20181,7 +20675,7 @@ let result=null,best=2.65
 for(const c of furniture){
 const dx=p.x-c.x,dy=p.y-c.y
 const d=c.w?Math.hypot(Math.max(0,Math.abs(dx)-c.w/2),Math.max(0,Math.abs(dy)-c.d/2))+.97:Math.hypot(dx,dy)
-if(d>=best||!intact(site,c.venue))continue
+if(d>=best||!stands(site,c))continue
 if(!c.w&&dx*Math.sin(c.yaw)+dy*Math.cos(c.yaw)<-.35)continue
 best=d;result=c
 }
@@ -20368,67 +20862,8 @@ if(!shield||Math.floor(s.time*10)%2)stamp(c,ship,[0,aqua,pink,white],x,215,3)
 }
 }
 function highway(){
-let x=0,dist=0,next=50,gas=65,lives=3,shield=0,boost=false
-const road=[]
-for(let i=0;i<22;i++){
-const lane=Math.floor(rng()*3)
-road.push({at:next,lane:lane-1,gas:i%3===1})
-if(i%4===3)road.push({at:next,lane:(lane+1)%3-1})
-next+=41
-}
-function truck(c,x,y,z,body){
-c.save();c.translate(x,y);c.scale(z,z)
-rect(c,'#2a1738',-26,-2,52,6)
-for(const k of [-22,12])rect(c,'#0a0d1e',k,-13,10,16)
-rect(c,body,-19,-31,38,13);rect(c,'#130f2b',-15,-29,30,10)
-rect(c,body,-24,-19,48,15);rect(c,white,-24,-6,48,3)
-for(const i of [-24,17])rect(c,'#ff2840',i,-17,7,8)
-rect(c,'#fffad8',-5,-12,10,4);c.restore()
-}
-return {
-step(k,t,dt,ax){
-boost=!!k.a&&gas>0
-const speed=32+dist*.009+(boost?24:0)
-if(boost)gas=Math.max(0,gas-dt*18)
-x=minmax(x+2.95*ax*dt,-1.31,1.31)
-dist+=dt*speed;shield=Math.max(0,shield-dt)
-s.score+=dt*speed*(boost?1.45:1)
-for(const a of road){
-if(!a.done&&a.at<dist+3&&a.at>dist-3&&Math.abs(x-a.lane)<.56){
-a.done=true
-if(a.gas){gas=Math.min(100,gas+35);hit(90)}
-else if(!shield){
-sound(138,58,.18);shield=1.15
-if(!--lives)return end(false,'Wrecked')
-}
-}
-}
-s.status=Math.floor(dist)+' / 960 m    Hull '+lives+'    Nitro '+Math.ceil(gas)
-if(dist>=960)end(true,'Freight delivered')
-},
-draw(c){
-night(c)
-for(let i=0;i<136;i++){
-const z=i/116,w=16+126*z
-const stripe=Math.floor((dist+3/(z+.024))/4)%2
-rect(c,stripe?'#7e235b':'#562055',0,104+i,W,1)
-rect(c,stripe?white:pink,191-w,104+i,2*w+2,1)
-rect(c,'#2a2543',193-w* .94,104+i,1.88*w,1)
-for(const f of [-1,1])if(stripe)rect(c,'#9c8caf',192+f*w*.313,104+i,1+z*3,1)
-}
-for(let i=road.length-1;i>=0;i--){
-const a=road[i],d=a.at-dist
-if(a.done||d< -4||d>90)continue
-const z=1/(1+d/23),px=192+(11+78*z)*a.lane,y=97+122*z
-if(a.gas)stamp(c,tank,[0,yellow,'#e68422',white],px,y-13*z,4*z)
-else truck(c,px,y,z,pink)
-}
-const px=192+x*89
-if(boost)for(const f of [-1,1])rect(c,aqua,px+f*17-3,218,7,14+rngFire(s.time))
-if(!shield||Math.floor(s.time*10)%2)truck(c,px,219,1.22,aqua)
-}
-}
-function rngFire(t){return (Math.sin(84*t)+1)*4}
+const haul=typeof module!=='undefined'?require('./haul.js'):Haul
+return haul.create({s,rng,hit,end,sound,draw:{rect,disc,line,text,stamp,stars,minmax,W,H,white,pink,aqua,yellow,mint,sky,tank}})
 }
 function wire(){
 const body=[[6,5],[5,5],[4,5],[3,5]]
@@ -20555,7 +20990,7 @@ disc(c,yellow,x,y,5);disc(c,sky,x,y,2)
 }
 function darts(){
 const values=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5]
-let x=-42,y=12,lock=false,start=0,last=0
+let x=-42,y=12,lock=false,start=0,last=0,from=-1.7
 const darts=[]
 function score(){
 const r=Math.hypot(x,y)
@@ -20564,10 +20999,10 @@ return r>99?0:r<6?50:r<14?25:r>=91?n*2:r>=51&&r<60?n*3:n
 }
 return {
 step(k,t){
-if(!lock){x=106*Math.sin((s.time-start)*2.5-1.7);y=0}
-else y=106*Math.sin((s.time-start)*2.8-1.7)
+if(!lock){x=106*Math.sin((s.time-start)*2.5+from);y=0}
+else y=106*Math.sin((s.time-start)*2.8+from)
 if(t.a){
-start=s.time
+start=s.time;from=-2.6+rng()*2
 if(lock){
 last=score()
 hit(last);darts.push({x,y,last})
@@ -20839,12 +21274,21 @@ function fight(){
 const rules=typeof module!=='undefined'?require('./arena.js'):Arena
 const f=rules.create(0,7,1),[a,b]=f.players
 f.mode='play'
+let seen,read=0
 return {
 step(k,t,dt){
 const input={left:k.left,right:k.right,gas:k.up,brake:k.down,punch:k.a,kick:k.b,block:k.c,special:k.d}
-for(const e of rules.step(f,input,dt))if(e.type==='hit'||e.type==='parry')sound(e.side?150:480,110,.05)
+const swing=a.action
+if(swing&&a.repeat>=3&&swing!==seen&&!b.stun&&!b.action&&swing.age>swing.spec.at-.09){
+seen=swing;f.ai.guard=f.timer+.24;f.ai.low=!!swing.spec.low;read=1.6
+}
+read=Math.max(0,read-dt)
+for(const e of rules.step(f,input,dt)){
+if(e.type==='hit'||e.type==='parry')sound(e.side?150:480,110,.05)
+if(e.type==='hit'&&!e.side&&a.repeat>=3&&b.hp)b.hp=Math.min(100,b.hp+Math.round(e.damage*.65))
+}
 s.score=(100-b.hp)*10+a.best*20
-s.status='Neil vs Ten Mil    '+Math.ceil(60-f.timer)
+s.status=read?'He saw that coming. Mix it up':'Neil vs Ten Mil    '+Math.ceil(60-f.timer)
 if(f.mode!=='play')end(f.won,f.won?'Ten Mil down':'Neil down')
 },
 draw(c){
@@ -20878,6 +21322,7 @@ for(const shot of f.projectiles)disc(c,pink,192+.91*(shot.x-400),200-shot.y*47,9
 }
 }
 }
+const shuffle=()=>1+Math.floor(Math.random()*4294967294)
 let panel,canvas,ctx,sim,selected,screen,best,played=0,pending=0,held=new Map(),taps={}
 const active=()=>!!panel?.open
 const by=id=>document.getElementById('retro'+id)
@@ -20910,7 +21355,7 @@ panel.innerHTML='<div class="retro-shell">'+
 '<div class="retro-lobby" hidden><div id="retroGrid"></div></div>'+
 '<div id="retroPlay"><div class="retro-stats"><span id="retroTitle"></span><span id="retroPoints"></span></div>'+
 '<div class="retro-crt"><canvas width="384" height="240" id="retroGlass"></canvas>'+
-'<div id="retroCard"><b id="retroResult"></b><button id="retroStart"></button></div></div>'+
+'<div id="retroCard"><b id="retroResult"></b><p id="retroSay" hidden></p><button id="retroStart"></button></div></div>'+
 '<div class="retro-status"><span id="retroStatus"></span><button id="retroPause">Pause</button></div>'+
 '<div class="retro-pad"><div id="retroDpad"></div><div id="retroButtons"></div></div>'+
 '<p id="retroTip"></p></div></div>'
@@ -20969,7 +21414,10 @@ function display(){
 const over=screen==='done',ready=screen==='start'
 by('Card').hidden=screen==='play'
 by('Pause').hidden=screen!=='play'
-by('Result').textContent=over?(sim.s.won?'Clear!':'Game over')+' • '+sim.s.status:ready?'Free play':'Paused'
+by('Result').textContent=over?(sim.s.record?'New record! ':'')+(sim.s.title||(sim.s.won?'Clear!':'Game over'))+' • '+sim.s.status:ready?'Free play':'Paused'
+const say=over&&sim.s.say&&(typeof Upgrades==='undefined'||Upgrades.story?.roast!==false)?sim.s.say:''
+by('Say').hidden=!say
+by('Say').textContent=say&&'Ten Mil: '+say
 by('Start').textContent=over?'Play again':ready?'Start':'Resume'
 by('Tip').textContent=selected.hint
 by('Status').textContent=ready?'Enter to play':sim.s.status
@@ -20995,13 +21443,13 @@ by('Tip').textContent=g.hint
 panel.querySelector('[data-joy="a"]').firstChild.nodeValue=g.action+' '
 best=0
 try{best=+localStorage.getItem('diesel.retro.'+g.id)||0}catch{}
-sim=play(selected.id,1,tone)
+sim=play(selected.id,shuffle(),tone)
 display()
 by('Start').focus({preventScroll:true})
 }
 function start(){
 if(screen==='gallery'||screen==='play')return
-if(screen==='done')sim=play(selected.id,1,tone)
+if(screen==='done')sim=play(selected.id,shuffle(),tone)
 if(screen!=='pause')played=0
 clear();screen='play';tone(425,870,.08)
 display()
@@ -21045,10 +21493,14 @@ if(sim.s.over){
 screen='done';clear()
 const record=best>0&&sim.s.score>best
 best=Math.max(best,Math.floor(sim.s.score))
-const pay=played<10||typeof Upgrades==='undefined'?0:(sim.s.won?500:100)+(record?250:0)
+sim.s.record=record
+const flag='diesel.retro.'+selected.id+'.clear'
+let cleared=false
+try{cleared=!!localStorage.getItem(flag);if(sim.s.won&&played>=10)localStorage.setItem(flag,'1')}catch{}
+const pay=played<10||typeof Upgrades==='undefined'?0:(sim.s.pay||(sim.s.won?cleared?150:500:100))+(record?250:0)
 if(pay){
 Upgrades.cash+=pay;Upgrades.save()
-sim.s.status+='   /   +$'+pay+(record?'  new record':'')
+sim.s.status+='   /   +$'+pay
 }
 try{localStorage.setItem('diesel.retro.'+selected.id,String(best))}catch{}
 display();return
@@ -21056,7 +21508,7 @@ display();return
 }
 render()
 }
-return {games,venues,cabinets,tables,blocked,near,intact,play,active,open,advance}
+return {games,venues,cabinets,tables,features,furniture,stands,smash,blocked,near,intact,play,active,open,advance}
 })()
 if(typeof module!=='undefined')module.exports=Retro
 
@@ -21204,7 +21656,6 @@ c.restore()
 }
 })
 mesh(root,plane,rug,60,.135,43,15.8,23.78).rotation.x=-Math.PI/2
-for(const t of Retro.tables)table(root,t)
 for(const side of [-1,1])for(const z of [37,49]){
 const x=60+6.5*side,color=side===1?cyan:pink
 box(root,black,x,3.56,z,.79,.32,8.78)
@@ -21225,19 +21676,123 @@ mesh(root,plane,sign,60,3.06,z,6.6,1.17).rotation.y=side===1?0:Math.PI
 for(const x of [57.64,62.36])box(root,side===1?pink:cyan,x,1.32,z,.047,2.33,.057)
 }
 }
-const rooms=[]
+function ruin(root,p){
+const {edge}=skin(p),turn=p.n*1.7,c=Math.cos(turn),s=Math.sin(turn)
+const bit=(m,u,h,v,w,t,d,rx=0,rz=0)=>{
+const a=box(root,m,p.x+c*u+s*v,h,p.y+c*v-s*u,w,t,d);a.rotation.order='YXZ';a.rotation.set(rx,turn,rz);return a
+}
+if(p.w){
+bit(black,-.3,.34,.2,1.5,.2,1.4,.3,.12);bit(edge,.3,.27,-.7,1.4,.05,1.3,-.25,-.1)
+for(const u of [-.6,.5])bit(chrome,u,.1,u,.15,.15,.9)
+return
+}
+bit(casing,0,.35,0,1.25,.62,.95,.1,.16);bit(casing,.35,.28,.85,1.1,.12,1.35,.2,-.1)
+bit(black,-.4,.75,.1,.9,.55,.5,-.5,.35);bit(edge,-.2,.72,.3,1.1,.05,.06,.2,.5)
+bit(edge,.5,.13,1.3,1.2,.05,.07);bit(chrome,.1,.17,-.8,1.2,.15,.45,.2,.1)
+for(let i=0;i<5;i++)bit([pink,amber,cyan][i%3],-.7+i*.33,.09,.9+.4*Math.sin(i*4+p.n),.09,.09,.12)
+}
+const rooms=[],games=[]
+function stock(i,site){
+const state=Retro.furniture.filter(c=>c.venue===i).map(c=>site.smashed?.has(c.n)?1:0).join('')
+const old=games[i]
+if(old?.state===state)return old.g
+if(old){
+old.g.parent.remove(old.g)
+old.g.traverse(o=>{if(o.geometry&&o.geometry!==plane)o.geometry.dispose()})
+}
+const g=group(scene)
+for(const c of Retro.furniture)if(c.venue===i){
+if(site.smashed?.has(c.n))ruin(g,c)
+else if(c.w)table(g,Retro.tables.find(t=>t.id===c.id))
+else cabinet(g,c)
+}
+batch(g)
+games[i]={state,g}
+return g
+}
 return (m,site,cam)=>{
 const cx=cam.position.x,cz=cam.position.z
 front.visible=Math.abs(cx-60)<245&&Math.abs(cz-43)<245&&Retro.intact(site,0)
 for(const [i,[x,y]] of Retro.venues.entries()){
-const visible=Math.abs(cx-x)<39&&Math.abs(cz-y)<39&&Retro.intact(site,i)
+const close=Math.abs(cx-x)<39&&Math.abs(cz-y)<39,visible=close&&Retro.intact(site,i)
 if(visible&&!rooms[i]){
 const room=rooms[i]=group(scene)
 if(!i)interior(room)
-for(const cab of Retro.cabinets)if(cab.venue===i)cabinet(room,cab)
 batch(room)
 }
 if(rooms[i])rooms[i].visible=visible
+const shown=close&&(!i||visible)
+if(shown||games[i])(shown?stock(i,site):games[i].g).visible=shown
+}
+}
+}
+
+</script>
+<script>
+const ArcadeDoor=(()=>{
+const half=1.12
+const shop={id:'shop',x:11.5,y:-1.55,face:-1,name:'Aftershift',sub:'ARCADE'}
+const arcade={id:'arcade',x:55.7,y:31.95,face:1,name:'DieselR',sub:'BACK TO THE SHOP'}
+shop.to={x:60,y:34.4,yaw:Math.PI/2};arcade.to={x:11.5,y:-4.3,yaw:-Math.PI/2}
+const arches=[shop,arcade]
+function touch(p){
+if(!p||p.lift>2.3||p.ragdoll||p.mantle||p.sky||p.dive||p.god)return null
+return arches.find(o=>Math.abs(p.x-o.x)<half+.12&&Math.abs(p.y-o.y)<.6)||null
+}
+const near=p=>p&&arches.find(o=>Math.hypot(p.x-o.x,p.y-o.y)<5)||null
+return {arches,shop,arcade,half,touch,near}
+})()
+if(typeof module!=='undefined')module.exports=ArcadeDoor
+
+function createArcadeDoorView({T,group,mesh,plane,box,mat,basic,texture,pool,glow},scene){
+const casing=mat(0x171532,.14),pink=basic(0xff327d),cyan=basic(0x35faff),red=basic(0xf5223b),cream=basic(0xfff0cc)
+const built=ArcadeDoor.arches.map(o=>{
+const g=group(scene,o.x,.02,o.y),toShop=o.id==='arcade',w=ArcadeDoor.half
+if(o.face<0)g.rotation.y=Math.PI
+const a=toShop?red:cyan,b=toShop?cream:pink
+for(const side of [-1,1]){
+box(g,casing,side*(w+.17),1.45,0,.34,2.9,.52)
+box(g,a,side*(w+.02),1.4,.27,.055,2.72,.04)
+box(g,b,side*(w+.31),1.4,.27,.04,2.72,.04)
+}
+box(g,casing,0,3.13,0,w*2+.9,.86,.56)
+box(g,a,0,3.58,0,w*2+.92,.05,.58)
+box(g,b,0,2.69,.05,w*2+.7,.045,.5)
+const sign=new T.MeshBasicMaterial({fog:false,map:texture(768,192,c=>{
+c.fillStyle=toShop?'#14060a':'#120d32';c.fillRect(0,0,768,192)
+c.textAlign='center';c.font='italic 1000 98px Arial'
+c.shadowBlur=18;c.shadowColor=toShop?'#f5223b':'#c618ff';c.fillStyle=toShop?'#fff':'#fff8c3'
+c.fillText(o.name.toUpperCase(),384,104,720)
+c.font='38px "Pit Display",monospace';c.fillStyle=toShop?'#ffb340':'#43f8ff';c.fillText(o.sub,384,164)
+})})
+mesh(g,plane,sign,0,3.13,.3,w*2+.7,.75)
+const back=mesh(g,plane,sign,0,3.13,-.3,w*2+.7,.75);back.rotation.y=Math.PI
+const hall=new T.MeshBasicMaterial({fog:false,side:T.DoubleSide,map:texture(256,320,c=>{
+const [far,wall,trim]=toShop?['#ffe6b0','#2a1216','#f5223b']:['#ffe9ff','#1b1148','#ff3f96']
+c.fillStyle=wall;c.fillRect(0,0,256,320)
+for(let i=0;i<9;i++){
+const k=.82**i,x=128*k,y=160*k
+c.strokeStyle=i%2?trim:toShop?'#ffcf7a':'#35faff';c.lineWidth=7*k
+c.strokeRect(128-x,150-y*.94,x*2,y*2)
+}
+const glowing=c.createRadialGradient(128,162,3,128,162,74)
+glowing.addColorStop(0,far);glowing.addColorStop(1,'#0000')
+c.fillStyle=glowing;c.fillRect(0,0,256,320)
+})})
+mesh(g,plane,hall,0,1.36,-.04,w*2,2.66)
+pool(g,0,1.5,3.4,3.2,toShop?0xff5a4a:0x7a5cff,.5,.03)
+const halo=glow(g,0,1.5,.35,toShop?0xff6040:0x8a5cff,3.3,.3)
+const mark=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(128,256,c=>{
+c.strokeStyle=toShop?'#ffb340':'#43f8ff';c.lineWidth=17
+for(let i=0;i<3;i++){c.globalAlpha=1-i*.28;c.beginPath();c.moveTo(20,80+i*66);c.lineTo(64,38+i*66);c.lineTo(108,80+i*66);c.stroke()}
+})})
+const floor=mesh(g,plane,mark,0,.16,1.55,.85,1.7);floor.rotation.x=-Math.PI/2
+return {g,o,halo,floor}
+})
+return (cam,t)=>{
+for(const {g,o,halo,floor} of built){
+g.visible=Math.abs(cam.position.x-o.x)<90&&Math.abs(cam.position.z-o.y)<90
+halo.material.opacity=.27+.08*Math.sin(t*2.6);floor.position.z=1.5+.1*Math.sin(t*4)
 }
 }
 }
@@ -21872,6 +22427,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     }
   }
   const arcadeView=createRetroView({T,group,mesh,plane,box,cyl,mat,basic,batch,texture,pool,glow},scene)
+  const doorView=createArcadeDoorView({T,group,mesh,plane,box,mat,basic,texture,pool,glow},scene)
   const buildings=[]
   const venues={
     'TURBO LAB':['BOOST  /  FLOW TEST',ice],'GARAGE':['WRENCHES  /  METRIC',red],
@@ -22258,6 +22814,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     ridge(m,cam,t,car,night)
     cliff(m,cam,t)
     arcadeView(m,site,cam)
+    doorView(cam,m.time||0)
     stone.uniforms.night.value=night
     stone.uniforms.headlights.value=!m.walk&&!m.craft&&!car.height
     stone.uniforms.driver.value.set(actor.x,actor.y,Math.cos(actor.yaw),Math.sin(actor.yaw))
@@ -33501,7 +34058,88 @@ skis.children[side>0?1:0].rotation.y=g*.51*side
 }
 const hero=skier(0)
 let guests,previous=0
-const snow=Array.from({length:22},()=>box(root,white,0,0,0,.075,.067,.097))
+const o=new T.Object3D(),zero=new T.Matrix4().makeScale(0,0,0)
+function particles(n,material,geo=new T.BoxGeometry(1,1,1)){
+const m=new T.InstancedMesh(geo,material,n);m.frustumCulled=false;root.add(m)
+const list=Array.from({length:n},()=>({t:0}));let at=0
+for(let i=0;i<n;i++)m.setMatrixAt(i,zero)
+return {m,add(x,y,z,vx,vy,vz,size,life,fall=9){Object.assign(list[at++%n],{x,y,z,vx,vy:vy+vz*.42,vz,size,life,t:life,fall})},
+tick(dt){
+list.forEach((a,i)=>{
+if(a.t<=0)return
+a.t-=dt;a.vy-=a.fall*dt;a.x+=a.vx*dt;a.y+=a.vy*dt;a.z+=a.vz*dt
+if(a.t<=0){m.setMatrixAt(i,zero);return}
+o.position.set(a.x,a.y,a.z);o.rotation.set(a.t*7+i,a.t*5,0);o.scale.setScalar(a.size*Math.sqrt(a.t/a.life))
+o.updateMatrix();m.setMatrixAt(i,o.matrix)
+})
+m.instanceMatrix.needsUpdate=true
+}}
+}
+const spray=particles(240,white),sparks=particles(90,basic(0xffc23d)),party=dyes.map(c=>particles(60,c))
+const groove=new T.PlaneGeometry(1,1);groove.rotateX(-Math.PI/2)
+const trail=new T.InstancedMesh(groove,new T.MeshBasicMaterial({color:0x5f86ad,transparent:true,opacity:.62,depthWrite:false}),260)
+trail.frustumCulled=false;root.add(trail)
+let laid=0,mark=null
+function wipe(){for(let i=0;i<260;i++)trail.setMatrixAt(i,zero);trail.instanceMatrix.needsUpdate=true;mark=null}
+wipe()
+function carve(p){
+if(p.air||p.rail){mark=null;return}
+const now={x:p.x,d:p.d}
+if(!mark){mark=now;return}
+const len=Math.hypot(now.x-mark.x,now.d-mark.d)
+if(len<.7)return
+const x=(now.x+mark.x)/2,d=(now.d+mark.d)/2,y0=height(mark.x,mark.d),y1=height(now.x,now.d)
+for(const side of p.board?[0]:[-1,1]){
+o.position.set(x+side*.18,(y0+y1)/2+.035,S.top-d)
+o.rotation.set(Math.atan2(y1-y0,len),Math.atan2(mark.x-now.x,now.d-mark.d),0,'YXZ')
+o.scale.set(p.board?.16+.3*(1-Math.abs(p.bank)):.1,1,len+.12);o.updateMatrix()
+trail.setMatrixAt(laid++%260,o.matrix)
+}
+o.rotation.order='XYZ';trail.instanceMatrix.needsUpdate=true;mark=now
+}
+const flakes=new T.InstancedMesh(new T.BoxGeometry(.055,.055,.055),white,260)
+flakes.frustumCulled=false;root.add(flakes)
+const seeds=Array.from({length:260},(_,i)=>[(i*.618)%1,(i*.377)%1,(i*.839)%1])
+function fallSnow(cam,t){
+const wrap=(v,c,size)=>c+((((v-c)/size+.5)%1+1)%1-.5)*size
+seeds.forEach(([a,b,c],i)=>{
+const x=wrap(a*34+Math.sin(t*.7+i)*.8,cam.position.x,34),y=wrap(b*20-t*(1.7+c),cam.position.y,20),z=wrap(c*42,cam.position.z-13,42)
+o.position.set(x,y,z);o.rotation.set(0,0,0);o.scale.setScalar(Math.hypot(x-cam.position.x,z-cam.position.z)<2?0:.7+c);o.updateMatrix()
+flakes.setMatrixAt(i,o.matrix)
+})
+flakes.instanceMatrix.needsUpdate=true
+}
+const tokens=[...S.word].map(c=>{
+const map=texture(128,128,g=>{
+g.fillStyle='#ffd34d';g.beginPath();g.arc(64,64,61,0,7);g.fill()
+g.fillStyle='#e0182f';g.beginPath();g.arc(64,64,51,0,7);g.fill()
+g.fillStyle='#fff';g.font='italic 1000 78px Arial';g.textAlign='center';g.fillText(c,62,92)
+})
+return mesh(root,plane,new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,alphaTest:.4}),0,0,0,1.7,1.7)
+})
+let was=null,shake=0
+function effects(p,dt,t){
+if(!was||was.p!==p){wipe();was={p,landed:0,falls:0,got:0,boost:0,done:false}}
+const y=S.top-p.d,r=Math.random,v=p.v
+const puff=(n,power)=>{for(let i=0;i<n;i++)spray.add(p.x+(r()-.5)*.9,p.z+.1,y+(r()-.5)*.8,(r()-.5)*power+p.dx*.4,r()*power*.55+.6,-v*(.35+r()*.4),.07+r()*.13,.45+r()*.45)}
+if(!p.air&&!p.rail&&!p.done){
+const edge=Math.abs(p.bank)
+if(edge>.25)for(let i=0;i<1+edge*3;i++)spray.add(p.x-Math.sign(p.bank)*.2,p.z+.08,y+.3,-Math.sign(p.bank)*(1.5+r()*3.5)*edge+p.dx*.3,1+r()*2.4*edge,-v*(.2+r()*.35),.06+r()*.13,.35+r()*.4)
+else if(r()<.4)spray.add(p.x+(r()-.5)*.4,p.z+.06,y+.7,(r()-.5),.7+r(),-v*.4,.05+r()*.05,.3)
+if(p.down)puff(3,4)
+}
+if(p.rail)for(let i=0;i<2;i++)sparks.add(p.x+(r()-.5)*.3,p.z+.03,y+.2,(r()-.5)*3,1+r()*2.5,-v*(.3+r()*.4),.045+r()*.04,.25+r()*.25)
+if(p.landed>was.landed){puff(p.clean?46:26,p.clean?7:5);shake=p.clean?.22:.14}
+if(p.falls>was.falls){puff(60,8);shake=.4}
+if(p.got.length>was.got)for(let i=0;i<22;i++)sparks.add(p.x,p.z+1,y,(r()-.5)*7,r()*5,-v*.8+(r()-.5)*7,.08,.5)
+if(p.done&&!was.done&&p.medal)for(let i=0;i<60*p.medal;i++)party[i%3].add(p.x+(i%2?5:-5),p.z+.5,y-4,(i%2?-1:1)*(1+r()*5),7+r()*7,(r()-.5)*5,.12+r()*.1,1.6+r()*1.2,7)
+Object.assign(was,{landed:p.landed,falls:p.falls,got:p.got.length,done:p.done})
+carve(p);shake=Math.max(0,shake-dt)
+S.letters[p.i].forEach((a,i)=>{
+const m=tokens[i];m.visible=!p.got.includes(i)&&a.d>p.d-3&&a.d<p.d+120
+m.position.set(a.x,height(a.x,a.d)+a.up+.6+.14*Math.sin(t*3+i),S.top-a.d);m.rotation.y=Math.sin(t*2.2+i)*.6
+})
+}
 return (s,cam,aspect,t)=>{
 const p=s.snow?.rider
 function signCull(){for(const sign of signs.children){
@@ -33521,21 +34159,21 @@ const dist=p?Math.hypot(a.p.x-p.x,a.p.d-p.d):Math.hypot(cam.position.x-a.p.x,cam
 a.pose(a.p,near&&a.wait<=0&&dist<165&&(!p||dist>2.3))
 }
 }
-previous=t
+const dt=Math.min(.05,Math.max(0,t-previous));previous=t
 for(const [i,c] of chairs.entries()){
 const v=(i*27+t*4)%432,d=Math.min(v,432-v),u=Math.floor(d/36)*36
 const y=cable(u)+(cable(u+36)-cable(u))*(d-u)/36
 c.position.set(v>216?93.6:98.4,y,S.top-d);c.rotation.y=v>216?Math.PI:0
 }
 hero(p,!!p)
-for(const [i,o] of snow.entries()){
-o.visible=!!p&&!p.air&&!p.done&&(Math.abs(p.bank)>.2||p.squash>.05||p.down>0)
-if(!o.visible)continue
-const f=(t*2.5+i*.327)%1,side=i%2?1:-1
-o.position.set(p.x+side*(.18+f*1.44),p.z+.14+Math.sin(f*Math.PI)*.46+f*1.38,S.top-p.d+f*2.47)
-o.rotation.x=t*8+i
+const riding=!!p&&!s.snow.pick
+for(const m of [spray.m,sparks.m,trail,flakes,...party.map(a=>a.m)])m.visible=riding
+if(!riding)for(const m of tokens)m.visible=false
+else{
+effects(p,dt,t)
+for(const a of [spray,sparks,...party])a.tick(dt)
 }
-if(!p){signCull();return}
+if(!p){was=null;signCull();return}
 const overview=s.snow.pick
 if(overview){
 const portrait=aspect<1
@@ -33552,10 +34190,14 @@ if(aspect>=1.44)cam.setViewOffset(1000*aspect,1000,212*aspect,0,1000*aspect,1000
 }else{
 const y=S.top-p.d,back=aspect<1?7.5:6.2
 const z=height(p.x,p.d),rise=Math.max(0,p.z-z)
-cam.fov=aspect<1?69:55
+const rush=p.done?0:Math.max(0,Math.min(1,(p.v-12)/10))
+cam.fov=(aspect<1?69:55)+11*rush
 const offset=Math.max(0,1-Math.abs(p.x-60)/11)*2.35
 cam.position.set(p.x-p.dx*.17+offset,Math.max(h(p.x,y+back)+1.56,z+5.68+rise*.83),y+back)
 cam.lookAt(p.x+p.dx*.15,z+rise*.69-.79,y-5.12)
+cam.rotateZ(-p.bank*.045+Math.sin(t*71)*shake*.05)
+cam.position.y+=Math.sin(t*83)*shake*.35
+fallSnow(cam,t)
 }
 signCull()
 }
@@ -33593,6 +34235,12 @@ panel(r.x,r.start,r.w+.28,r.end-r.start,'#18203e',.65)
 panel(r.x,r.start,.23,r.end-r.start,'#ffab00',.65)
 }
 if(p.d>100)panel(60,210,60,.87,'#152e53')
+if(!s.snow.pick)for(const [i,a] of P.letters[p.i].entries()){
+if(p.got.includes(i)||a.d<p.d-3||a.d>p.d+110)continue
+const r=.8*mag(a.d),x=X(a.x,a.d),y=Y(a.d,P.relief(a.x,a.d)+a.up)
+g.fillStyle='#ffd34d';g.beginPath();g.arc(x,y,r,0,7);g.fill()
+g.fillStyle='#e0182f';g.font='italic 900 '+r*1.4+'px Arial';g.textAlign='center';g.fillText(a.c,x,y+r*.5)
+}
 function draw(a,hero){
 if(!hero&&(a.d<p.d-4||a.d>p.d+110))return
 const x=X(a.x,a.d),y=Y(a.d,a.z-P.ground(a.x,a.d)+P.relief(a.x,a.d))
@@ -35718,6 +36366,7 @@ if(e.type==='dive')engine.hit(.46,82,.36)
 if(e.type==='backup'){
 engine.beep(164,215,.35);engine.hit(.44,72,.63)
 }
+if(e.type==='bash')Wreck.smashGames(s.world,e.x,e.y,.6,.5,e.ux*9,e.uy*9)
 if(e.type==='blast'){
 Wreck.blast(s.world,a,e)
 if(e.radius>1)engine.hit(.84,75,.42)
@@ -37236,6 +37885,91 @@ jobPanel.classList.toggle('won',!!q.won)
 
 </script>
 <script>
+function createSnowAudio(engine){
+const BPM=148,beat=60/BPM/4,hz=n=>55*2**(n/12)
+let bus,low,wind,carve,grind,ring,next=0,tick=0,was={},live=false,on=true
+try{on=localStorage.getItem('diesel.snow.music')!=='off'}catch{}
+const roots=[0,-4,3,-2],kick='x.....x...x.....',snare='....x.......x..x',bass='x..x..x.x..x..x.'
+const tune=[12,null,15,null,19,null,15,17,null,19,null,22,19,null,17,null]
+function build(){
+const c=engine.ctx,noise=(type,f,q)=>{
+const a=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain()
+a.buffer=engine.noise;a.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=0
+a.connect(b).connect(g).connect(engine.master);a.start()
+return {f:b.frequency,g:g.gain}
+}
+bus=c.createGain();low=c.createBiquadFilter();low.type='lowpass';low.frequency.value=900
+bus.gain.value=0;bus.connect(low).connect(engine.master)
+wind=noise('bandpass',500,.6);carve=noise('highpass',1900,.4);grind=noise('bandpass',2700,5)
+const o=c.createOscillator(),g=c.createGain()
+o.type='sawtooth';o.frequency.value=187;g.gain.value=0;o.connect(g).connect(engine.master);o.start()
+ring={f:o.frequency,g:g.gain}
+}
+function note(type,f,at,len,vol,to){
+const c=engine.ctx,o=c.createOscillator(),g=c.createGain()
+o.type=type;o.frequency.setValueAtTime(f,at)
+if(to)o.frequency.exponentialRampToValueAtTime(to,at+len)
+g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+len)
+o.connect(g).connect(bus);o.start(at);o.stop(at+len)
+}
+function tap(at,f,len,vol){
+const c=engine.ctx,a=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain()
+a.buffer=engine.noise;b.type='highpass';b.frequency.value=f
+g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+len)
+a.connect(b).connect(g).connect(bus);a.start(at,(tick*.137)%1.5);a.stop(at+len)
+}
+function play(at,heat){
+const i=tick%16,root=roots[Math.floor(tick/16)%4]
+if(kick[i]==='x')note('sine',150,at,.2,.62,42)
+if(snare[i]==='x'){tap(at,1300,.15,.3);note('triangle',210,at,.09,.2,120)}
+tap(at,7200,i%4===2?.09:.03,i%2?.05:.1)
+if(bass[i]==='x')note('sawtooth',hz(root),at,beat*1.7,.2)
+if(heat>0&&(i===0||i===6||i===12))for(const n of [12,root===0?15:16,19])note('square',hz(root+n),at,.16,.035)
+if(heat>1&&tune[i]!=null)note('square',hz(12+tune[(i+(tick>>6)*2)%16]??24),at,.17,.055)
+tick++
+}
+const near=(param,v,t=.06)=>param.setTargetAtTime(v,engine.ctx.currentTime,t)
+function quiet(){
+if(!live)return
+live=false
+for(const a of [bus.gain,wind.g,carve.g,grind.g,ring.g])near(a,0,.09)
+}
+function frame(snow){
+if(!snow||!engine.enabled||!engine.ctx||document.hidden)return quiet()
+if(!bus)build()
+const p=snow.rider,riding=!snow.pick&&!p.done,now=engine.ctx.currentTime
+if(!live){live=true;next=now+.06;tick=0}
+near(bus.gain,on?(riding?.5:.3):0,.12)
+near(low.frequency,!riding?900:p.air?620:5200+1500*Math.min(4,p.combo),p.air?.09:.03)
+if(next<now)next=now+.03
+while(next<now+.24){if(on)play(next,riding?p.combo:0);next+=beat}
+const v=riding?p.v/20:0,edge=riding&&!p.air&&!p.rail?Math.abs(p.bank):0
+near(wind.g,.02+.13*v*v+(p.air?.09*v:0));near(wind.f,330+850*v+(p.air?380:0))
+near(carve.g,riding&&!p.air&&!p.rail?.012+.15*edge*v+(p.down?.2:0):0,.035)
+near(grind.g,p.rail?.24:0,.015);near(ring.g,p.rail?.03:0,.015);near(ring.f,170+p.v*4)
+if(riding){
+if(p.landed>was.landed){
+engine.hit(p.clean?.5:.36,p.clean?72:130,.2)
+if(p.clean)[660,880,1320].slice(0,1+Math.min(2,p.combo)).forEach((f,i)=>note('triangle',f,now+.03+i*.06,.22,.16))
+}
+if(p.falls>was.falls){engine.hit(.8,60,.5);engine.beep(300,70,.4)}
+if(p.got.length>was.got)[784,1047,1568].forEach((f,i)=>note('triangle',f,now+i*.05,.2,.24))
+if(p.rail&&!was.rail)engine.hit(.4,900,.08)
+if(p.boost>was.boost)engine.beep(260,620,.12)
+}
+if(p.done&&!was.done&&p.medal)engine.applaud()
+was={landed:p.landed,falls:p.falls,got:p.got.length,rail:p.rail,done:p.done,boost:p.boost}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
+return {frame,get on(){return on},toggle(){
+on=!on
+try{localStorage.setItem('diesel.snow.music',on?'on':'off')}catch{}
+return on
+}}
+}
+
+</script>
+<script>
 function createSnowControls(s){
 const P=SnowPark,launch=$('snowEnter'),panel=$('snowHud'),menu=$('snowPick')
 const keys={a:'left',arrowleft:'left',d:'right',arrowright:'right',w:'gas',arrowup:'gas',s:'brake',arrowdown:'brake',' ':'hand',shift:'sprint'}
@@ -37251,7 +37985,34 @@ if(m.craft&&(!m.craft.grounded||m.craft.cargoShot&&m.cargo&&m.time-m.cargo.at<4.
 if(m.skiRun?.watch&&AverySki.available(m))return false
 return P.access(a.x,a.y)
 }
-let line=0,board=true,personal=0
+let line=0,board=true
+const sound=createSnowAudio(engine),prizes=[0,250,500,1500],names=['','Bronze','Silver','Gold']
+let record=[0,1,2].map(()=>({best:0,medal:0}))
+try{
+const saved=JSON.parse(localStorage.getItem('diesel.snow.best'))
+if(Array.isArray(saved))record=record.map((a,i)=>({best:+saved[i]?.best||0,medal:Math.min(3,+saved[i]?.medal||0)}))
+}catch{}
+const quips=[
+['Avery: Participation is also a sport.','Avery: The mountain would like a word.'],
+['Avery: Bronze. It goes with the rust.','Avery: Solid. I only looked away twice.'],
+['Avery: Silver. The snow looked worried.','Avery: I taught you that. Tell people.'],
+["Avery: Gold. I'm framing your lift ticket.",'Avery: Okay, that was better than mine. Delete the footage.']
+]
+let finished=null
+function finish(p){
+finished=p
+const r=record[line],fresh=p.score>r.best,pay=p.medal>r.medal?prizes[p.medal]-prizes[r.medal]:0
+r.best=Math.max(r.best,p.score);r.medal=Math.max(r.medal,p.medal)
+if(pay){Upgrades.cash+=pay;Upgrades.save()}
+try{localStorage.setItem('diesel.snow.best',JSON.stringify(record))}catch{}
+$('snowMedal').textContent=(p.medal?names[p.medal]+' medal':'No medal yet')+(pay?'   +$'+pay.toLocaleString():'')
+$('snowMedal').dataset.medal=p.medal
+$('snowPoints').textContent=(fresh?'New best  ':'')+p.score.toLocaleString()
+const goal=P.medals[line][p.medal]
+$('snowRecap').textContent=p.landed+' landings   ·   '+p.falls+' bails   ·   Combo '+p.top+'   ·   Letters '+p.got.length+'/6'+
+(goal?'\n'+names[p.medal+1]+' at '+goal.toLocaleString():'\nBest '+r.best.toLocaleString())+
+(Upgrades.story.roast===false?'':'\n'+quips[p.medal][p.score%2])
+}
 function choose(i,b){
 line=(i+3)%3;board=b
 panel.style.setProperty('--line',P.colors[line])
@@ -37259,7 +38020,7 @@ for(const [j,button] of all('#snowLines button').entries())button.setAttribute('
 $('snowBoard').setAttribute('aria-pressed',String(b))
 $('snowSkis').setAttribute('aria-pressed',String(!b))
 $('snowStart').textContent='Drop in  /  '+P.names[line]
-$('snowAbout').textContent=['Five small jumps. Start here to practise spinning.','Ride straight onto boxes and rails. Jump to pop off.','Three big kickers. Combine spin and flip for a cork.'][line]
+$('snowAbout').textContent=['Five small jumps. Start here to practise spinning.','Ride straight onto boxes and rails. Jump to pop off.','Three big kickers. Combine spin and flip for a cork.'][line]+(record[line].best?'  Best '+record[line].best.toLocaleString()+(record[line].medal?' · '+names[record[line].medal]:''):'')
 }
 function open(){
 if(!s.snow&&!eligible())return
@@ -37282,8 +38043,13 @@ show()
 function leave(){
 clearHeld();s.snow=null;panel.hidden=true
 document.body.classList.remove('snowing')
-lotControls()
+sound.frame(null);lotControls()
 }
+function music(){
+$('snowMusic').setAttribute('aria-pressed',String(sound.toggle()))
+}
+$('snowMusic').setAttribute('aria-pressed',String(sound.on))
+$('snowMusic').onclick=music
 $('snowMap').onclick=launch.onclick=open
 $('snowExit').onclick=leave
 $('snowSelect').onclick=$('snowChange').onclick=open
@@ -37301,6 +38067,8 @@ if(k==='tab'||k==='enter'&&e.target.closest?.('button:focus-visible'))return tru
 e.preventDefault()
 if(e.repeat)return true
 if(k==='escape'||k==='e')leave()
+else if(k==='m')$('audio').click()
+else if(k==='q')music()
 else if(s.snow.pick){
 if(k==='a'||k==='arrowleft')choose(line-1,board)
 if(k==='d'||k==='arrowright')choose(line+1,board)
@@ -37313,6 +38081,7 @@ else if(keys[k])press('snow-'+e.code,keys[k])
 return true
 }
 function show(){
+sound.frame(s.snow)
 if(!s.snow){
 launch.hidden=!nearby()
 if(s.atlas)$('snowMap').hidden=!eligible()
@@ -37321,14 +38090,18 @@ return
 const p=s.snow.rider
 if(s.snow.pick)return
 if(p.done){
-personal=Math.max(personal,p.score)
+if(finished!==p)finish(p)
 $('snowRide').hidden=true;$('snowEnd').hidden=false
-$('snowPoints').textContent=p.score.toLocaleString()+' pts'
-$('snowRecap').textContent=p.landed+' landings   ·   '+p.falls+' bails   ·   Best '+personal
 return
 }
 const touch=matchMedia('(pointer:coarse)').matches
 $('snowStats').textContent=Math.round(p.v*3.6)+' km/h   /   '+p.score+' pts'
+$('snowWord').innerHTML=[...P.word].map((c,i)=>'<i'+(p.got.includes(i)?' class="got"':'')+'>'+c+'</i>').join('')
+$('snowCombo').hidden=p.combo<2
+if(p.combo>1){
+$('snowCombo').textContent='×'+P.gain(p)
+$('snowCombo').style.setProperty('--left',Math.max(0,p.air||p.rail?1:p.chain/4))
+}
 $('snowProgress').style.transform='scaleX('+p.d/P.end+')'
 $('snowCall').textContent=p.rail?p.rail.name:p.air?P.trick(p,false):p.timer>0?p.flash:p.crouch?'Release to pop':P.names[line]
 $('snowTip').textContent=p.air?(touch?'Stick to rotate. Centre to land.':'A/D spin · W/S flip · Release to land'):
@@ -38064,6 +38837,38 @@ s.orbit=m.walk.yaw-s.car.yaw
 District.step(s.world,s.car,0)
 lotControls()
 return true
+}
+const gameOver=['Game over','Tilt!','Insert coin. Actually, don’t','No refunds','High score deleted']
+function arcadeCrash(){
+const hits=s.world?.site.crash
+if(!hits?.length)return
+s.world.site.crash=[]
+const done=hits.filter(h=>h.done)
+engine.hit(done.length?.95:.4,done.length?150:420,done.length?.4:.16)
+if(!done.length)return
+engine.hit(.5,1900,.3);engine.beep(980,58,.55)
+const c=done[0].c
+if(done.some(h=>h.all)){
+engine.applaud()
+say('Arcade demolished  +2,000   /   Neil’s glove fixes it',4)
+}else say(gameOver[s.world.site.smashed.size%gameOver.length]+'  /  '+c.title+(done.length>1?' and '+(done.length-1)+' more':'')+'  +'+150*done.length,2.2)
+}
+let passed=0
+function passage(){
+const w=s.world,m=w?.town,p=m?.walk
+if(!p||s.mode!=='lot'||s.campaign?.active||m.patrol.fight&&m.patrol.fight.mode!=='street'||m.arrival||clock-passed<1)return
+const arch=ArcadeDoor.touch(p)
+if(!arch)return
+passed=clock
+m.dialog=null
+Object.assign(p,arch.to,{deck:0,lift:0,jumpV:0,rise:0,stepX:0,stepY:0})
+District.surface(p)
+s.orbit=p.yaw-s.car.yaw
+District.step(w,s.car,0)
+lotControls()
+engine.beep(arch.id==='shop'?300:720,arch.id==='shop'?1050:260,.28)
+const veil=$('passage');veil.classList.remove('go');void veil.offsetWidth;veil.classList.add('go')
+say(arch.id==='shop'?'Aftershift  /  Walk up to a cabinet to play':'Back at DieselR',2.6)
 }
 function restore(){
 const foot=s.world.town.walk
@@ -39409,7 +40214,7 @@ return elapsed<engine.actual('wrecked',2.9)?'I travelled back through time to sa
 }
 function hud(){
 snowUI.show()
-if(s.snow)return
+if(s.snow){radio.update();return}
 diveControls(s.world?.town.walk)
 if(typeof pursuitHud==="function")pursuitHud()
 streetHud()
@@ -39811,6 +40616,7 @@ input.left=input.right;input.right=left
 while(pending>=1/120){
 clock+=1/120
 update(1/120,input);pending-=1/120
+if(!s.snow){passage();arcadeCrash()}
 if($('workshop').open){pending=0;break}
 for(const k of taps)input[k]=active.has(k)
 taps.clear()
