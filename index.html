@@ -1555,6 +1555,67 @@ width:min(40vw,350px);max-height:calc(100svh - 58px);padding:7px
 #stations>div:last-child button{font-size:clamp(8px,1.6vw,11px)}
 }
 
+/* One labelled tuner alongside the existing music toggle and master sound. */
+.utilities #fm{
+font:900 12px/1 system-ui;letter-spacing:.05em;min-width:58px;min-height:44px;
+padding:0 5px;color:#ffde83;background:#2e2416;border:1px solid #ffc654bc;
+border-radius:6px;box-shadow:inset 0 -2px #ffc34c38
+}
+.utilities #fm[aria-expanded=true]{background:#ffcb67;color:#151824}
+.utilities button{min-width:44px;min-height:44px;padding-inline:5px}
+.utilities button:focus-visible,#stations button:focus-visible{outline:2px solid #73ecff;outline-offset:-3px}
+#stations button,#stations #presets button,#stations #closeFm{min-height:44px;min-width:44px}
+#stations #presets button{flex-shrink:0}
+@media(max-width:1280px){
+.utilities:has(#fm:not([hidden])) .best{display:none}
+}
+@media(max-width:580px) and (orientation:portrait){
+header:has(#fm:not([hidden])){padding-inline:2%}
+header:has(#fm:not([hidden])) .brand{width:min(35vw,96vw - 240px)}
+header:has(#fm:not([hidden])){min-height:99px}
+}
+@media(orientation:landscape) and (max-height:650px){
+header:has(#fm:not([hidden])) nav{flex:1;min-width:0;margin-inline:5px}
+header:has(#fm:not([hidden])) nav button{min-width:0;min-height:44px}
+header:has(#fm:not([hidden])) .brand{max-width:14vw}
+header:has(#fm:not([hidden])) .utilities{gap:0}
+#stations{width:clamp(280px,43vw,350px)}
+#stations>div:last-child button{font:800 12px system-ui}
+}
+@media(orientation:landscape) and (max-width:750px){
+header:has(#fm:not([hidden])) #crt{display:none}
+header:has(#fm:not([hidden])) nav button{font:800 clamp(9px,1.65vw,12px)/1.06 system-ui;white-space:normal}
+}
+@media(min-width:981px) and (max-width:1190px) and (min-height:651px){
+header:has(#fm:not([hidden])) nav button{padding-inline:10px;font-size:12px}
+header:has(#fm:not([hidden])) nav{left:44%}
+}
+#objective #guideTurn{
+flex:0 0 39px;height:39px;display:grid;place-items:center;
+background:#241d12;border:2px solid #ffce61;box-shadow:0 0 7px #ffbe3640
+}
+#objective #guideTurn[hidden]{display:none}
+#objective #guideTurn::before{margin:0;width:23px;height:26px;background:#ffdf72;transform:translateY(-1px)}
+#objective #pauseRun{min-width:44px;min-height:44px}
+#storyNext.homePin span b{font:900 21px/.85 Arial,sans-serif;vertical-align:middle;color:#8bffff}
+#storyNext.homePin span{line-height:1.1}
+#airKeys #storyNext{min-height:44px}
+@media(max-width:580px) and (orientation:portrait){
+header nav,header nav button{min-height:44px}
+}
+@media(orientation:landscape) and (max-height:650px){
+#stations{left:1.4%;transform:none;width:clamp(245px,39vw,340px);max-height:calc(100svh - 128px)}
+#stations strong{font-size:14px}
+#stations #presets{scroll-snap-type:y proximity}
+#stations #presets button{scroll-snap-align:start}
+}
+/* Keep the two rows separate even when the distance wraps on a small phone. */
+#storyNext.homePin span:has(b){display:flex;align-items:center;gap:3px}
+#airKeys:has(.homePin:not([hidden])) :is(#flyby,#hunt){min-width:44px;min-height:44px}
+@media(orientation:landscape) and (max-height:650px){
+main:has(#airKeys .homePin:not([hidden])) #lot .row{top:max(60px,4% + 50px)}
+}
+
 </style>
 <style>
 .scene:has(#pursuit:not([hidden])) #toast.driveWelcome{display:none}
@@ -1618,6 +1679,14 @@ main .scene:has(#pursuit:not(.armed,[hidden])) #toast{top:calc(4% + 156px)}
 #pursuit.armed{left:56%}
 #pursuit.armed strong{font-size:11px;letter-spacing:0}
 #pursuit.armed small{font-size:8px}
+}
+#pursuit em:not([hidden]){
+display:block;border-top:1px solid #83cadc44;padding-top:3px;margin-top:3px;
+font:700 12px/1.16 Arial,sans-serif;color:#bdefff;letter-spacing:0
+}
+#pursuit em::before{content:"PD  ";color:#ff83ae;font-weight:900}
+@media(max-width:715px){
+main .scene:has(#pursuit:not([hidden]) em:not([hidden])) #toast{top:calc(4% + 201px)}
 }
 
 </style>
@@ -2278,6 +2347,35 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
 #snowCombo::after{content:'';display:block;height:4px;width:64px;background:#ffd34d;transform-origin:left;transform:scaleX(var(--left,1))}
 @media(max-width:570px){#snowWord{top:108px;font-size:15px}#snowWord i{width:19px}#snowCombo{top:140px;font-size:28px}#snowRead{top:22%!important}}
 @media(max-height:520px) and (min-width:571px){#snowCombo{font-size:28px}#snowRead{left:58%!important;max-width:56%!important}}
+#snowHud #snowDuel{background:#ffd34d;color:#151c2b;font-weight:1000}
+#snowDuel span{display:block;font-size:11px}
+#snowHud #snowStart{width:auto}
+#snowHud section{max-height:95svh;overflow-y:auto}
+#snowHud.duel #snowStats{color:#ffdb70}
+@media(max-width:570px){
+#snowRead{top:112px!important;max-width:94%}
+#snowWord{top:70px;left:auto;right:12px}
+#snowCombo{top:170px;left:3%;font-size:21px}
+#snowRead b{font-size:13px}
+#snowRead #snowTip{font-size:12px}
+#snowHud.duel #snowStats{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:520px){
+#snowHud section{top:auto;left:10px;bottom:2%;right:auto;transform:none;width:min(66%,420px);padding:8px}
+#snowHud h2{font-size:20px;margin:1px 0 4px}
+#snowHud small{margin:4px 0;font-size:12px}
+#snowRead{top:64px!important;left:auto!important;right:3%;transform:none;max-width:60%!important;padding:4px 8px}
+#snowStats{top:10px;left:8px;font-size:13px;padding:8px}
+#snowWord{top:48px;left:8px;right:auto}
+#snowCombo{top:82px;left:10px}
+}
+#snowHud #snowDuel{flex-direction:column;gap:1px}
+#snowHud #snowStart,#snowHud #snowDuel{white-space:normal;min-width:0;line-height:1.08}
+@media(max-width:355px){
+#snowHud #snowLines button{font-size:11px;white-space:normal}
+#snowHud #snowDuel span{font-size:10px}
+#snowHud.duel #snowWord{gap:1px}
+}
 
 </style>
 </head>
@@ -2314,7 +2412,7 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
   </nav>
   <div class="utilities">
     <div class="best"><span>HI-SCORE</span><b id="best">000000</b></div>
-    <button id="fm" hidden aria-label="Radio tuner (Y)" title="Radio tuner (Y) · [ ] to seek" aria-expanded="false" aria-controls="stations">FM</button>
+    <button id="fm" hidden aria-label="Radio tuner (Y)" title="Radio tuner (Y) · [ ] to seek" aria-expanded="false" aria-controls="stations">Radio</button>
     <button id="radio" aria-label="Music" title="Music · Q" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 17V5l13-2v12M8 9l13-2"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg></button>
     <button id="crt" aria-label="CRT scanlines" aria-pressed="true" title="Toggle CRT scanlines"><svg viewBox="0 0 24 24"><path d="M2 4h20v14H2zM8 21h8M6 8h12M6 11h12M6 14h12"/></svg></button>
     <button id="audio" aria-label="Enable audio" title="Sound (M)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 10h4l5-5v14l-5-5H3Z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg></button>
@@ -2337,8 +2435,8 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
       <div><button id="snowBoard">Snowboard</button><button id="snowSkis">Skis</button></div>
       <div id="snowLines"><button>01 Rollers</button><button>02 Rail yard</button><button>03 Big air</button></div>
       <small id="snowAbout"></small>
-      <button id="snowStart">Drop in</button>
-      <small>Ramps launch you. Release Jump at the lip for extra lift.<br>In the air, steer to spin, tilt up or down to flip. Release to land.<br>Link tricks for a combo. Collect D I E S E L.</small>
+      <div><button id="snowStart">Drop in</button><button id="snowDuel">Beat Avery</button></div>
+      <small>Ramps launch you. Steer in the air to spin. Up or down flips. Combine for a cork. Release to land. Collect DIESEL.</small>
     </section>
     <div id="snowRide" hidden>
       <div id="snowTools"><button id="snowMusic" aria-label="Music">♪</button><button id="snowSelect">Lines</button><button id="snowReset">Restart</button></div>
@@ -3217,8 +3315,8 @@ g.translate(den.x,den.y)
 g.beginPath();g.arc(0,0,den.r,0,2*Math.PI)
 g.fillStyle='rgba(255,132,27,.15)';g.fill()
 g.strokeStyle='#ffab49';g.lineWidth=1.5/scale;g.stroke()
-const b=m.grizzly,active=b&&b.phase!=='idle'&&b.phase!=='return'
-if(active&&!full)g.translate(b.x-den.x,b.y-den.y)
+const b=m.heat?.bear||m.grizzly,active=b&&b.phase!=='idle'&&b.phase!=='return'
+if(active&&(!full||b===m.heat?.bear))g.translate(b.x-den.x,b.y-den.y)
 const size=(full?1.15:.8)/scale
 g.scale(size,size)
 g.fillStyle=active?'#ff6244':'#ffc15c'
@@ -3227,7 +3325,7 @@ g.fillStyle='#231818'
 for(const [x,y,r] of [[0,2.6,4.2],[-5.6,-1.7,1.65],[-2.1,-4.5,1.7],[2.1,-4.5,1.7],[5.6,-1.7,1.65]]){
 g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill()
 }
-if(full){
+if(full&&!m.heat?.bear){
 g.font='bold 10px Arial';g.textAlign='center';g.textBaseline='bottom'
 g.lineWidth=3;g.strokeStyle='#151b24';g.strokeText('GRIZZLY HOLLOW',0,-12)
 g.fillStyle='#ffca82';g.fillText('GRIZZLY HOLLOW',0,-12)
@@ -5316,7 +5414,7 @@ if(category==='ram'||category==='crash'||category==='wall'){
 if(h.lock.impact>h.clock||category!=='ram'&&h.stars)return
 h.lock.impact=h.clock+3
 }else h.lock[category]=h.clock+({shot:1.1,unit:.19,patrol:.4}[category]||.25)
-if(!h.stars)Object.assign(h,{limit,pot:0,driven:0,lastDrive:-10,escaped:0})
+if(!h.stars)Object.assign(h,{limit,pot:0,driven:0,lastDrive:-10,escaped:0,speaking:0,quip:'',bear:null})
 h.level=Math.min(h.limit===5?15:6,h.level+amount)
 const level=stars(h.level)
 if(level!==h.stars){
@@ -5634,6 +5732,76 @@ const action=dist(a,h.emp)>h.emp.radius?'Clear':!m.walk?'Drive':canRoll?'Roll':'
 h.empHint='EMP '+(Math.ceil(10*(h.emp.at-h.clock))/10).toFixed(1)+'s · '+action
 }
 }
+const calls=[
+[],
+['Blinker, please. I made you one.','Sir, the curb is not a lane.','You just passed my speed test. By a lot.','Please pull over. I rehearsed this.'],
+['Send armour. And a bigger pen.','We ran the plate. It ran faster.','His exhaust just fogged my glasses.','Both units agree. That was sick.'],
+['Roadblock ordered. Some assembly required.','Dispatch, he jumped the queue. Literally.','Our last unit is now a convertible.','Can I ticket someone in midair?'],
+['Air patrol here. He just waved at us.','Dispatch, confirm trucks can fly.','The helicopter wants his tune.','Altitude fine or speeding fine?'],
+['Titan online. Mum, watch this.','Send backup. Yes, I AM the backup.','Titan requests a smaller assignment.','Updating résumé. Please hold.'],
+['Dispatch, the forest hit me.','Suspect has a very large dog.','Bear ate my badge. Am I off duty?','Wildlife just revoked my licence.']
+]
+function dispatchLine(h,channel){
+const list=calls[channel]
+const picks=h.picks??=[]
+const i=picks[channel]??Math.floor(Math.random()*list.length)
+picks[channel]=(i+1)%list.length
+h.quip=list[i];h.quipUntil=h.clock+3.5
+h.radioAt=h.clock+14
+}
+function chatter(h){
+if(!h.stars){h.quip='';h.speaking=0;return}
+if(h.speaking===h.stars&&h.clock<h.radioAt)return
+if(h.speaking&&h.clock<h.quipUntil+1)return
+if(h.cooling||h.empHint||h.banner&&h.text.startsWith('Roadblock '))return
+h.speaking=h.stars
+dispatchLine(h,h.stars)
+}
+function ambush(w,h,a,dt,D,W,random=Math.random){
+const m=w.town
+if(!h.stars||m.drop?.bear||m.walk||m.quest||a.x<118||a.x>289||Math.abs(a.y)>214){
+h.bear=null;return
+}
+if(!h.bear){
+if(h.units.some(b=>b.block)||a.x<150||Math.hypot(a.vx||0,a.vy||0)<5||h.clock<(h.pawAt||0))return
+const candidates=h.units.filter(b=>b.police&&b.pursuit&&!b.leave&&!b.disabled&&!b.portal&&!b.air&&
+!b.boss&&!b.chopper&&dist(a,b)<39&&b.x>130&&b.x<283&&!solid(b.x,b.y,D,W,1))
+if(!candidates.length)return
+h.pawAt=h.clock+7
+if(random()>.34)return
+const target=candidates.find(b=>(b.x-a.x)*Math.cos(a.yaw)+(b.y-a.y)*Math.sin(a.yaw)>0)||candidates[0]
+for(const side of [-1,1]){
+const angle=target.yaw+side*Math.PI/2
+const x=target.x+Math.cos(angle)*12+target.vx*.45,y=target.y+Math.sin(angle)*12+target.vy*.45
+if(solid(x,y,D,W,1)||!clearLine({x,y},target,D,W,1)||dist({x,y},a)<5)continue
+h.bear={target,x,y,phase:'charge',time:0,yaw:angle+Math.PI,stride:0}
+h.pawAt=h.clock+55
+break
+}
+return
+}
+const p=h.bear,b=p.target
+p.time+=dt
+if(p.phase==='swipe'){
+if(p.time<.65)return
+p.phase='return';p.time=0
+}
+if(p.phase==='charge'){
+if(b.disabled||b.leave||b.block||b.air||p.time>2||!h.units.includes(b))p.phase='return'
+else if(dist(p,b)<2.9){
+p.phase='swipe';p.time=0
+b.vx+=13*Math.cos(p.yaw);b.vy+=13*Math.sin(p.yaw)
+strike(w,b,250,true)
+h.next=Math.max(h.next,3.6)
+h.speaking=h.stars
+dispatchLine(h,6)
+return
+}else p.yaw=Math.atan2(b.y-p.y,b.x-p.x)
+}
+const d=(p.phase==='return'?10:19)*dt
+p.x+=d*Math.cos(p.yaw);p.y+=d*Math.sin(p.yaw);p.stride+=d*1.23
+if(p.phase==='return'&&p.time>2.6||solid(p.x,p.y,D,W,.7))h.bear=null
+}
 function step(s,dt){
 const w=s.world,m=w.town
 const beat=robots().beat(s)
@@ -5650,6 +5818,7 @@ if(driving)h.lastDrive=h.clock
 if(driving||a!==s.car)h.passive=false
 else if(h.stars&&h.clock-h.lastDrive>1.5)h.passive=true
 if(protectedAt(m,a)){
+h.bear=null;h.speaking=0;h.quip=''
 if(h.stars||h.units.length||h.emp){
 for(const b of h.units)discard(m,b)
 h.units.length=0
@@ -5708,6 +5877,7 @@ h.lastSeen.x=a.x;h.lastSeen.y=a.y
 }
 const context={solid,clearLine,strike,D,W}
 if(!h.stars){
+h.bear=null;chatter(h)
 siege().step(w,h,a,dt,{...context,safe:true,beat:h.units.some(b=>b.beat)})
 h.chopper=null
 h.shield=Math.min(100,Math.max(25,h.shield)+(h.clock-(h.lastHit??-9)>3?dt*9:0))
@@ -5724,6 +5894,9 @@ if(h.stars>3&&!safe&&h.chopper&&h.chopper.down==null&&dist(a,h.chopper)<55)spott
 h.cooling=!!safe||(!spotted&&h.clock-(h.contact||0)>3)
 if(spotted)h.contact=h.clock
 h.cold=safe?2.5:5
+chatter(h)
+if(safe)h.bear=null
+else ambush(w,h,a,dt,D,W)
 pulse(w,h,a,D,W)
 if(m.vitals?.down)return
 siege().step(w,h,a,dt,{...context,safe:!!safe})
@@ -5776,7 +5949,7 @@ h.next=1.48
 }
 }
 }
-return {report,step,clear,tase,collision,strike,names,inLot,protectedAt,solid,toggleLimit,get limit(){return limit}}
+return {report,step,ambush,clear,tase,collision,strike,names,inLot,protectedAt,solid,toggleLimit,get limit(){return limit}}
 })()
 if(typeof module!=='undefined')module.exports=Pursuit
 
@@ -7234,11 +7407,12 @@ const did=title.join(' · '),again=did&&did===p.last
 p.landed++;p.clean=!!did&&sharp<.22
 if(p.clean){p.v=Math.min(23,p.v+2.4);p.boost++}
 else if(sharp>.6)p.v*=.8
-if(did)link(p)
-const total=Math.round(points*(did?gain(p):1)*(p.clean?1.25:1)*(again?.6:1))
+const basic=!n&&!k
+if(did&&(!basic||!again&&p.d-p.start>9))link(p)
+const total=Math.round(points*(did&&!basic?gain(p):1)*(p.clean?1.25:1)*(again?(basic?.18:.6):1))
 if(did)p.last=did
 p.score+=total
-notify(p,(p.clean?'Stomped! ':sharp>.6?'Sketchy. ':'')+(did||Math.round(p.d-p.start)+' m air')+(again?' again':'')+'   +'+total+(p.combo>1?'   ×'+gain(p):''),1.6)
+notify(p,(p.clean?'Stomped! ':sharp>.6?'Sketchy. ':'')+(did||Math.round(p.d-p.start)+' m air')+(again?' again':'')+'   +'+total+(p.combo>1&&!basic?'   ×'+gain(p):''),1.6)
 }
 p.sv=p.fv=0;p.spin=p.flip=p.air=p.grab=p.vy=0;p.squash=1
 }
@@ -7293,7 +7467,7 @@ else p.z=Math.max(p.z,z)
 const rail=p.rail
 if(rail&&(p.d>=rail.end||p.pop||Math.abs(turn)>.8&&p.d>rail.start+2)){
 link(p)
-const total=Math.round(((p.d-rail.start)*9+(p.press||0)*110)*gain(p))
+const total=Math.round(((p.d-rail.start)*9+Math.min(1,p.press||0)*65)*gain(p))
 p.rail=null;p.score+=total
 notify(p,(p.press>.2?'Press · ':'')+rail.name+'   +'+total+(p.combo>1?'   ×'+gain(p):''))
 flight(p,p.pop?1:-.6*p.v)
@@ -7328,6 +7502,17 @@ p.medal=medals[p.i].filter(n=>p.score>=n).length
 p.done=true;p.dx=p.v=p.spin=p.flip=p.air=p.bank=0;p.z=ground(p.x,p.d)
 }
 }
+function rival(){
+const a=create(2)
+a.x=75;a.z=ground(a.x,0)
+return a
+}
+function skiAvery(a,dt){
+const t=a.air,j=a.jump
+step(a,{right:t>.04&&t<(j===1?.74:j===2?0:2.17),
+gas:t>.04&&t<(j===1?0:j===2?1:2.1),sprint:j===3},dt)
+}
+const averyTarget=4371
 function guests(){
 let seed=1+Math.floor(Math.random()*2147483645)
 const random=()=>((seed=seed*16807%2147483647)/2147483647)
@@ -7352,7 +7537,7 @@ tick(1/60)
 }
 return {riders,tick}
 }
-return {top,end,road,lanes,names,colors,grade,relief,onRoad,near,access,ground,letters,word,medals,gain,jumps,rails,railHeight,create,step,guests,trick}
+return {rival,skiAvery,averyTarget,top,end,road,lanes,names,colors,grade,relief,onRoad,near,access,ground,letters,word,medals,gain,jumps,rails,railHeight,create,step,guests,trick}
 })()
 if(typeof module!=='undefined')module.exports=SnowPark
 
@@ -13364,6 +13549,17 @@ g.strokeRect(x,y,r*2,r*4.66)
 }
 g.strokeStyle=phase==='find'?'#ffbc4a':'#5effdc'
 g.beginPath();g.arc(target.x,target.y,Math.max(4.6,9/scale),0,2*Math.PI);g.stroke()
+}
+}
+if(!full&&scale>2&&typeof ArcadeDoor!=='undefined'){
+for(const a of ArcadeDoor.arches){
+g.fillStyle=a.id==='shop'?'#42f9ff':'#ffb343'
+g.fillRect(a.x-1.24,a.y-.22,2.48,.44)
+if(m.walk&&Math.hypot(m.walk.x-a.x,m.walk.y-a.y)<8){
+g.save();g.translate(a.x,a.y+a.face*1.45);g.scale(1/scale,1/scale)
+g.textAlign='center';g.font='bold 11px Arial';g.lineWidth=3;g.strokeStyle='#0a0e18'
+g.strokeText(a.sub,0,0);g.fillText(a.sub,0,0);g.restore()
+}
 }
 }
 Grizzly.drawMap(g,m,scale,full)
@@ -20285,7 +20481,7 @@ if(hull)return
 flash=0;banner.t=0
 const list=says[town>=4?'far':town<1&&dist<520?'short':why]
 s.say=list[Math.floor(dist)%list.length]
-s.pay=Math.min(1000,100+100*town)
+s.pay=s.steered?Math.min(1000,100+100*town):0
 s.title='Wrecked '+(town?'past '+name(town):'leaving Lethbridge')
 end(false,Math.floor(dist)+' m    Best combo x'+best)
 }
@@ -20340,6 +20536,7 @@ if(k.d<-20){karen=null;karenAt=dist+1250}
 }
 function step(k,t,dt,ax){
 while(next<dist+190)lay()
+if(ax&&Math.abs(x)>.34)s.steered=true
 boost=!!k.a&&gas>0
 if(boost)gas=Math.max(0,gas-dt*18)
 const speed=speedAt(dist)+(boost?22:0),snow=stage().snow
@@ -21491,13 +21688,13 @@ sim.step({...keys,...taps},1/120);played+=1/120
 pending-=1/120;taps={}
 if(sim.s.over){
 screen='done';clear()
-const record=best>0&&sim.s.score>best
+const record=best>0&&Math.floor(sim.s.score)>best
 best=Math.max(best,Math.floor(sim.s.score))
 sim.s.record=record
 const flag='diesel.retro.'+selected.id+'.clear'
 let cleared=false
 try{cleared=!!localStorage.getItem(flag);if(sim.s.won&&played>=10)localStorage.setItem(flag,'1')}catch{}
-const pay=played<10||typeof Upgrades==='undefined'?0:(sim.s.pay||(sim.s.won?cleared?150:500:100))+(record?250:0)
+const pay=played<10||sim.s.pay===0||typeof Upgrades==='undefined'?0:(sim.s.pay??(sim.s.won?cleared?150:500:100))+(record?250:0)
 if(pay){
 Upgrades.cash+=pay;Upgrades.save()
 sim.s.status+='   /   +$'+pay
@@ -31888,7 +32085,7 @@ o.rig.visible=o.gate.visible=o.zap.visible=o.health.visible=false
 let bench,pitTicket
 const show=(s,cam,aspect,t)=>{
 const p=s.world.town.patrol,a=s.car
-showGrizzly(s.world.town.grizzly,t)
+showGrizzly(s.world.town.heat?.bear||s.world.town.grizzly,t)
 showWorks(s.world.town,cam,t)
 showResponse(s,cam,t,aspect)
 const fight=s.world.town.walk&&!s.hunt&&p.fight
@@ -33982,7 +34179,7 @@ g.textAlign='center';g.font='italic 1000 24px Arial';g.fillText('DIESEL R',64,28
 g.font='italic 1000 96px Arial';g.fillText('01',63,111)
 })
 function skier(id){
-const suit=basic(jackets[id%jackets.length]),r=group(root),feet=group(r)
+const suit=basic(id===-1?0x263342:jackets[id%jackets.length]),r=group(root),feet=group(r)
 const body=group(feet),head=group(body,0,.73,0)
 const shade=mesh(root,new T.CircleGeometry(1,14),shadow,0,0,0,.49,1.02)
 const hands=[],legs=[],skis=group(feet),deck=group(feet)
@@ -33990,7 +34187,17 @@ box(body,suit,0,.25,0,.55,.62,.36)
 box(body,coal,0,.035,0,.565,.15,.37)
 box(body,white,0,.41,0,.574,.08,.38)
 ball(head,coal,0,0,0,.25,.256,.24)
-box(head,dyes[id%3],0,-.002,-.127,.47,.145,.26)
+box(head,dyes[Math.abs(id)%3],0,-.002,-.127,.47,.145,.26)
+if(id===-1){
+const patch=texture(256,128,c=>{
+c.fillStyle='#ffbf23';c.fillRect(0,0,256,128)
+c.fillStyle='#101420';c.textAlign='center';c.font='1000 71px Arial'
+c.fillText('AVERY',128,89,242)
+})
+mesh(body,plane,new T.MeshBasicMaterial({map:patch}),0,.33,.205,.55,.275)
+ball(head,white,0,-.16,-.16,.19,.13,.14)
+for(const k of [-1,1])ball(head,white,k*.215,-.06,.07,.072,.16,.14)
+}
 if(!id){
 mesh(body,plane,new T.MeshBasicMaterial({map:bib}),0,.295,.2,.395,.395)
 box(head,white,0,.065,.197,.078,.195,.07)
@@ -34057,6 +34264,7 @@ skis.children[side>0?1:0].rotation.y=g*.51*side
 }
 }
 const hero=skier(0)
+let opponent
 let guests,previous=0
 const o=new T.Object3D(),zero=new T.Matrix4().makeScale(0,0,0)
 function particles(n,material,geo=new T.BoxGeometry(1,1,1)){
@@ -34156,7 +34364,7 @@ const dt=Math.min(.15,Math.max(0,t-previous))
 if(near)for(let n=0;n<Math.ceil(dt*60);n++)guests.tick(dt/Math.ceil(dt*60))
 for(const a of guests.riders){
 const dist=p?Math.hypot(a.p.x-p.x,a.p.d-p.d):Math.hypot(cam.position.x-a.p.x,cam.position.z-S.top+a.p.d)
-a.pose(a.p,near&&a.wait<=0&&dist<165&&(!p||dist>2.3))
+a.pose(a.p,near&&(!s.snow?.avery||a.p.i!==2)&&a.wait<=0&&dist<165&&(!p||dist>2.3))
 }
 }
 const dt=Math.min(.05,Math.max(0,t-previous));previous=t
@@ -34166,6 +34374,9 @@ const y=cable(u)+(cable(u+36)-cable(u))*(d-u)/36
 c.position.set(v>216?93.6:98.4,y,S.top-d);c.rotation.y=v>216?Math.PI:0
 }
 hero(p,!!p)
+const rival=s.snow?.avery
+if(rival&&!opponent)opponent=skier(-1)
+if(opponent)opponent(rival,!!rival&&Math.abs(rival.d-p.d)<95&&Math.hypot(rival.d-p.d,rival.x-p.x)>1.3)
 const riding=!!p&&!s.snow.pick
 for(const m of [spray.m,sparks.m,trail,flakes,...party.map(a=>a.m)])m.visible=riding
 if(!riding)for(const m of tokens)m.visible=false
@@ -34212,7 +34423,7 @@ for(let i=0;i<Math.ceil(dt*60);i++)s.snow.guests.tick(dt/Math.ceil(dt*60))
 const x0=s.snow.pick?60:p.x,scale=Math.min(w/22,h/15)
 const mag=d=>scale/(1+Math.max(-.5,(d-p.d)/19))
 const X=(x,d)=>w/2+(x-x0)*mag(d)
-const Y=(d,z=0)=>h*.17+(.53*h-z*scale)*mag(d)/scale
+const Y=(d,z=0)=>h*.17+(.53*h-z*Math.min(scale,.032*h))*mag(d)/scale
 g.fillStyle='#30435e';g.fillRect(0,0,w,h)
 function panel(x,d,width,l,c,z=0,rise=0){
 g.fillStyle=c;g.beginPath()
@@ -34252,12 +34463,13 @@ if(a.board)g.fillRect(-.22,-.4,.44,.96)
 else for(const k of [-1,1])g.fillRect(.22*k-.067,-.55,.134,1.2)
 g.restore()
 g.fillRect(-.24,-1,.48,1)
-g.fillStyle=hero?'#ff421e':P.colors[(a.i+1)%3]
+g.fillStyle=hero?'#ff421e':a===s.snow.avery?'#ffbd17':P.colors[(a.i+1)%3]
 g.fillRect(-.37,-1.59,.74,.85);g.fillRect(-.8,-1.47,1.6,.17)
 g.fillStyle='#1d2746';g.beginPath();g.arc(0,-1.76,.31,0,7);g.fill()
 g.restore()
 }
-for(const a of s.snow.guests.riders)if(a.wait<=0)draw(a.p,false)
+for(const a of s.snow.guests.riders)if(a.wait<=0&&(!s.snow.avery||a.p.i!==2))draw(a.p,false)
+if(s.snow.avery)draw(s.snow.avery,false)
 if(!s.snow.pick)draw(p,true)
 }
 
@@ -36628,7 +36840,7 @@ return
 if(!panel){
 panel=document.createElement('aside')
 panel.id='pursuit'
-panel.innerHTML='<div><strong></strong><span></span></div><i></i><small></small><span></span>'
+panel.innerHTML='<div><strong></strong><span></span></div><i></i><small></small><span></span><em hidden></em>'
 $('reticle').parentNode.append(panel)
 }
 panel.hidden=false
@@ -36648,7 +36860,11 @@ v&&!h.stars&&!h.banner?'Roll to dodge tasers':!h.stars||roadblock?h.text:h.hint|
 target?.police?target.disabled?'Patrol disabled':(Pursuit.names[target.type||0]+' · '+Math.ceil(target.integrity??42)+' HP'):
 h.cooling?'Lose ★ in '+(h.cold-h.lost).toFixed(1)+' s':
 h.banner?h.text: h.shield<40?'Shop shield clears stars':'Shop shield or east hills'
-const [row,,info,money]=panel.children
+const [row,,info,money,dispatch]=panel.children
+const show=h.stars&&h.quip&&h.clock<h.quipUntil&&!f&&!v?.down&&!roadblock&&
+!h.empHint&&!m.dialog&&!m.quest&&Upgrades.story.roast!==false
+dispatch.hidden=!show
+if(show&&dispatch.textContent!==h.quip)dispatch.textContent=h.quip
 const stake=h.stars?'At stake $'+Math.floor(h.pot).toLocaleString('en-CA'):''
 if(money.textContent!==stake)money.textContent=stake
 const title=v?.down?'TASED OUT':v&&!h.stars?'ON FOOT':stars
@@ -37990,7 +38206,7 @@ const sound=createSnowAudio(engine),prizes=[0,250,500,1500],names=['','Bronze','
 let record=[0,1,2].map(()=>({best:0,medal:0}))
 try{
 const saved=JSON.parse(localStorage.getItem('diesel.snow.best'))
-if(Array.isArray(saved))record=record.map((a,i)=>({best:+saved[i]?.best||0,medal:Math.min(3,+saved[i]?.medal||0)}))
+if(Array.isArray(saved))record=record.map((a,i)=>({best:+saved[i]?.best||0,avery:saved[i]?.avery===true,medal:Math.min(3,+saved[i]?.medal||0)}))
 }catch{}
 const quips=[
 ['Avery: Participation is also a sport.','Avery: The mountain would like a word.'],
@@ -38003,11 +38219,24 @@ function finish(p){
 finished=p
 const r=record[line],fresh=p.score>r.best,pay=p.medal>r.medal?prizes[p.medal]-prizes[r.medal]:0
 r.best=Math.max(r.best,p.score);r.medal=Math.max(r.medal,p.medal)
-if(pay){Upgrades.cash+=pay;Upgrades.save()}
+const duel=!!s.snow.avery,margin=p.score-P.averyTarget
+const bonus=duel&&margin>0&&!r.avery?1000:0
+if(bonus){r.avery=true;engine.applaud()}
+if(pay||bonus){Upgrades.cash+=pay+bonus;Upgrades.save()}
 try{localStorage.setItem('diesel.snow.best',JSON.stringify(record))}catch{}
-$('snowMedal').textContent=(p.medal?names[p.medal]+' medal':'No medal yet')+(pay?'   +$'+pay.toLocaleString():'')
+$('snowMedal').textContent=(p.medal?names[p.medal]+' medal':'No medal yet')+(pay+bonus?'   +$'+(pay+bonus).toLocaleString():'')
 $('snowMedal').dataset.medal=p.medal
 $('snowPoints').textContent=(fresh?'New best  ':'')+p.score.toLocaleString()
+$('snowAgain').textContent=duel?'Rematch':'Ride again'
+if(duel){
+const verdict=margin>0?'You beat Avery!':margin===0?'Dead heat!':(1-margin).toLocaleString()+' pts to win'
+$('snowPoints').textContent=verdict
+const jab=margin>0?'Avery: I was letting you win. On purpose. Twice.':'Avery: Huh. I’ve never skied before.'
+$('snowRecap').textContent='You '+p.score.toLocaleString()+'  ·  Avery '+P.averyTarget.toLocaleString()+
+(margin>0?'\n'+(bonus?'First win +$1,000  ·  ':'')+'Best '+r.best.toLocaleString():'\nSpin and flip together. Grab, then release early.')+
+(Upgrades.story.roast===false?'':'\n'+jab)
+return
+}
 const goal=P.medals[line][p.medal]
 $('snowRecap').textContent=p.landed+' landings   ·   '+p.falls+' bails   ·   Combo '+p.top+'   ·   Letters '+p.got.length+'/6'+
 (goal?'\n'+names[p.medal+1]+' at '+goal.toLocaleString():'\nBest '+r.best.toLocaleString())+
@@ -38019,6 +38248,7 @@ panel.style.setProperty('--line',P.colors[line])
 for(const [j,button] of all('#snowLines button').entries())button.setAttribute('aria-pressed',String(j===line))
 $('snowBoard').setAttribute('aria-pressed',String(b))
 $('snowSkis').setAttribute('aria-pressed',String(!b))
+$('snowDuel').innerHTML=(record[2].avery?'Rematch Avery':'Beat Avery')+'<span>Skis · Big Air · '+P.averyTarget.toLocaleString()+'</span>'
 $('snowStart').textContent='Drop in  /  '+P.names[line]
 $('snowAbout').textContent=['Five small jumps. Start here to practise spinning.','Ride straight onto boxes and rails. Jump to pop off.','Three big kickers. Combine spin and flip for a cork.'][line]+(record[line].best?'  Best '+record[line].best.toLocaleString()+(record[line].medal?' · '+names[record[line].medal]:''):'')
 }
@@ -38033,9 +38263,10 @@ $('snowRide').hidden=$('snowEnd').hidden=true
 document.body.classList.add('snowing')
 choose(line,board)
 }
-function ride(){
+function ride(duel=false){
 clearHeld()
-s.snow={pick:false,rider:P.create(line,board)}
+s.snow={pick:false,rider:P.create(line,board),avery:duel?P.rival():null}
+panel.classList.toggle('duel',duel)
 $('snowRide').hidden=false;menu.hidden=$('snowEnd').hidden=true
 engine.beep(320,770,.14)
 show()
@@ -38053,7 +38284,9 @@ $('snowMusic').onclick=music
 $('snowMap').onclick=launch.onclick=open
 $('snowExit').onclick=leave
 $('snowSelect').onclick=$('snowChange').onclick=open
-$('snowStart').onclick=$('snowAgain').onclick=$('snowReset').onclick=ride
+$('snowStart').onclick=()=>ride()
+$('snowDuel').onclick=()=>{choose(2,false);ride(true)}
+$('snowAgain').onclick=$('snowReset').onclick=()=>ride(!!s.snow.avery)
 $('snowSkis').onclick=()=>choose(line,false)
 $('snowBoard').onclick=()=>choose(line,true)
 all('#snowLines button').forEach((b,i)=>b.onclick=()=>choose(i,board))
@@ -38075,7 +38308,7 @@ if(k==='d'||k==='arrowright')choose(line+1,board)
 if(k==='s'||k==='b')choose(line,k==='b')
 if(['1','2','3'].includes(k))choose(+k-1,board)
 if(k==='enter'||k===' ')ride()
-}else if(k==='r'||s.snow.rider.done&&k==='enter')ride()
+}else if(k==='r'||s.snow.rider.done&&k==='enter')ride(!!s.snow.avery)
 else if(k==='n')open()
 else if(keys[k])press('snow-'+e.code,keys[k])
 return true
@@ -38095,8 +38328,12 @@ $('snowRide').hidden=true;$('snowEnd').hidden=false
 return
 }
 const touch=matchMedia('(pointer:coarse)').matches
-$('snowStats').textContent=Math.round(p.v*3.6)+' km/h   /   '+p.score+' pts'
+const duel=s.snow.avery
+$('snowStats').textContent=duel?'You '+p.score+' / Avery '+P.averyTarget:Math.round(p.v*3.6)+' km/h   /   '+p.score+' pts'
+if(p.letterCount!==p.got.length){
+p.letterCount=p.got.length
 $('snowWord').innerHTML=[...P.word].map((c,i)=>'<i'+(p.got.includes(i)?' class="got"':'')+'>'+c+'</i>').join('')
+}
 $('snowCombo').hidden=p.combo<2
 if(p.combo>1){
 $('snowCombo').textContent='×'+P.gain(p)
@@ -38104,7 +38341,8 @@ $('snowCombo').style.setProperty('--left',Math.max(0,p.air||p.rail?1:p.chain/4))
 }
 $('snowProgress').style.transform='scaleX('+p.d/P.end+')'
 $('snowCall').textContent=p.rail?p.rail.name:p.air?P.trick(p,false):p.timer>0?p.flash:p.crouch?'Release to pop':P.names[line]
-$('snowTip').textContent=p.air?(touch?'Stick to rotate. Centre to land.':'A/D spin · W/S flip · Release to land'):
+$('snowTip').textContent=duel?(p.air?(touch?'Diagonal + Grab · Centre before landing':'D + W + Shift · Release before landing'):
+p.score>P.averyTarget?'Ahead! Finish the run.':'Beat Avery · 3 jumps · Link different tricks'):p.air?(touch?'Stick to rotate. Centre to land.':'A/D spin · W/S flip · Release to land'):
 touch?'Carve with stick · Hold Jump and release':'A/D carve · W tuck · S brake · Hold Space and release'
 }
 return {show,key}
@@ -38389,11 +38627,17 @@ if(!b.hidden){
 const p=m.walk||s.car,goal=Campaign.approach(p),d=District.distance(p,goal)
 const a=Math.atan2(goal.y-p.y,goal.x-p.x)-s.car.yaw-s.orbit
 const direction=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(a*4/Math.PI)%8+8)%8]
-const label=goal!==Campaign.hub?direction+' DieselR · '+Math.ceil(d)+' m':d>17?direction+' Circle · '+Math.ceil(d)+' m':
+const label=goal!==Campaign.hub?direction+' DieselR '+Math.ceil(d)+'m':d>17?direction+' Circle '+Math.ceil(d)+'m':
 m.walk?d<=Campaign.hub.r?'Step out & back':'Walk into circle':'Exit & walk in'
 const title='Next '+Campaign.hubLabel()
 if(b.dataset.step!==title)b.dataset.step=title
-if(b.firstChild.textContent!==label)b.firstChild.textContent=label
+if(b.firstChild.textContent!==label){
+if(label.startsWith(direction)){
+const arrow=document.createElement('b')
+arrow.textContent=direction
+b.firstChild.replaceChildren(arrow,label.slice(1))
+}else b.firstChild.textContent=label
+}
 b.title='Next Mission · Hear directions on the radio · Map for fast travel'
 }
 return
@@ -39840,6 +40084,7 @@ function update(dt,input){
 if(s.snow){
 if(!s.snow.pick){
 const p=s.snow.rider,prev=p.air
+if(s.snow.avery)SnowPark.skiAvery(s.snow.avery,dt)
 SnowPark.step(p,input,dt)
 if(!prev&&p.air)engine.beep(238,410,.09)
 if(prev&&!p.air)engine.hit(p.down?.58:.23,p.down?64:98,.14)
