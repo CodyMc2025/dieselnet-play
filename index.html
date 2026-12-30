@@ -7307,6 +7307,14 @@ w.town.notice='Badlands  /  Back on dry ground.'
 }
 }
 const dock={x:350,y:92,yaw:Math.PI/4}
+const pier={x:358,y:100,yaw:dock.yaw,boards:20,plank:.953,width:5,top:lake.h+.555}
+const pierX=Math.cos(pier.yaw),pierY=Math.sin(pier.yaw)
+function onPier(x,y){
+const dx=x-pier.x,dy=y-pier.y
+if(Math.abs(dx)>pier.boards||Math.abs(dy)>pier.boards)return false
+const u=dx*pierX+dy*pierY
+return u>=-pier.plank/2&&u<=pier.boards-1+pier.plank/2&&Math.abs(dy*pierX-dx*pierY)<=pier.width/2
+}
 const chief={x:-18,y:-9.2}
 const port={x:27,y:35,yaw:-Math.PI/2,h:.57} // Gear reaches the 7 cm pad deck.
 const drop={name:'Sky drop',x:172,y:95,yaw:-Math.PI/2,h:330,speed:11,carry:2.2}
@@ -7810,7 +7818,7 @@ if(m.walk&&distance(actor,chief)>6)m.walk.usedGlove=false
 boarding().refresh(w)
 }
 return {gravity,ridge,cliff,dance,turnout,clearing,rocks,office,chief,waves,water,lake,lakeRadius,shore,shoreNormal,port,dock,drop,skyDrop,spur,buoys,crates,rings,board,sail,N,side,heights,spacing,ground,trailY,limit,open,blocks,roads,junctions,signal:life.signal,merges,inMerge,inRoad,feeder,gates,nodes,length,trail,peak,summit,
-places,parking,showcase,bikes,depot,delivery,create,step,surface,distance,onRing,heading,radius,recoveryClearing,crossings}
+pier,onPier,places,parking,showcase,bikes,depot,delivery,create,step,surface,distance,onRing,heading,radius,recoveryClearing,crossings}
 })()
 if(typeof module!=='undefined')module.exports=District
 
@@ -8369,9 +8377,11 @@ p.air=Math.min(1,Math.max(0,p.air+(p.depth>.49?-dt/21:dt/4)))
 p.jumpV=p.rise=p.run=p.stepX=p.stepY=0
 p.lift=p.deck=Math.max(0,water-p.ground-.99-p.depth)
 p.jumping=!!input.hand
-if(D.shore(p.x,p.y)<.18)return
+const pier=D.onPier(p.x,p.y)&&!p.descend&&p.depth<=.12
+if(!pier&&D.shore(p.x,p.y)<.18)return
 p.swim=p.descend=false
-p.air=1;p.driftX=p.driftY=p.depth=p.lift=p.deck=p.speed=0
+p.air=1;p.driftX=p.driftY=p.depth=p.speed=0
+p.lift=p.deck=pier?Math.max(0,D.pier.top-p.ground):0
 }
 return {act,ready,step,swim,surface,target,rig,wreck,remote,landing,dist,near,hookDepth,hookRange,winchTime}
 })()
@@ -9492,7 +9502,7 @@ return !perimeterDeck(w,x,y)&&clearBody(w,x,y,air,step)
 }
 function clearBody(w,x,y,air,step,wade=false){
 if(step&&w.town.walk?.onJammer&&seat().jammer(w.town,x,y))return true
-if(Math.hypot(x,y)>town.limit||!wade&&town.shore(x,y)<1&&!(step&&town.cliff.deck(x,y)))return false
+if(Math.hypot(x,y)>town.limit||!wade&&town.shore(x,y)<1&&!town.onPier(x,y)&&!(step&&town.cliff.deck(x,y)))return false
 if(!step&&town.cliff.deck(x,y)>.3)return false
 if(step&&w.town.walk?.lift>=5.8&&Math.abs(x)<=24&&y>=-49&&y<=1)return true
 const touches=b=>Math.abs(x-b.x)<b.w/2+.32&&Math.abs(y-b.y)<b.d/2+.32
@@ -9685,6 +9695,7 @@ if(r.jump)jumpFoot(p)
 function footDeck(w,x,y){
 const feet=w.town.walk.lift||0,j=seat().jammer(w.town,x,y)
 if(j&&feet+1>=j.h-town.ground(x,y))return j.h-town.ground(x,y)
+if(town.onPier(x,y))return Math.max(0,town.pier.top-town.ground(x,y))
 if(x>310&&y>115)return town.cliff.deck(x,y)
 if(x>480&&y<0)return town.summit.rampAt(x,y)?.h||0
 let deck=perimeterDeck(w,x,y)
@@ -9743,11 +9754,11 @@ p.stepX=vx+((p.stepX??vx)-vx)*(1-blend)
 p.stepY=vy+((p.stepY??vy)-vy)*(1-blend)
 const dx=p.stepX*dt,dy=p.stepY*dt
 const step=Math.max(.08,Math.hypot(dx,dy))
-const {x,y}=p
+const {x,y}=p,fromPier=town.onPier(x,y)
 function move(x,y){
-if(!clearBody(w,x,y,true,2.25,!(p.deck>2.25)))return false
+if(!clearBody(w,x,y,true,2.25,fromPier||!(p.deck>2.25)))return false
 const h=ledge(w,x,y)
-if(h<=p.lift+step)return true
+if(h<=p.lift+step||!p.jumpV&&town.onPier(x,y)&&h<.8)return true
 if(p.lift>.55&&h-p.lift<.8&&p.jumpV<=3.5&&p.jumpV>=-1.5){
 p.mantle={x,y,from:p.lift,to:h,t:0}
 p.jumpV=0
@@ -9758,6 +9769,11 @@ if(!p.mantle){
 if(dx&&move(x+dx,y))p.x+=dx
 if(dy&&!p.mantle&&move(p.x,y+dy))p.y+=dy
 }
+const onPier=town.onPier(p.x,p.y)
+if(fromPier){
+p.lift+=town.ground(x,y)-town.ground(p.x,p.y)
+if(!onPier)p.deck=0
+}
 if(p.mantle){
 const m=p.mantle,u=m.t=Math.min(1,m.t+dt*3.7)
 p.lift=m.from+(m.to-m.from)*u*(2-u)
@@ -9767,14 +9783,14 @@ p.mantle=null;p.landed=.16
 }
 }else{
 const deck=footDeck(w,p.x,p.y),h=ledge(w,p.x,p.y,deck)
-const floor=h<=p.lift+step?h:0
+const floor=onPier||h<=p.lift+step?h:0
 if(p.jumpV||p.lift>floor+step){
 const before=p.lift
 p.jumpV-=dt*16;p.lift+=dt*p.jumpV
 if(p.jumpV<=0&&p.lift<=floor){if(p.jumpV< -3)p.landed=.19;p.lift=floor;p.jumpV=0}
 if(before>=5.8&&p.lift<5.8)clearLanding(w,p)
 }else p.lift=floor
-p.rise=!p.jumpV&&p.deck&&floor===deck&&dt>0?clamp((deck-p.deck)/dt,0,3.5):0
+p.rise=!onPier&&!p.jumpV&&p.deck&&floor===deck&&dt>0?clamp((deck-p.deck)/dt,0,3.5):0
 p.deck=p.jumpV?Math.min(p.deck||0,p.lift):floor===deck?deck:0
 }
 if(p.onJammer&&!seat().jammer(w.town,p.x,p.y))p.onJammer=false
@@ -9785,7 +9801,8 @@ p.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*18)
 p.stride+=dt*p.speed*(2.62-1.27*p.run)
 }
 town.surface(p)
-if(!p.mantle&&p.jumpV<=0&&p.lift<.15&&!town.cliff.deck(p.x,p.y)&&town.shore(p.x,p.y)<-.6){
+if(!onPier&&!p.mantle&&p.jumpV<=0&&(p.lift<.15||p.ground+p.lift<=town.lake.h)&&
+!town.cliff.deck(p.x,p.y)&&town.shore(p.x,p.y)<-.6){
 p.swim=true;p.descend=false
 w.town.diveSplash={x:p.x,y:p.y,time:w.town.time}
 swimming.swim(w,p,input,angle,dt)
@@ -12562,6 +12579,11 @@ for(const {path} of D.merges)line(path,'#51677d',8)
 g.fillStyle='#34889b';g.fill(mountainPlan.lake[0])
 g.fillStyle='#195373';g.fill(mountainPlan.lake[1])
 line(D.spur,'#916943',13,false)
+const pier=D.pier
+g.save();g.translate(pier.x,pier.y);g.rotate(pier.yaw)
+g.fillStyle='#cf9560'
+for(let i=0;i<pier.boards;i++)g.fillRect(i-pier.plank/2,-pier.width/2,pier.plank,pier.width)
+g.restore()
 const {parking,start,lip,y}=D.cliff
 line([parking,{x:start,y},{x:lip,y}],'#e2b26e',7)
 line([{x:lip-6,y:y-6},{x:lip,y},{x:lip-6,y:y+6}],'#c7faff',3)
@@ -17378,10 +17400,10 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
   const lakeSurface=mesh(lot,surface,water,L.x,L.h,L.y)
   lakeSurface.rotation.x=-Math.PI/2
   lakeSurface.renderOrder=-1
-  const pier=group(lot,358,L.h,100);pier.rotation.y=-Math.PI/4
+  const deck=D.pier,pier=group(lot,deck.x,L.h,deck.y);pier.rotation.y=-deck.yaw
   const wood=mat(0x995d44)
-  for(let i=0;i<20;i++){
-    box(pier,wood,i,.45,0,.953,.21,5)
+  for(let i=0;i<deck.boards;i++){
+    box(pier,wood,i,deck.top-L.h-.105,0,deck.plank,.21,deck.width)
     for(const d of [-1,1]){
       cyl(pier,steel,i,.56,d*1.94,.043,.016,.043,6)
       if(i%4===2){
@@ -35165,6 +35187,7 @@ return j&&Math.hypot(x-j.x,y-j.y)<=j.r?j:null
 function floor(w,x,y){
 const D=district(),j=jammer(w.town,x,y)
 if(j)return j.h
+if(D.onPier(x,y))return D.pier.top
 if(D.shore(x,y)<0)return D.lake.h
 const ground=D.ground(x,y)
 return ground+(x>=-25&&x<=25&&y>=-50&&y<=2?wreck().roofHeight(w,x,y):0)
@@ -35191,7 +35214,9 @@ const feet=(p.ground??D.ground(p.x,p.y))+(p.lift||0)
 function trySeat(o,id){
 const d=D.distance(p,o)
 if(!Number.isFinite(d)||d>=distance||Math.hypot(o.vx||0,o.vy||0)>=3)return
-const wet=id==='ski'||id==='boat',pier=wet&&!m.moored?.[id]&&D.distance(p,D.dock)<9
+const wet=id==='ski'||id==='boat'
+const pier=wet&&!m.moored?.[id]&&!p.swim&&
+(D.onPier(p.x,p.y)||D.distance(p,D.dock)<9&&(id==='boat'||m.moored?.boat))
 const h=id?o.h-gear(id):D.ground(o.x,o.y)+(o.height||0)
 if(!pier&&(d>(id?4.9:4.8)||Math.abs(h-feet)>2.3))return
 if(!id&&(o.airborne||o.hop||o.hover||o.rollout||o.summitJump?.flying))return
@@ -35224,9 +35249,10 @@ if(!c)return false
 const h=floor(w,c.x,c.y),wet=D.shore(c.x,c.y)<0
 if(c.flying&&c.h-h>=6)return (typeof module!=='undefined'?require('./skydive.js'):Skydive).bail(w)
 const co=Math.cos(c.yaw),si=Math.sin(c.yaw)
-for(const [u,v] of [[0,-2.2],[0,2.2],[1,-2.4],[1,2.4],[-2,-2.4],[-2,2.4],[3,0],[-3,0]]){
+const side=wet&&D.onPier(c.x-si*2.2,c.y+co*2.2)?2.2:-2.2
+for(const [u,v] of [[0,side],[0,-side],[1,-2.4],[1,2.4],[-2,-2.4],[-2,2.4],[3,0],[-3,0]]){
 const x=c.x+co*u-si*v,y=c.y+si*u+co*v
-const swim=D.shore(x,y)<1,ground=D.ground(x,y),deck=floor(w,x,y)-ground
+const swim=!D.onPier(x,y)&&D.shore(x,y)<1,ground=D.ground(x,y),deck=floor(w,x,y)-ground
 if(Math.abs(floor(w,x,y)-h)>1.2&&!wet)continue
 if(!deck&&!swim&&!W.clearFooting(w,x,y))continue
 const lift=swim?D.lake.h-ground-.57:deck
@@ -36402,7 +36428,6 @@ if(i===5||i===6){
 if(i===5){c.x-=5;c.y-=5}
 const p=s.world.town.walk={...(i===5?District.dock:District.port),stride:0,speed:0,onFoot:true,lift:0}
 if(i===6)p.x+=2
-else{p.x+=5;p.y-=3}
 District.surface(p);District.step(s.world,c,0);s.orbit=p.yaw-c.yaw
 lotControls()
 }
