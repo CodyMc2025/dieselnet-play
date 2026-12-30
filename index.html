@@ -1360,6 +1360,56 @@ body.onRun:has(#objective.cold) #lot .row{visibility:hidden}
 .jumpShot #objective b,.jumpShot #objective::after,.jumpShot #objective #pauseRun{display:none}
 .jumpShot #objective span{color:#ffca68;font-weight:900}
 
+/* Armed rides share the F action with the normal vehicle tricks. Keep
+the trigger on the driving surface, clear of the mission utility row. */
+#flip.turret{
+--rim:var(--ice);--ready:1turn;
+position:absolute;right:calc(4% + 10px);bottom:calc(5% + 54px);z-index:5;
+width:68px;height:68px;padding:0;pointer-events:auto;display:flex;flex-direction:column;gap:1px;
+border:2px solid #07101c;border-radius:50%;color:white;touch-action:none;
+background:radial-gradient(circle closest-side,#0c182a 82%,#1b3b50 85%,#0e1726 89%,transparent 92%),
+conic-gradient(var(--rim) var(--ready),#31465c 0);
+font:900 14px/1.1 Lato,Arial,sans-serif;letter-spacing:0;box-shadow:0 2px 7px #000c
+}
+#flip.turret kbd{display:block;font:900 10px/1 var(--mono);margin:0;padding:0;background:none;color:inherit}
+#flip.turret:after{content:attr(data-status);font:900 10px/1.2 var(--mono);color:var(--rim)}
+#flip.turret[data-status=Locked]{--rim:#80ffc1}
+#flip.turret:active{filter:brightness(1.6)}
+.bucketNight #flip.turret{--rim:#ffdc55;font-size:11px}
+#missionResult #tryBadger{grid-column:1/-1;background:#143141;border-color:#68edff;color:#b4faff}
+#badgerTrial{
+position:absolute;top:4%;left:50%;transform:translateX(-50%);z-index:10;
+display:flex;gap:6px;align-items:center;width:min(94%,472px);background:#0a1526f5;
+padding:6px 7px 6px 12px;border-top:3px solid var(--ice);border-radius:4px;
+font:700 15px/1.34 Lato,Arial,sans-serif
+}
+#badgerTrial div{flex:1}
+#badgerTrial b{display:block;color:var(--ice);font:bold 12px/1.4 var(--mono)}
+#badgerTrial button{min-width:44px;min-height:44px;padding:0 9px;font:bold 13px Lato,Arial,sans-serif}
+#trialLeave{font-size:24px!important}
+#trialNext{background:#bf1628}
+main:has(#badgerTrial:not([hidden])) :is(#lot .row,#target,#flyby,#storyNext,#board,#map,#hunt,#pursuit){visibility:hidden}
+@media(any-pointer:coarse),(max-width:820px){
+#flip.turret{width:62px;height:62px;right:calc(5% + 3px);bottom:calc(var(--edgeY) + var(--keySize)*2.12 + 59px)}
+#flip.turret kbd{display:none}
+#flip.turret:after{font-size:9px}
+}
+@media(max-height:510px) and (orientation:landscape){
+#flip.turret{width:54px;height:54px;right:calc(5% + 80px);bottom:calc(var(--edgeY) + var(--keySize)*2.12 + 3px);font-size:12px}
+.bucketNight #flip.turret{font-size:9px}
+#flip.turret kbd{display:none}
+}
+@media(max-width:480px){
+#badgerTrial{font-size:12px;gap:4px;padding:4px 4px 4px 8px}
+#badgerTrial b{font-size:10px}
+#badgerTrial button{padding:0 5px;font-size:12px}
+}
+.won #board,main:has(#badgerTrial:not([hidden])) #driftTip{visibility:hidden}
+@media(orientation:portrait) and (max-width:820px){
+main:has(#flip.turret:not([hidden])) #lot:not(.walking) :is(#driftTip,#banter:not(.storyCall)){
+left:3%;right:auto;width:calc(92% - 72px);transform:none
+}
+}
 
 </style>
 <style>
@@ -2036,10 +2086,14 @@ box-shadow:0 2px 3px #05070a;transition:transform .12s
 /* Cash board, side-job card and chaos counter. */
 #board{position:absolute;z-index:2;right:3%;top:calc(4% + clamp(82px,9vw,150px)*1.27 + 8px);min-height:36px;padding:0 9px;white-space:nowrap;color:#ffd36b;border-color:#8a6a24}
 #chaos{position:absolute;z-index:3;left:50%;top:32%;transform:translateX(-50%) skew(-8deg);pointer-events:none;text-align:center;
-color:#fff;text-shadow:0 2px 0 #1a0710,0 0 16px #ff3a1f;font-family:Lato,Arial,sans-serif;white-space:nowrap}
-#chaos strong{display:block;font:italic 900 clamp(20px,3vw,40px)/1 Lato,Arial,sans-serif;color:#ffb52e}
+padding:5px 10px 0;background:#071323e8;border-left:3px solid #ffb52e;
+color:#fff;font-family:Lato,Arial,sans-serif;white-space:nowrap}
+#chaos strong{display:block;white-space:pre;font:italic 900 clamp(13px,1.5vw,21px)/1.12 Lato,Arial,sans-serif;color:#ffd156;font-variant-numeric:tabular-nums}
 #chaos span{display:block;font:800 clamp(11px,1.1vw,15px)/1.5 Lato,Arial,sans-serif}
-#chaos i{display:block;height:3px;background:#ff4b26;transform-origin:left}
+#chaos i{display:block;height:3px;margin:1px -10px 0;background:#ff4b26;transform-origin:left}
+#chaos div{position:absolute;top:calc(100% + 5px);left:0;right:0;padding:4px 0;border-block:2px dashed #493509;background:#ffdb66;color:#171000;
+font:900 clamp(11px,1.1vw,15px)/1.2 Lato,Arial,sans-serif;transform:rotate(-3deg)}
+#chaos small{display:block;font:700 1em/1.2 Lato,Arial,sans-serif;color:inherit}
 #sideJob{position:absolute;z-index:4;top:2%;left:56%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
 max-width:min(62%,460px);padding:6px 8px 6px 11px;color:#fff;background:#0c101cf0;border-top:2px solid #ff8a2b;border-radius:5px;
 box-shadow:0 5px 12px #0007;font:600 clamp(12px,1.05vw,15px)/1.3 Lato,Arial,sans-serif}
@@ -2087,12 +2141,10 @@ box-shadow:0 5px 12px #0007;font:600 clamp(12px,1.05vw,15px)/1.3 Lato,Arial,sans
 .scene:has(#sideJob:not([hidden]),#pursuit:not([hidden])) #toast{top:166px}
 .scene:has(#pursuit:not([hidden])) #board{visibility:hidden}
 main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
-#chaos{top:36%}
 }
 @media(pointer:coarse),(max-width:740px){#board kbd{display:none}}
 @media(max-height:650px) and (orientation:landscape){
 #board{top:calc(4% + 78px);min-height:30px}
-#chaos{top:46%}
 }
 @media(max-height:510px){
 #workshop[open]{display:flex;flex-direction:column}
@@ -2102,6 +2154,25 @@ main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
 
 /* Beside the truck on wide screens, so nobody flies behind the score. */
 @media(orientation:landscape){#chaos{left:77%}}
+/* The lower right is for Slide, Nitro and Fire. Small screens fit the
+receipt below the left buttons, in place of the usual impact label. */
+@media(max-width:940px),(max-height:650px){
+#chaos{left:3%;top:calc(4% + 83px);transform:none;padding:2px 6px 0}
+#chaos i{margin-inline:-6px}
+#chaos:has(div:not([hidden])) span{display:none}
+#chaos div{position:static;transform:none;padding:1px 5px;border:0;margin:1px -6px 0}
+#chaos strong{font-size:13px}
+#chaos span,#chaos div{font-size:11px}
+}
+@media(max-width:580px) and (orientation:portrait){
+#chaos{top:calc(4% + 92px)}
+main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:calc(4% + 150px)}
+}
+@media(max-width:715px) and (orientation:landscape){
+/* Swap the street score for the chase panel above the weapons. */
+#pursuit:not(.armed,.vitals){top:4%;right:calc(3% + 76px)}
+.scene:has(#pursuit:not(.armed,.vitals,[hidden])) #target{visibility:hidden}
+}
 @media(max-height:340px) and (orientation:landscape){
 #controlsDialog #controlsTitle{padding-block:4px}
 #controlsDialog #controlsBody{padding-block:3px}
@@ -2199,6 +2270,12 @@ main[data-scene=lot] #toast:not(.hubGuide){left:2%;transform:none;max-width:75%}
   <div id="missionResult" hidden>
     <strong id="finishLine"></strong><div id="split" role="status"></div>
     <button id="nextMission">Next mission</button> <button id="roam">Free roam</button>
+  </div>
+  <div id="badgerTrial" hidden>
+    <div><b>BADGER 110</b><span></span></div>
+    <button id="trialRetry" hidden>Retry</button>
+    <button id="trialNext">Next mission</button>
+    <button id="trialLeave" title="Free roam" aria-label="End practice and free roam">×</button>
   </div>
   <div id="toast" role="status"></div>
   <div id="arrival" hidden>
@@ -3067,6 +3144,45 @@ if(w.calm||w.town.peace&&points<0)return
 const c=state(w)
 c.count++;c.score+=points;c.left=window;c.label=label
 }
+function freeDrive(w){
+const m=w.town
+return !w.calm&&m.patrol&&!m.arrival&&!m.walk&&!m.craft&&!m.race&&!m.quest&&!m.job&&!m.tow&&!m.dance&&!m.timer&&!m.patrol.ticket&&!w.drift
+}
+function clip(w,value,speed){
+if(speed<5||!freeDrive(w))return false
+add(w,'Cone clipped',value)
+return true
+}
+function stunts(w,c,dt){
+const a=w.bodies[0]
+if(!freeDrive(w)){
+c.jump=null;c.slide=c.straight=0
+return
+}
+const flight=a.airborne||a.roof==='drop'||a.summitJump?.flying
+if(flight){
+if(a.summitJump?.recovery){c.jump=null;return}
+if(!c.jump&&a.speed>7&&!a.summitJump?.sky&&(a.roof!=='drop'||a.vh>0))c.jump={x:a.x,y:a.y,time:0}
+if(c.jump)c.jump.time+=dt
+}else if(c.jump){
+const {time,x,y}=c.jump,distance=Math.hypot(a.x-x,a.y-y)
+c.jump=null
+if(time>.25&&distance>8&&distance<time*130+3&&a.speed>5&&!a.wading&&!a.tip&&!a.hit)
+add(w,'Landed '+Math.round(distance)+' m',150)
+}
+const moving=!flight&&!a.height&&!a.reverse&&!a.hit&&a.speed>7
+if(moving&&a.pedal&&a.slip<.04){
+c.straight=(c.straight||0)+dt
+if(c.straight>.65)c.slideReady=true
+}else c.straight=0
+if(moving&&(a.pedal||a.handHeld)&&a.slip>.12&&a.slide>.16){
+c.slide=(c.slide||0)+dt
+if(c.slideReady!==false&&c.slide>=.45){
+add(w,'Power slide',120)
+c.slideReady=false
+}
+}else c.slide=0
+}
 function linger(w){
 if(w.calm)return
 const c=state(w)
@@ -3178,6 +3294,7 @@ if(v.police)heat().strike(w,v,closing*2.2)
 function step(w,dt){
 const c=state(w)
 c.clock+=dt
+stunts(w,c,dt)
 c.slow=w.calm?0:Math.max(0,c.slow-dt)
 for(const b of c.blasts)b.age+=dt
 while(c.blasts[0]?.age>2.6)c.blasts.shift()
@@ -3199,14 +3316,14 @@ const paid=Math.round(c.score*multiplier(c))
 if(c.count>1){
 w.points+=paid
 w.unbanked=(w.unbanked||0)+Math.round(paid*.7)
-c.events.push({type:'combo',count:c.count,paid,record:paid>c.best})
+c.events.push({type:'combo',count:c.count,paid,multiplier:multiplier(c),record:paid>c.best})
 }else w.points+=c.score
 c.best=Math.max(c.best,paid)
 c.count=c.score=c.left=0
 }
 }
 const rate=w=>w?.chaos?.slow>0&&!w.calm?.34:1
-return {state,step,hit,blasted,explode,launch,arm,add,linger,rate,multiplier}
+return {state,step,hit,blasted,explode,launch,arm,add,linger,rate,multiplier,clip,window}
 })()
 if(typeof module!=='undefined')module.exports=Chaos
 
@@ -3913,8 +4030,16 @@ const speed=Math.hypot(a.vx||0,a.vy||0)
 if(h.stars>2&&!m.walk&&!list.length&&speed>12&&h.clock>(h.spikeAt??0)&&!a.height&&!h.units.some(b=>b.block)){
 const ux=a.vx/speed,uy=a.vy/speed,lead=clamp(speed*1.75+16,38,82)
 const x=a.x+ux*lead,y=a.y+uy*lead
-if(D.roads.some(r=>D.inRoad(x,y,r,-3))&&ctx.clearLine(a,{x,y},D,ctx.W,1.6)){
-list.push({x,y,yaw:Math.atan2(uy,ux),life:9})
+const road=D.roads.find(r=>D.inRoad(x,y,r,-3)&&(r[2]>r[3])===(Math.abs(ux)>=Math.abs(uy)))
+const inward=road&&(road[1]-y)*ux-(road[0]-x)*uy<0?-1:1
+const side=road&&ctx.clearLine(a,{x,y},D,ctx.W,1.6)&&
+[inward,-inward].find(sign=>{
+const gap={x:x-uy*sign*5.6,y:y+ux*sign*5.6}
+return D.inRoad(gap.x,gap.y,road,-1.5)&&
+ctx.clearLine(a,gap,D,ctx.W,1.7)&&ctx.clearLine(gap,{x:gap.x+ux*7,y:gap.y+uy*7},D,ctx.W,1.7)
+})
+if(side){
+list.push({x,y,yaw:Math.atan2(uy,ux),life:9,side})
 h.spikeAt=h.clock+11
 event(w,'spikes')
 }else h.spikeAt=h.clock+1.5
@@ -3927,6 +4052,18 @@ for(let i=list.length-1;i>=0;i--){
 const p=list[i]
 p.life-=dt
 if(p.life<=0||dist(a,p)>130){list.splice(i,1);continue}
+const co=Math.cos(p.yaw),si=Math.sin(p.yaw)
+const ahead=(p.x-a.x)*co+(p.y-a.y)*si
+if(!m.walk&&p.bait==null&&ahead>2&&ahead<clamp(speed*1.1,17,35)&&
+Math.abs((p.x-a.x)*si-(p.y-a.y)*co)<spikeWidth&&a.vx*co+a.vy*si>9){
+const unit=h.units.find(b=>b.sees&&!b.leave&&!b.bot&&!b.air&&!b.skid&&!b.portal&&!b.block&&
+b.pace>12&&b.vx*co+b.vy*si>10&&(a.x-b.x)*co+(a.y-b.y)*si>0&&dist(a,b)<29&&
+Math.abs((p.x-b.x)*si-(p.y-b.y)*co)<5&&ctx.clearLine(b,p,D,ctx.W,1.7))
+if(unit){
+p.bait=unit.seq
+p.until=h.clock+Math.min(2.7,dist(unit,p)/unit.pace+.35)
+}
+}
 if(!m.walk&&!a.airborne&&(a.height||0)<.4&&!a.summitJump?.flying&&over(a,p)){
 const tires=w.gear?.tires||0
 list.splice(i,1)
@@ -3935,10 +4072,13 @@ if(a.flat){a.spin+=(h.seq%2?1:-1)*1.1;w.shake=Math.max(w.shake,.4)}
 event(w,a.flat?'flat':'runflat')
 continue
 }
-for(const b of h.units)if(!b.leave&&!b.portal&&!b.air&&b.pace>12&&over(b,p)){
-chaos().launch(w,b,6,b.seq%2?1:-1)
+for(const b of h.units)if(!b.leave&&!b.portal&&!b.bot&&!b.air&&b.pace>12&&over(b,p)){
+if(!chaos().launch(w,b,6,b.seq%2?1:-1))continue
 ctx.strike(w,b,70)
 chaos().add(w,'Cruiser hit its own spikes',400)
+event(w,'selfTicket',{unit:b.seq+1})
+list.splice(i,1)
+break
 }
 }
 }
@@ -4124,7 +4264,10 @@ const shot=h.missiles?.find(p=>dist(p,a)<p.radius+7)
 if(shot)return (shot.label||(shot.stomp?'Stomp ':shot.car?'Flying car ':'Missile '))+Math.max(0,shot.at-h.clock).toFixed(1)+'s · Move'
 if(h.rider?.on)return 'Robot aboard · Swerve!'
 const spike=h.spikes?.find(p=>dist(a,p)<85&&(p.x-a.x)*a.vx+(p.y-a.y)*a.vy>0)
-if(spike)return 'Spikes '+metres(a,spike)+' · Swerve'
+if(spike){
+const side=spike.side*(Math.cos(spike.yaw-a.yaw)>=0?1:-1)
+return (spike.bait!=null?'Bait now! ':'Spikes '+metres(a,spike)+' · ')+(side>0?'Right »':'« Left')
+}
 if(a.flat>0&&!walk)return 'Flat tires '+a.flat.toFixed(1)+'s'
 const ram=h.units.find(b=>b.charge)
 if(ram)return 'Ramming '+metres(a,ram)+' · Dodge'
@@ -5277,7 +5420,10 @@ if(clearLine(b,to,D,W,2.1))b.to=to
 }
 }
 const lead=b.charge?Math.min(.7,d/45):0
-const aim=b.charge?{x:a.x+(a.vx||0)*lead,y:a.y+(a.vy||0)*lead}:b.to
+const trap=h.spikes?.[0]
+const committed=trap&&trap.bait===b.seq&&h.clock<trap.until&&!m.walk&&
+(trap.x-b.x)*Math.cos(trap.yaw)+(trap.y-b.y)*Math.sin(trap.yaw)>0
+const aim=committed?trap:b.charge?{x:a.x+(a.vx||0)*lead,y:a.y+(a.vy||0)*lead}:b.to
 let dx=aim.x-b.x,dy=aim.y-b.y
 for(const v of m.traffic){
 if(v===b||Math.abs(v.x-b.x)>8||Math.abs(v.y-b.y)>8)continue
@@ -5296,7 +5442,7 @@ if(b.distracted>0){
 b.distracted=Math.max(0,b.distracted-dt)
 b.scan=Math.max(b.scan,.66);b.sees=false
 }
-const range=b.sees||!h.lastSeen?d:dist(b,h.lastSeen)
+const range=committed?dist(b,trap)+15:b.sees||!h.lastSeen?d:dist(b,h.lastSeen)
 const pace=b.distracted?0:Math.min(b.charge?Math.min(50,24+(a.speed||0)):[25,32,37][b.type],Math.max(0,(range-gap)*2.75))*Math.max(0,Math.cos(diff))
 b.pace+=clamp(pace-b.pace,-dt*37,dt*(b.charge?27:14))
 if(b.skid){
@@ -5393,7 +5539,7 @@ h.units.length=0
 siege().clear(m,h)
 Object.assign(h,{level:0,stars:0,peak:0,pot:0,shield:100,emp:null,after:null,empHint:'',lastSeen:null,
 field:null,lastHit:null,lock:{},lost:0,blockAt:0,grace:0,cooling:false,
-banner:2.7,text:'Shop shield · Patrol clear'})
+banner:2.7,text:h.pot?'Shop shield · Pot lost':'Shop shield · Patrol clear'})
 }
 return
 }
@@ -5464,6 +5610,12 @@ h.cold=safe?2.5:5
 pulse(w,h,a,D,W)
 if(m.vitals?.down)return
 siege().step(w,h,a,dt,{...context,safe:!!safe})
+if(safe)h.hint=''
+else if(!h.hint&&!h.empHint&&h.pot>=1&&a===s.car){
+const x=a.x+a.vx*2,y=a.y+a.vy*2
+if(!m.shieldDown&&inLot(x,y))h.hint='Shop shield · Lose pot'
+else if(x>289)h.hint='Hills exit · Lose pot'
+}
 if(h.won&&h.shield>0){
 h.won=false
 Object.assign(h,{level:0,stars:0,peak:0,pot:0,shield:100,grace:12,emp:null,after:null,empHint:'',banner:4,
@@ -8107,7 +8259,11 @@ const arm=(fy-t*dy)*vx-(fx-t*dx)*vy
 const drag=(small?cone?.011:.028:.088)/Math.max(.72,a.spec?.mass||1)
 const hit={age:0,ttl:small?24:45,speed,vx,vy,arm}
 down.set(p.id,hit)
-if(cone){w.broken.add(p.index);w.points+=props[p.index].value}
+if(cone){
+w.broken.add(p.index)
+const value=props[p.index].value,chain=typeof module!=='undefined'?require('./chaos.js'):Chaos
+if(!chain.clip(w,value,speed))w.points+=value
+}
 const force=2.5+Math.min(1,speed/40)*(cone?.16:small?.48:1.89)
 damage(w,a,f.x+(1-t)*dx,f.y+(1-t)*dy,force)
 scatter(w,f.x,f.y,small?.65:1.6,a.vx,a.vy,cone?0xff6720:p.colour||0xa2aabd,small?4:11,'steel')
@@ -11555,6 +11711,32 @@ const replies=[
 ['Karen 2026','Well. SHE was rude.','argRude',2.8]
 ]
 const duration=([,,id,sec])=>typeof engine!=='undefined'&&engine.lines?.[id]?.duration||sec
+const cutTo={argCut:'argMop',argCold:'argFuture',argFuture:'argOrders',argOrders:'argComplaint'}
+function inviteClerk(f){
+const d=f.argument
+d.mark=null
+if(d.broken>=4)return
+let at=d.elapsed+f.empAt-f.time+.03,queued=d.pending
+for(let i=d.index+1;i<d.script.length;i++){
+const beat=d.script[i],jump=cutTo[beat.line[2]]
+if(!jump)continue
+if(queued){
+at+=d.script.find(s=>s.line[2]===jump).at-beat.at
+queued--
+}else if(at<=beat.at){
+d.mark={x:d.broken%2?2.65:-2.65,y:27.8,radius:1.8}
+return
+}
+}
+}
+function argumentPrompt(f){
+const d=f.argument,p=f.emp
+const cue=d.pause||f.held?'Release Attack • Dodge red':
+p?.clerk?p.hit?'EMP locked • Roll out of red!':'Clear • Clerk locked!':
+p?.hit?'Move or roll out of red':
+d.mark?'Stand in gold • Roll out of red':f.empHint||'Dodge red rings'
+return cue+' • Bays '+Math.ceil(f.siege.hull)+'%'
+}
 function speak(f,line){f.events.push({type:'debate',cue:line[2],overlap:!!line[4]})}
 function interrupt(f){
 const d=f.argument
@@ -11583,9 +11765,26 @@ b.move=null;b.evading=false;b.hold=b.pinned=b.pace=b.drop=0
 }
 f.swing=f.target=f.buffer=f.combo=f.truck=f.rook=null
 f.freeze=false
+f.emp=null;f.empAt=f.time+3.3;f.empHint=''
 f.argument={script,boss,troops,index:0,line:script[0].line,length:end+.5,
+resolved:0,pending:0,
 elapsed:0,progress:0,pause:0,interrupted:false,broken:0,began:f.time}
+inviteClerk(f)
 speak(f,script[0].line)
+}
+function resolveClerk(f,redirect){
+const d=f.argument,side=d.broken%2?1:-1,b=d.troops[d.broken++]
+b.scrapped=true
+P.scatter(b,redirect?-side*3:side*4,redirect?-20:-1,.4);b.core=null
+if(!b.clerk){f.count++;f.down++}
+f.impacts.push({x:b.x,y:b.y,age:0,tool:ram,ux:side,uy:0,burst:true})
+if(redirect){
+b.returned=true
+f.empAt=Math.min(f.empAt,f.time+2.4)
+d.resolved++;d.pending++;d.receipt=d.mark;d.stamped=f.time+1.25
+event(f,'resolved')
+}else event(f,'clash')
+inviteClerk(f)
 }
 function argue(f,attack,pressed,dt){
 const d=f.argument,{boss,script}=d
@@ -11594,34 +11793,46 @@ const paused=d.pause
 if(paused)d.pause=Math.max(0,d.pause-dt)
 else d.elapsed=Math.min(d.length,d.elapsed+dt)
 if(!d.pause){
-d.progress=d.elapsed/d.length
 const next=script[d.index+1]
-if(next&&d.elapsed>=next.at)d.index++
+if(next&&d.elapsed>=next.at){
+d.index++
+let jump
+while(d.pending&&(jump=cutTo[script[d.index].line[2]])){
+d.pending--
+d.index=script.findIndex(s=>s.line[2]===jump)
+d.elapsed=script[d.index].at
+}
+}
+d.progress=d.elapsed/d.length
 const {line}=script[d.index],last=script[d.index-1]
 d.prev=last&&d.elapsed<last.end?last.line:null
 if(line!==d.line){d.line=line;speak(f,line)}
 }
 const drag=script.at(-2)
 d.drag=clamp((d.elapsed-drag.at)/(drag.end-drag.at),0,1)
-for(const b of f.bots)if(b.parts.length)P.debris(b,dt,null)
+for(const b of f.bots)if(b.parts.length){
+P.debris(b,dt,null)
+if(!b.returned)continue
+if(b.age>=.85){b.parts.length=b.joints.length=0;continue}
+for(const p of b.parts){
+const u=clamp(dt/Math.max(.001,.85-b.age),0,1)
+p.x*=1-u;p.y+=(14-p.y)*u;p.h+=(3.5-p.h)*u
+}
+}
 for(const [i,b] of d.troops.entries()){
 if(b.scrapped)continue
 const side=i%2?1:-1,t=(f.time-d.began)*1.55+Math.floor(i/2)
 const escort=i===3&&d.index>=script.length-3
-const x=escort?boss.x+.72:side*(.28+3.5*Math.abs(Math.cos(t)))
-const y=escort?boss.y-.24:17.3+1.65*Math.floor(i/2)
+const mark=i===d.broken&&d.mark
+const x=mark?mark.x:escort?boss.x+.72:side*(.28+3.5*Math.abs(Math.cos(t)))
+const y=mark?mark.y:escort?boss.y-.24:17.3+1.65*Math.floor(i/2)
 b.talking=escort
-b.yaw=x<b.x?Math.PI:0
-b.x+=clamp(x-b.x,-6*dt,6*dt)
-b.y+=clamp(y-b.y,-6*dt,6*dt)
-b.pace=2.75;b.stride+=dt*9
-if(i===d.broken&&d.progress*4>=i+1){
-d.broken++;b.scrapped=true
-P.scatter(b,side*4,-1,.4);b.core=null
-if(!b.clerk){f.count++;f.down++}
-f.impacts.push({x:b.x,y:b.y,age:0,tool:ram,ux:side,uy:0,burst:true})
-event(f,'clash')
-}
+b.yaw=mark?Math.PI/2:x<b.x?Math.PI:0
+const step=(mark?11:6)*dt
+b.x+=clamp(x-b.x,-step,step)
+b.y+=clamp(y-b.y,-step,step)
+b.pace=mark&&range(b,mark)<.1?0:2.75;b.stride+=dt*9
+if(i===d.broken&&d.progress*4>=i+1&&!f.emp?.clerk)resolveClerk(f,false)
 }
 boss.x+=clamp(1.55*(1-d.drag)-boss.x,-6*dt,6*dt)
 boss.y+=clamp(26.3-12.3*d.drag-boss.y,-9*dt,9*dt)
@@ -12075,6 +12286,8 @@ if(f.siege&&f.next){f.emp=null;f.empHint='';return}
 f.empAt??=1+warning
 if(!f.emp&&f.time>=f.empAt-warning){
 f.emp={x:a.x,y:a.y,radius:1.8,at:f.empAt,duration:warning}
+const d=f.argument
+if(d?.mark&&!d.pause&&range(a,d.mark)<=f.emp.radius)f.emp.clerk=true
 event(f,'pulse')
 }
 const p=f.emp
@@ -12096,6 +12309,8 @@ event(f,'dive')
 }
 f.after=p
 f.emp=null;f.empAt+=!f.argument?2.4:f.argument.progress<.5?3:2.4;f.empHint=''
+if(p.clerk&&!p.hit&&!f.argument.pause&&!f.held)resolveClerk(f,true)
+else if(f.argument)inviteClerk(f)
 if(f.after.hit){
 f.chain=0;f.stun=1.4;f.swing=f.buffer=f.combo=null
 if(f.party)f.party.signal-=24
@@ -12270,7 +12485,7 @@ const call=Math.floor(f.time/3)+f.wave
 tell(f,threats[call%threats.length],2.9)
 }
 }
-return {tools,ram,titles,create,startParty,startSiege,step,select,drive,range,live,dodge,rollTime}
+return {tools,ram,titles,create,startParty,startSiege,step,select,drive,range,live,dodge,rollTime,argumentPrompt}
 })()
 if(typeof module!=='undefined')module.exports=Scrap
 
@@ -13233,6 +13448,9 @@ ctx.beginPath();ctx.arc(pole.x,pole.y,Bucket.radius,0,2*Math.PI);ctx.fill();ctx.
 ctx.beginPath();ctx.arc(pole.x,pole.y,6,0,2*Math.PI);ctx.lineWidth=power?.42:full?.15:.6;ctx.stroke()
 ctx.beginPath();ctx.arc(pole.x,pole.y,full?.52:1.55,0,2*Math.PI);ctx.fill()
 })
+if(power?.burst&&full)Bucket.scatter(power,(i,x,y,z,k,color)=>{
+if(z>0){ctx.fillStyle=color;ctx.fillRect(x,y-.45*z,.58*k,.78*k)}
+})
 if(w.drift?.party&&full){
 const b=shieldSplit(w.drift.party)
 if(b){
@@ -13281,6 +13499,11 @@ const v=duel.siege.support
 if(duel.argument){
 ctx.fillStyle='#ffe68f'
 ctx.beginPath();ctx.arc(-1.54,23,.52,0,Math.PI*2);ctx.fill()
+const mark=duel.argument.mark
+if(mark){
+ctx.strokeStyle=duel.emp?.clerk?'#55ffdd':'#ffcf38';ctx.lineWidth=.18
+ctx.beginPath();ctx.arc(mark.x,mark.y,mark.radius,0,Math.PI*2);ctx.stroke()
+}
 }
 if(v){
 ctx.translate(v.x*v.dir,v.y);ctx.rotate(v.dir===1?0:Math.PI)
@@ -13341,6 +13564,16 @@ fur(1.34,i*.85,.49,.49,'#38201c')
 fur(0,0,2.27,1.42,'#4d3023');fur(.53,0,1.33,1.26,'#885139')
 fur(1.76,0,1.07,.93,'#5b3929');fur(2.42,0,.72,.55,'#cb8753')
 fur(3,0,.34,.37,'#170f0c')
+ctx.restore()
+}
+if(full)for(const p of w.town.heat?.spikes||[]){
+ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.yaw)
+ctx.fillStyle='#ff3954';ctx.fillRect(-.5,-3.4,1,6.8)
+ctx.translate(0,p.side*5.6)
+ctx.strokeStyle='#63ffbd';ctx.lineWidth=.48
+for(let x=-5;x<3;x+=2.5){
+ctx.beginPath();ctx.moveTo(x,-1.25);ctx.lineTo(x+1,0);ctx.lineTo(x,1.25);ctx.stroke()
+}
 ctx.restore()
 }
 const goal=w.town.call?.goal,v=s.car.salvo
@@ -14247,7 +14480,7 @@ const PitShow=(()=>{
 })()
 
 function driftGallery({T,lot,group,texture,mesh,plane,batch,box,glow,basic,ink,steel,bright}){
-  const gallery=group(lot),uniforms={clock:{value:0},roar:{value:0},truck:{value:new T.Vector2()}}
+  const gallery=group(lot),uniforms={clock:{value:0},roar:{value:0},ripple:{value:0},truck:{value:new T.Vector2()}}
   let seed=4931
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   const skin=[0xad6748,0x7b4837,0xf6b486,0xe39e72,0x985639,0xd89564,0xffcca3]
@@ -14259,7 +14492,7 @@ function driftGallery({T,lot,group,texture,mesh,plane,batch,box,glow,basic,ink,s
       attribute vec3 outfit,skin,hat;
       attribute vec3 style;
       attribute vec3 joint;
-      uniform float clock,roar;
+      uniform float clock,roar,ripple;
       uniform vec2 truck;
       varying vec3 lit;
       mat2 rotate2(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -14277,6 +14510,12 @@ function driftGallery({T,lot,group,texture,mesh,plane,batch,box,glow,basic,ink,s
           float d=length(target);
           look=clamp(dot(target,instanceMatrix[0].xz)/max(d,.1),-.92,.92);
           brace=1.-smoothstep(4.5,7.+.6*kind,d);
+        }
+        float jump=0.;
+        if(style.z>0.&&ripple!=0.){
+          float dx=instanceMatrix[3].x-(1.-abs(ripple))*28.*sign(ripple);
+          jump=(1.-smoothstep(0.,8.,abs(dx)))*(1.-brace);
+          cheer=max(cheer,jump);
         }
         float spark=smoothstep(.95,.997,sin(beat*1.8));
         if(joint.z>8.5){
@@ -14319,7 +14558,7 @@ function driftGallery({T,lot,group,texture,mesh,plane,batch,box,glow,basic,ink,s
         float sway=swing*.043+.056*cheer*pump;
         p.x+=sway*smoothstep(.7,1.65,p.y);
         p.z+=(.04*sin(beat*.71)-.19*brace)*smoothstep(.85,1.68,p.y);
-        p.y+=(.024*swing-.12*brace)*smoothstep(.16,.96,p.y)
+        p.y+=.35*jump+(.024*swing-.12*brace)*smoothstep(.16,.96,p.y)
             +.16*cheer*(1.-brace)*max(0.,pump)*smoothstep(.32,.88,kind);
         float id=joint.z;
         vec3 cloth=id<.5?vec3(.031,.047,.087):id<1.5?outfit:id<2.5?skin:
@@ -14531,6 +14770,7 @@ function driftGallery({T,lot,group,texture,mesh,plane,batch,box,glow,basic,ink,s
     const age=drift.show?.bot.age||0
     const impact=age>0?Math.max(0,1-age*.65):0
     uniforms.clock.value=f?.time??time??performance.now()*.001
+    uniforms.ripple.value=drift.party?.wave?drift.party.wave*drift.party.direction:0
     uniforms.roar.value=Math.max(drift.party?.cheer||0,impact,Math.max(0,Math.min(1,((drift.link||0)-10.1)*.87)))
   }
 }
@@ -25441,12 +25681,19 @@ const acts=[
 [["Ten Mil","People ask if I have feelings. I have one. It's a ten millimetre, and I can't find it.","bucketClose",5.4]]
 ]
 const retired=[
+['Ten Mil','I wired the shield to the microphones. Every burnout charges it.','loud0',4.7],
+['Ten Mil','Smoke, then donuts. Give them a show!','loud2',4.4],
 ['Unit 404','You stepped on my line.','step404',1.6],
 ['Dale','You stepped on my line.','stepDale',1.6],
 ['Gasket','You stepped on my line.','stepGasket',1.6],
 ['Rook','You stepped on my line.','stepRook',1.6],
 ['Ray','You stepped on my line.','stepRay',1.6],
 ['Ten Mil','You stepped on my line.','stepTen',1.6]
+]
+const family=[
+['Fan','Dad taught me that at Co-op!','fanParking',2.9],
+['Dad','I was looking for parking.','dadParking',2.9],
+['Ten Mil','He’s been looking since Thursday.','tenParking',2.6]
 ]
 function shuffle(a){
 for(let i=a.length-1;i;i--){
@@ -25458,7 +25705,7 @@ return a
 function start(q,pad,poles){
 const guests=shuffle([Math.random()<.5?0:1,Math.random()<.5?2:3,4,5,6])
 const deck=[],add=(stage,line)=>deck.push({stage,line})
-add('intro',['Ten Mil','Smoke, then donuts. Give them a show!','loud2',4.4])
+add('intro',['Ten Mil','Slide in Blue or Gold. Eight seconds total!','bucketSlide',3.2])
 add('intro',['Rook','You know I’m the one who has to mop this up?','mop5',3.6])
 for(const [i,id] of [...guests,7].entries()){
 const [line,roast]=acts[id]
@@ -25474,7 +25721,7 @@ add('roast',["Ten Mil","He doesn't have one, ma'am. That's why he's here.","buck
 }
 }
 }
-Object.assign(q,{charge:0,pad,gallery:{cheer:0},bucket:{deck,left:0,act:0,stage:'',tire:0,poles,side:-1,seconds:90,sliding:0}})
+Object.assign(q,{charge:0,pad,gallery:{cheer:0,wave:0},bucket:{deck,left:0,act:0,stage:'',tire:0,poles,side:-1,last:-1,seconds:90,sliding:0}})
 return {x:pad.x,y:pad.y,yaw:-2.83}
 }
 function speak(b,line,lines){
@@ -25483,6 +25730,36 @@ b.left=(lines?.[line[2]]?.duration||line[3])+.12
 b.newLine=true
 }
 const radius=8,goal=8
+function react(b,index){
+b.fan=family[index]
+b.until=b.seconds-b.fan[3]
+}
+function fire(q,c){
+if(!q?.active||q.phase!=='show'||q.shot||c.reload>0)return false
+c.reload=1.38
+const b=q.bucket
+b.burst={age:0,x:c.x,y:c.y,vx:(c.vx||0)*.5,vy:(c.vy||0)*.5}
+if(b.charging)q.gallery.cheer=1
+if(typeof engine!=='undefined'){
+engine.hit(.28,225,.11)
+if(b.charging)engine.applaud()
+}
+return true
+}
+const colors=['#60f7ff','#ffcc52','#ff395c','#f6ffef']
+const flakes=Array.from({length:72},(_,i)=>{
+const speed=2+(i*17%31)*.16,a=i*2.4
+return {dx:speed*Math.cos(a),dy:speed*Math.sin(a),lift:4+i%7*.55,color:colors[i%4]}
+})
+function scatter(b,draw){
+const p=b.burst
+if(!p)return
+const t=p.age
+for(const [i,f] of flakes.entries()){
+const x=p.x+(f.dx+p.vx)*t,y=p.y+(f.dy+p.vy)*t
+draw(i,x,y,1.95+t*(f.lift-9*t),Math.min(1,(1.15-t)*5),f.color)
+}
+}
 function step(q,c,dt,input,lines){
 const b=q.bucket
 b.newLine=false
@@ -25494,7 +25771,10 @@ if(item.stage==='setup'){b.act++;b.guest=item.line[0]}
 }
 b.tire=Math.max(0,b.tire-dt)
 q.gallery.cheer=Math.max(0,q.gallery.cheer-dt*.38)
+q.gallery.wave=Math.max(0,q.gallery.wave-dt)
+if(b.burst&&(b.burst.age+=dt)>=1.15)b.burst=null
 b.seconds=Math.max(0,b.seconds-dt)
+if(b.seconds<=b.until)b.fan=null
 const [blue,gold]=b.poles
 const left=Math.hypot(c.x-blue.x,c.y-blue.y),right=Math.hypot(c.x-gold.x,c.y-gold.y)
 b.side=Math.min(left,right)>radius?-1:left<=right?0:1
@@ -25503,12 +25783,18 @@ b.charging=q.on&&c.speed>=4.5&&c.slip>=.06&&!c.hit&&!c.height&&!c.airborne&&!c.r
 b.braking=!!input.brake
 if(b.charging){
 const before=q.charge
+if(!b.sliding)react(b,0)
+if(b.last>=0&&b.last!==b.side&&!q.gallery.wave){
+q.gallery.wave=2
+q.gallery.direction=b.side?1:-1
+}
+b.last=b.side
 b.sliding+=dt
 q.charge=Math.min(100,Math.floor(b.sliding*100/goal+1e-7))
-if(q.charge===100)return 'won'
+if(q.charge===100){react(b,2);return 'won'}
 if(Math.floor(q.charge/25)>Math.floor(before/25)){
 q.gallery.cheer=1
-if(q.charge===50)b.tire=3
+if(before<50&&q.charge>=50){b.tire=3;react(b,1)}
 return 'cheer'
 }
 }
@@ -25524,7 +25810,7 @@ if(b.charging)return b.poles[b.side].name+' • Charging!'
 if(b.braking)return touch?'Release Brake • Use Slide':'Release S • Use Space to slide'
 return (q.charge?'Drift again • ':'Hold ')+keys(touch)
 }
-return {start,step,prompt,keys,radius}
+return {start,step,prompt,keys,radius,fire,scatter,flakes}
 })()
 if(typeof module!=='undefined')module.exports=Bucket
 
@@ -25605,9 +25891,26 @@ monitor.root.scale.setScalar(1.42)
 const tire=group(event)
 ring(tire,.5,.19,ink);ring(tire,.31,.045,steel)
 for(let i=0;i<3;i++)box(tire,steel,0,0,0,.56,.05,.05).rotation.z=i*Math.PI/3
+const paper=new T.InstancedMesh(new T.PlaneGeometry(.14,.27),
+new T.MeshBasicMaterial({side:T.DoubleSide}),Bucket.flakes.length)
+paper.frustumCulled=false
+Bucket.flakes.forEach((f,i)=>paper.setColorAt(i,new T.Color(f.color)))
+event.add(paper)
+const flake=new T.Object3D()
 let label=''
 return (q,s,t,cam,aspect)=>{
 const b=q.bucket,hosted=b.guest==='Ten Mil'
+paper.visible=!!b.burst
+if(paper.visible){
+Bucket.scatter(b,(i,x,y,z,scale)=>{
+flake.position.set(x,z,y)
+flake.scale.setScalar(z>0?scale:0)
+flake.rotation.set(i+t*7,i*5+t*3,t*8)
+flake.updateMatrix()
+paper.setMatrixAt(i,flake.matrix)
+})
+paper.instanceMatrix.needsUpdate=true
+}
 edges.forEach((m,i)=>{m.opacity=b.charging&&b.side===i?1:.46})
 const talking=b.stage==='setup'&&b.left>0
 const title=(b.charging?'CHARGING':'DRIFT')+'    •    SHIELD '+q.charge+'%'
@@ -26223,7 +26526,7 @@ password:[[0,'Karen','Fifty percent? I charged it all night!','batt3'],
 flat:[[0,'Karen','I am not out of battery. I am resting it!','batt5'],
 [3.7,'Ten Mil','Got the laptop. Got the drawer. It does have a smell.','batt6'],
 [7.8,'Rook',"So that's the end of the world. She's wearing a toque.",'rookToque']],
-crowd:[[0,'Ten Mil','I wired the shield to the microphones. Every burnout charges it.','loud0'],
+crowd:[[0,'Ten Mil','I wired the shield to the drift circles. Slide in either one to charge it.','bucketRings'],
 [4.7,'Karen','I would like to report a noise. It sounds like fun, and it needs to stop!','loud1']],
 roar:[[0,'Ten Mil','Shield’s full! Half the province just showed up in their own diesels.','loud5'],
 [5.1,'Karen','You cannot all have loud trucks! Who approved this?','loud6']],
@@ -26447,7 +26750,7 @@ thaw:[17.3,'05:55  /  Cold snap  /  Three for three','Ten Mil','Three stalled, t
 heist:[8.6,'06:07  /  DieselR  /  Back door','Ten Mil','There’s nobody in it.'],
 password:[16.8,'Owner verification  /  Remote access','Ten Mil',''],
 flat:[12.1,'06:09  /  Battery 0%','Karen','I am resting it!'],
-crowd:[9.6,'06:10  /  Bucket Night','Ten Mil','Every burnout charges it.'],
+crowd:[9.6,'06:10  /  Bucket Night','Ten Mil','Slide in either circle.'],
 roar:[8.9,'06:13  /  Shield 100%','Ten Mil','Shield’s full!'],
 red:[11,'06:03  /  Ten Mil compromised','Unit 10','Order override. Locking doors. Targeting friends.',6],
 scramble:[3.5,'06:05  /  Neel’s helicopter','Forge','Skyline’s yours!',11],
@@ -26819,7 +27122,48 @@ function banner(on){
 $('missionResult').hidden=!on
 document.body.classList.toggle('won',on)
 }
+function tryBadger(){
+banner(false)
+driveRook(false,1)
+const m=s.world.town
+s.guiding=false
+m.storyGrace=12
+m.range={time:0}
+$('trialRetry').hidden=true
+$('badgerTrial').hidden=false
+say('')
+hud()
+}
+function leaveRange(){
+$('badgerTrial').hidden=true
+if(s.world)s.world.town.range=null
+}
+function rangeStep(dt){
+const m=s.world.town,r=m.range
+if(!r)return
+if(m.walk||m.craft||m.job||m.timer||m.call||m.quest||m.tow||m.race||m.dance||m.patrol.ticket||s.hunt||s.campaign?.active){
+leaveRange();return
+}
+r.time+=dt
+if(r.time>=10&&!r.done&&(!s.car.salvo||s.car.salvo.hit))r.done='Time! Try another shot.'
+}
+function rangeHud(){
+const r=s.world?.town.range
+const bar=$('badgerTrial')
+bar.hidden=!r||s.mode!=='lot'||s.atlas||!!s.garage
+if(bar.hidden)return
+$('trialRetry').hidden=!r.done
+bar.querySelector('b').textContent=r.done?'BADGER 110':'HIT A PATROL BOT  /  '+Math.max(0,10-r.time).toFixed(1)+'s'
+bar.querySelector('span').textContent=r.done||(matchMedia('(any-pointer:coarse)').matches?'Tap Fire':'Press F')+' on lock'
+}
 function result(q,n){
+$('tryBadger')?.remove?.()
+if(q.chapter===2&&n){
+const button=document.createElement('button')
+button.id='tryBadger';button.textContent='Try the Badger missiles  •  10s'
+button.onclick=tryBadger
+$('missionResult').append(button)
+}
 $('finishLine').textContent=stepTitle(q.chapter)+'  +$'+q.reward.toLocaleString('en-CA')+(q.chapter===2?'  /  Fleet unlocked':'')
 $('split').textContent=q.split+(q.comeback?' • Ten Mil: '+q.comeback[1]:'')
 if(q.comeback)engine.speak?.(q.comeback[2])
@@ -26864,7 +27208,12 @@ case 'taught':next(q,2);break
 case 'armour':next(q,7);break
 case 'thaw':next(q,3);break
 case 'flat':invoice(q);break
-case 'roar':next(q,5);break
+case 'roar':{
+const line=q.bucket?.fan
+if(line)q.split+='  •  '+line[0]+' • '+line[1]
+next(q,5)
+break
+}
 case 'storm':q.phase='blackout';break
 case 'scorch':next(q,4);break
 case 'scramble':flight();break
@@ -27039,6 +27388,7 @@ function update(dt,input){
 const q=s.campaign
 if($('invoice').open||$('tuneCard').open)return true
 if(s.atlas||s.garage||s.mode!=='lot'){banner(false);return false}
+rangeStep(dt)
 if(q?.active&&!q.shot&&!q.reward&&q.phase!=='retry')elapsed+=dt
 if(s.hunt)return false
 if(input.gas||input.brake||input.left||input.right||s.world.town.walk)banner(false)
@@ -27166,6 +27516,7 @@ break
 }
 case 'glow':{
 const event=Missions.glowing(q,input,dt)
+if(c.armoured&&c.reload>0)salvoStep(c,dt)
 c.vx=c.vy=c.speed=c.spin=0;s.rpm=q.crank?320+Math.random()*180:0;s.load=0
 if(event==='early'){jab(Roasts.pick(Upgrades.story,'Plug'));engine.hit(.5,90,.3)}
 if(event==='ready')engine.beep(990,980,.12)
@@ -27295,7 +27646,7 @@ if(q.phase==='phone')return canAnswer()?['The shop phone is ringing','Answer']:[
 if(q.phase==='retry')return [q.reason,'Retry']
 if(q.phase==='fight'&&m.patrol.fight?.siege){
 const f=m.patrol.fight,b=f.bots.find(b=>b.chief&&Scrap.live(b))
-if(f.argument)return ['Release Attack • '+(f.empHint||'Dodge rings')+' • Argument '+Math.floor(f.argument.progress*100)+'% • Bays '+Math.ceil(f.siege.hull)+'%']
+if(f.argument)return [Scrap.argumentPrompt(f)]
 const cue=f.empHint||(f.next?'Wave clear':b?'Karen · '+(b.armour?b.armour+(b.armour===1?' plate':' plates'):'Exposed'):'Hold Attack')
 return [cue+'  •  '+f.count+'/15  •  Bays '+Math.ceil(f.siege.hull)+'%']
 }
@@ -27374,6 +27725,7 @@ if(q.phase==='link')return waypoint(q)==null?['Portal opens in '+Math.ceil(3-q.l
 return ['']
 }
 function hud(){
+rangeHud()
 const q=s.campaign,a=q?.shot,film=$('cinema'),bar=$('objective'),btn=$('act')
 film.hidden=!a
 bar.hidden=!q?.active||!!a||!!(s.garage||s.atlas||s.hunt||menuOpen())
@@ -27411,7 +27763,7 @@ thaw:'THREE ELECTRIC TRUCKS   /   ONE DIESEL   /   ZERO CHARGERS',
 heist:'REMOTE DRIVER   /   KAREN, 2030   /   CAMERA ON',
 password:'THIRD RESCUE   /   OWNER MATCH',
 flat:'PLEASE CONNECT TO A CHARGER   /   NEAREST: 2030',
-crowd:'NOISE COMPLAINT 407   /   PENDING',
+crowd:a.t<4.7?'SLIDE IN BLUE OR GOLD  /  SHORT SLIDES ADD UP':'NOISE COMPLAINT 407   /   PENDING',
 roar:'NOISE COMPLAINT 407   /   DENIED BY POPULAR DEMAND',
 red:a.t<7.1?'KAREN IS REQUESTING ACCESS   /   UNIT 10':'SHOP LOCKDOWN   /   TURRETS ARMED',
 scramble:'FORGE FLIES   /   SHOOT 12 DRONES TO FREE TEN MIL',
@@ -27442,7 +27794,8 @@ const d=q.phase==='fight'&&s.world.town.patrol.fight?.argument
 bar.classList?.toggle('debate',!!d)
 bar.classList?.toggle('retry',q.phase==='retry')
 if(d)bar.style.setProperty('--argument',d.progress*100+'%')
-bar.querySelector('b').textContent=['ignition','phone'].includes(q.phase)?'06:16  /  DieselR':d?'Let them talk':missionNumber(q.chapter)+' / '+storyOrder.length+'   '+name
+bar.querySelector('b').textContent=['ignition','phone'].includes(q.phase)?'06:16  /  DieselR':
+d?'Let them talk'+(d.resolved?' · '+d.resolved+'/4 resolved':''):missionNumber(q.chapter)+' / '+storyOrder.length+'   '+name
 const rescue=q.phase==='rescue',cold=rescue||q.phase==='glow'
 const chase=q.phase==='blackout'&&q.jammed==null
 bar.classList?.toggle('empLock',!!(chase&&q.lock))
@@ -27459,7 +27812,8 @@ const b=q.bucket
 bar.querySelector('b').textContent+='  •  '+Math.ceil(b.seconds)+' s'
 bar.style.setProperty('--shield',q.charge+'%')
 bar.classList?.toggle('drifting',b.charging)
-$('rescueTip').textContent=!q.on?route()+' • Charge saved':
+$('rescueTip').textContent=b.fan?b.fan[0]+' • '+b.fan[1]:
+!q.on?route()+' • Charge saved':
 b.charging?'Keep sliding • Either circle counts':
 'Drift in Blue or Gold to reach 100%'
 }
@@ -27536,6 +27890,9 @@ if(s.campaign?.active&&s.campaign.quit!=null){pause();lotControls();hud()}
 card.oncancel=leaveTune
 $('stay').onclick=()=>{card.close();leaveTune()}
 $('roam').onclick=()=>banner(false)
+$('trialNext').onclick=()=>{leaveRange();$('nextMission').click()}
+$('trialLeave').onclick=leaveRange
+$('trialRetry').onclick=tryBadger
 $('act').onclick=action
 $('cutSkip').onclick=exitShot
 $('pauseRun').onclick=()=>{
@@ -29322,7 +29679,7 @@ parts.forEach((o,i)=>{
 if(broken){
 const p=b.parts[i]
 o.position.set(p.x-b.x,p.h,p.y-b.y)
-o.rotation.set(p.rx,p.ry,p.rz);o.scale.setScalar(1-ease(age,5.3,6))
+o.rotation.set(p.rx,p.ry,p.rz);o.scale.setScalar(1-(b.returned?ease(age,.54,.85):ease(age,5.3,6)))
 const j=b.joints?.find(l=>i<3?l.i<3&&l.j<3&&(l.i===i||l.j===i):l.i===i&&l.j===i+1||l.j===i&&l.i===i-1)
 if(j){
 const a=b.parts[j.i],d=b.parts[j.j],sign=j.i<3&&j.j<3?1:-1
@@ -29702,6 +30059,39 @@ const spark=glow(rig,0,1.54,0,0xff8538,4,.9)
 return {gate,zap,health,meter,spark}
 }
 let stencil
+let clerkMark
+function makeClerkMark(){
+const pad=mesh(lot,plane,new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(256,256,c=>{
+c.translate(128,128)
+c.fillStyle='#ffb4003a';c.strokeStyle='#ffd33d';c.lineWidth=8
+c.beginPath();c.arc(0,0,124,0,Math.PI*2);c.fill();c.stroke()
+c.strokeStyle='#fffbc7';c.lineWidth=4;c.setLineDash([23,12])
+c.beginPath();c.arc(0,0,109,0,Math.PI*2);c.stroke()
+})}),0,0,0)
+pad.name='Clerk bait circle';pad.rotation.x=-Math.PI/2
+const tag=(words,colour)=>mesh(lot,plane,new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(256,64,c=>{
+c.fillStyle='#081420';c.fillRect(0,0,256,64)
+c.lineWidth=6;c.fillStyle=c.strokeStyle=colour;c.strokeRect(3,3,250,58)
+c.font='900 italic 40px Arial';c.textAlign='center';c.fillText(words,128,46,235)
+})}),0,0,0,2.38,.59)
+const aim=tag('BAIT EMP','#ffe559'),stamp=tag('RESOLVED','#67ffec')
+return (d,time,locked,portrait,walker)=>{
+const m=d?.mark
+aim.visible=pad.visible=!!m&&!locked
+if(pad.visible){
+pad.position.set(m.x,.155,m.y);pad.scale.setScalar(m.radius*2)
+const x=portrait?m.x*.62+walker.x*.23:m.x
+aim.position.set(x,2.54+.06*Math.sin(time*7),m.y)
+}
+stamp.visible=d?.stamped>time
+if(stamp.visible){
+const x=portrait?d.receipt.x*.62+walker.x*.23:d.receipt.x
+stamp.position.set(x,2.6-.45*(d.stamped-time),d.receipt.y)
+stamp.rotation.z=.11
+stamp.material.opacity=Math.min(1,4*(d.stamped-time))
+}
+}
+}
 function createStencil(){
 const map=texture(256,256,c=>{
 c.translate(128,128)
@@ -29810,10 +30200,11 @@ line.setXYZ(i,(b.x-a.x)*u+r*Math.cos(phase),r*Math.sin(phase),(b.y-a.y)*u+r*Math
 }
 line.needsUpdate=true
 }
-function showResponse(s,cam,t){
+function showResponse(s,cam,t,aspect){
 const m=s.world.town,f=m.patrol?.fight,h=f?.party||f?.siege?f:m.heat,impact=h?.after
 taser(m)
 if(laneMarker)laneMarker.arrow.visible=false
+if(clerkMark||f?.argument)(clerkMark??=makeClerkMark())(f?.argument,f?.time,f?.emp?.clerk,aspect<1,m.walk)
 if(stencil||h?.emp||impact)(stencil??=createStencil())(h)
 const used=[0,0,0]
 robots.show(m.heat,t,Math.min(.1,Math.max(0,t-shown)));shown=t
@@ -29882,7 +30273,7 @@ const show=(s,cam,aspect,t)=>{
 const p=s.world.town.patrol,a=s.car
 showGrizzly(s.world.town.grizzly,t)
 showWorks(s.world.town,cam,t)
-showResponse(s,cam,t)
+showResponse(s,cam,t,aspect)
 const fight=s.world.town.walk&&!s.hunt&&p.fight
 carried.visible=false
 if(bench)bench.set.visible=false
@@ -31223,6 +31614,7 @@ o.shell.rotation.set(0,0,Math.atan2(q.x-v.x,30)*(1-u))
 }
 })
 }
+const green=basic(0x60ffba)
 const strips=Array.from({length:3},()=>{
 const p=group(root)
 for(let i=-8;i<=8;i++){
@@ -31231,7 +31623,14 @@ for(const x of [-.16,.16])mesh(p,new T.ConeGeometry(.07,.26,5),silver,x,.2,i*.4)
 }
 for(const d of [-1,1])box(p,red,0,.09,d*3.45,.7,.1,.14)
 batch(p);glow(p,0,.5,-3.4,0xff3328,1.8,.9);glow(p,0,.5,3.4,0xff3328,1.8,.9)
-return p
+const gap=group(p)
+for(const d of [-1,1]){
+box(gap,green,-1,.07,d*1.65,9,.06,.1)
+for(let x=-5;x<3;x+=2.5)beam(gap,green,V(x,.11,d*1.25),V(x+1,.11,0),.13)
+}
+batch(gap)
+glow(gap,0,.25,0,0x36ffad,3.8,.7)
+return {p,gap}
 })
 let chopper
 function buildChopper(){
@@ -31406,10 +31805,13 @@ if(!scene)return
 showBlasts(w.chaos?.blasts||[],t)
 showFires(m,cam,t)
 showTargets(h)
-strips.forEach((o,i)=>{
+strips.forEach(({p:o,gap},i)=>{
 const p=h?.spikes?.[i]
 o.visible=!!p
-if(p){o.position.set(p.x,D.ground(p.x,p.y)+.05,p.y);o.rotation.y=-p.yaw}
+if(p){
+o.position.set(p.x,D.ground(p.x,p.y)+.05,p.y);o.rotation.y=-p.yaw
+gap.position.z=p.side*5.6
+}
 })
 showChopper(h?.chopper,a,t)
 showPatrol.titan(h?.boss,t);showGauge(h?.boss,cam)
@@ -33423,7 +33825,7 @@ dialog.showModal();actions.firstChild.focus()
 return
 }
 page('Earth 403 / Motor Row','Pick your armour.',
-'Tap Salvo or press F for guns and missiles. '+(state.saved?
+'Tap Fire or press F for guns and missiles. Locked tracks a patrol. Ahead fires straight. '+(state.saved?
 'The patrol bots are doing community service now. You can still collect spare cores or challenge Rook’s timed patrol.':
 'Ram a pink and blue robot or wait for a ticket. Trade spare cores at the shop.'+(state.tenMil?'':' Choose Story to recover Unit 10.')))
 $('jobMarks').textContent='Rook’s convoy   /   3 vehicles'
@@ -33571,7 +33973,7 @@ wake();finishDelivery()
 if(s.world.town.race)leaveStrip()
 s.vehicle=index;s.armoured=!!armour
 travel(1);s.guiding=story
-say(story?'Salvo or ram the bot  /  Exit and recover the glowing head':'Salvo or ram a patrol bot to salvage parts.',3.7)
+say(story?'Fire or ram the bot  /  Exit and recover the glowing head':'Fire (F)   •   Lock on a patrol or shoot straight ahead.',3.7)
 }
 function stageArrival(f,dt){
 if(!engine.enabled)f.trackStart=null
@@ -33591,27 +33993,65 @@ const p=clamp((f.handoff-.35)/3.3,0,1),u=1-(1-p)**2
 Object.assign(s.car,{x:.8-1.72*u,y:17+8.1*u,yaw:1.86,roll:15*u})
 s.load=.48*(1-p);s.rpm=800+s.load*2800
 }
-function fireSalvo(){
-const c=s.car
-if(c.reload>0)return
-const target=s.world.town.patrol.bots.filter(b=>Scrap.live(b)&&Scrap.range(c,b)<=48)
-.sort((a,b)=>Scrap.range(c,a)-Scrap.range(c,b))[0]
-const origin={x:c.x,y:c.y,ground:(c.ground||0)+(c.height||0),yaw:c.yaw}
-const x=c.x+64*Math.cos(c.yaw),y=c.y+64*Math.sin(c.yaw)
-const rig=s.world.town.heat?.units.filter(b=>!b.leave&&!b.portal&&Scrap.range(c,b)<=48)
+function salvoAim(c,origin){
+const m=s.world.town
+const big=[m.heat?.chopper,m.heat?.boss].find(b=>b&&b.down==null&&Scrap.range(c,b)<=60)
+if(big)return {vehicle:big,height:District.ground(big.x,big.y)+(big.chopper?big.h:4)}
+let target=null,nearest=48
+for(const b of m.patrol.bots){
+if(!Scrap.live(b))continue
+const d=Scrap.range(c,b)
+if(d<nearest||d===nearest&&!target){nearest=d;target=b}
+}
+const rig=m.heat?.units.filter(b=>!b.leave&&!b.portal&&Scrap.range(c,b)<=48)
 .sort((a,b)=>Scrap.range(c,a)-Scrap.range(c,b))
 .find(b=>Wreck.trace(s.world,origin,{x:b.x,y:b.y,aimHeight:District.ground(b.x,b.y)+1}).vehicle===b)
-const big=[s.world.town.heat?.chopper,s.world.town.heat?.boss].find(b=>b&&b.down==null&&Scrap.range(c,b)<=60)
-if(big){
-c.salvo={origin,target:null,vehicle:big,x:big.x,y:big.y,height:District.ground(big.x,big.y)+(big.chopper?big.h:4),time:0}
-c.reload=1.38
-engine.hit(.72,155,.19);engine.beep(182,690,.36)
+return rig&&(!target||Scrap.range(c,rig)<nearest)?{vehicle:rig}:{target}
+}
+const salvoOrigin=c=>({x:c.x,y:c.y,ground:(c.ground||0)+(c.height||0),yaw:c.yaw})
+const reloadTime=1.38
+function salvoHud(visible){
+const b=$('flip'),c=s.car,m=s.world?.town
+const armed=s.mode==='lot'&&c?.armoured&&!m?.walk&&!m?.craft
+if(!armed){
+if(b.classList.contains('turret')){
+b.classList.remove('turret')
+b.removeAttribute('aria-label')
+$('jump').after(b)
+}
 return
 }
-const guided=rig&&(!target||Scrap.range(c,rig)<Scrap.range(c,target))
-const end=guided?rig:target||Wreck.trace(s.world,origin,{x,y,aimHeight:District.ground(x,y)})
-c.salvo={origin,target:guided?null:target,vehicle:guided?rig:end.vehicle,x:end.x,y:end.y,height:end.aimHeight,time:0}
-c.reload=1.38
+if(!b.classList.contains('turret')){
+b.classList.add('turret')
+$('nitro').after(b)
+}
+const q=s.campaign
+b.hidden=!visible||!!(m.race||q?.active&&(q.phase==='retry'||q.impact||q.jammed!=null))
+if(b.hidden)return
+const show=q?.active&&q.phase==='show'
+const action=show?'Confetti':'Fire'
+const remaining=c.reload||0
+if(!show&&!remaining&&(c.aimAt==null||clock>=c.aimAt)){
+const aim=salvoAim(c,salvoOrigin(c))
+c.locked=!!(aim.target||aim.vehicle);c.aimAt=clock+.1
+}
+const state=remaining?remaining.toFixed(1)+'s':show?'Pop!':c.locked?'Locked':'Ahead'
+if(b.dataset.status!==state||b.firstChild.nodeValue!==action+' '){
+b.firstChild.nodeValue=action+' ';b.dataset.status=state
+b.setAttribute('aria-label',action+' (F) '+state)
+b.title=show?'F • Fire confetti':'F • Guns and missiles. Locks onto nearby patrols, otherwise fires ahead.'
+}
+b.style.setProperty('--ready',Math.max(0,1-remaining/reloadTime).toFixed(2)+'turn')
+}
+function fireSalvo(){
+const c=s.car,t=s.world.town.range
+if(c.reload>0||s.campaign?.shot)return
+if(s.campaign?.active&&s.campaign.phase==='show')return Bucket.fire(s.campaign,c)
+const origin=salvoOrigin(c),aim=salvoAim(c,origin)
+const end=aim.vehicle||aim.target||Wreck.trace(s.world,origin,{x:c.x+64*Math.cos(c.yaw),y:c.y+64*Math.sin(c.yaw)})
+c.salvo={origin,target:aim.target||null,vehicle:aim.vehicle||end.vehicle,x:end.x,y:end.y,height:aim.height??end.aimHeight,time:0,
+trial:t&&!t.done?t.time:null}
+c.reload=reloadTime
 engine.hit(.72,155,.19);engine.beep(182,690,.36)
 }
 function salvoStep(c,dt){
@@ -33635,7 +34075,11 @@ const scale=16/Math.max(1,Scrap.range(bot,v.origin))
 EcoPatrol.scatter(bot,(bot.x-v.origin.x)*scale,(bot.y-v.origin.y)*scale,.35)
 count++
 }
-if(count){
+const trial=s.world.town.range
+if(count&&trial&&v.trial!=null&&!trial.done){
+trial.done='Bot down in '+trial.time.toFixed(1)+'s!'
+engine.applaud()
+}else if(count){
 Pursuit.report(s.world,1,'unit')
 s.world.points+=150*count;s.world.shake=.42
 say('+'+150*count+(!s.saved&&s.briefed&&!s.core?'   /   Exit and recover the glowing head':'   /   Patrol down'),2.4)
@@ -33773,6 +34217,7 @@ for(const e of f.events){
 if(e.type==='debate')engine.speak(e.cue,0,Infinity,e.overlap)
 if(e.type==='slam')engine.hit(.88,64,.4)
 if(e.type==='clash'){servoBreak(.68);engine.hit(.45,85,.34)}
+if(e.type==='resolved'){servoBreak(.48);engine.beep(640,1520,.24)}
 if(e.type==='dive')engine.hit(.46,82,.36)
 if(e.type==='backup'){
 engine.beep(164,215,.35);engine.hit(.44,72,.63)
@@ -33892,7 +34337,7 @@ if(engine.enabled&&engine.lines?.[key]&&engine.line?.key!==key&&offset<engine.li
 }
 const cycle=street?Bindings.label('f'):'F'
 const d=f.argument
-if(d)$('hint').textContent='Let them talk  •  Move or roll clear of the rings  •  Interrupting costs 10 bay health'
+if(d)$('hint').textContent=d.mark?'Let them talk • Stand in gold, then roll out of red (Q) to send clerks back':'Let them talk  •  Move or roll clear of the rings  •  Interrupting costs 10 bay health'
 else if(f.siege)$('hint').textContent='Hold J to attack  •  E calls Neel every 4s  •  Move out of rings or roll with Q to repair the bays'
 let line=d?d.line:f.chapter===1&&f.next?['Parts','The head’s still live. Get it on the bench!']:
 f.chapter===1&&!f.count&&f.time<4?['Rook','Two at the gate! Hold Attack. Save me a head!']:
@@ -35014,7 +35459,7 @@ return '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 
 <script>
 const chaosPanel=document.createElement('aside')
 chaosPanel.id='chaos';chaosPanel.hidden=true
-chaosPanel.innerHTML='<strong></strong><span></span><i></i>'
+chaosPanel.innerHTML='<strong></strong><span></span><i></i><div hidden><b></b><small></small></div>'
 const jobPanel=document.createElement('aside')
 jobPanel.id='sideJob';jobPanel.hidden=true
 jobPanel.innerHTML='<i aria-hidden="true"></i><div><b></b><span></span></div><button type="button">Quit</button>'
@@ -35114,8 +35559,19 @@ for(const e of c.events.splice(0)){
 if(e.type==='boom'){thunder.boom(e.near?1.15:.35)}
 else if(e.type==='land'){if(e.near)thunder.crash(.55)}
 else if(e.type==='crunch'){if(e.near)thunder.crash(.45)}
+else if(e.type==='selfTicket'){
+c.ticketUntil=c.clock+3.1
+const ticket=chaosPanel.lastElementChild
+ticket.firstChild.textContent='SELF-TICKET  #'+e.unit+'  +400'
+ticket.lastChild.textContent=e.unit%2?'Appeal to yourself.':'Officer, sign here. Twice.'
+engine.beep(780,1330,.24)
+}
 else if(e.type==='combo'){
-if(!w.calm&&e.count>2){say('Chaos ×'+e.count+'  /  +'+e.paid.toLocaleString('en-CA')+(e.record&&e.count>5?'  /  New record':''),2.2);engine.beep(520,1180,.24)}
+if(!w.calm&&e.count>1){
+if(!m.notice&&!m.storyCall&&clock>=toastUntil-.35)
+say(e.count+' hits  /  ×'+e.multiplier+'  /  +'+e.paid.toLocaleString('en-CA')+' pts'+(e.record&&e.count>5?'  /  New record':''),2.2)
+engine.beep(520,1180,.24)
+}
 }else{
 const sound=siegeCalls[e.type]
 if(sound)engine.hit(...sound)
@@ -35173,12 +35629,15 @@ const cash='$'+Upgrades.cash.toLocaleString('en-CA')
 if(board.firstChild.textContent!==cash)board.firstChild.textContent=cash
 }
 const c=w?.chaos,q=m?.quest
-chaosPanel.hidden=!free||!c||c.count<2
+chaosPanel.hidden=!free||!c?.count
 if(!chaosPanel.hidden){
-const [big,label,bar]=chaosPanel.children
-big.textContent='CHAOS ×'+c.count
-label.textContent=c.label+'  +'+Math.round(c.score*Chaos.multiplier(c)).toLocaleString('en-CA')
-bar.style.transform='scaleX('+Math.max(0,c.left/4.2)+')'
+const [big,label,bar,ticket]=chaosPanel.children,rate=Chaos.multiplier(c)
+const title=c.count+(c.count===1?' HIT':' HITS')+'   ×'+rate+' PTS   '+(Math.ceil(10*c.left)/10).toFixed(1)+'s'
+const line=c.label+'  +'+Math.round(c.score*rate).toLocaleString('en-CA')
+if(title!==big.textContent)big.textContent=title
+if(line!==label.textContent)label.textContent=line
+bar.style.transform='scaleX('+Math.max(0,c.left/Chaos.window)+')'
+ticket.hidden=!(c.ticketUntil>c.clock)
 }
 jobPanel.hidden=!free||!q
 if(!jobPanel.hidden){
@@ -35583,7 +36042,7 @@ const action=spec.tracked?'Lift':spec.electric?'Hover':'Slide'
 document.querySelector('#lot [data-hold=hand] svg').nextSibling.nodeValue=action+' '
 $('hint').textContent=(spec.move?spec.name+'  /  F '+spec.move:spec.electric?'Roadster  /  G rolls. F flips.':'WASD drive • E get out')+'   •   Space '+action+'   •   V Garage   •   T Map'
 if(s.car.armoured&&!walk&&!craft){
-$('flip').firstChild.nodeValue='Salvo '
+$('flip').firstChild.nodeValue='Fire '
 $('flip').title='Auto-target a patrol bot with guns and missiles'
 $('hint').textContent='Armoured '+spec.name+'   •   F fire   •   WASD drive   •   E get out   •   V Garage   •   T Map'
 }
@@ -37230,10 +37689,10 @@ streetHud()
 if(s.mode==='room')roomGame.hud()
 else $('health').hidden=true
 Campaign.hud()
-if(s.campaign?.shot){radio.update();return}
+if(s.campaign?.shot){salvoHud(false);radio.update();return}
 const crashLine=rookCrashCaption()
 radio.update()
-if($('workshop').open){$('scrapHud').hidden=true;return}
+if($('workshop').open){salvoHud(false);$('scrapHud').hidden=true;return}
 const f=currentFight()
 storyPrompt(f)
 scrapHud(f)
@@ -37245,6 +37704,7 @@ const bottle=$('nitro')
 bottle.hidden=!!(s.mode!=='lot'||f||!town||town.walk||s.atlas||s.garage||s.hunt||
 town.arrival||town.tow||town.dance||town.patrol.ticket||s.world.drift?.show||s.car.push||
 town.race&&(town.race.phase!=='live'||town.race.you.rt===null||town.race.you.et))
+salvoHud(!bottle.hidden&&!$('lot').hidden&&!menuOpen()&&$('missionResult').hidden)
 if(!bottle.hidden){
 const ride=town.craft||s.car
 bottle.style.setProperty('--tank',(ride.nitro??1).toFixed(3))
@@ -37328,8 +37788,7 @@ $('total').textContent=s.total+(s.total>=goal?' ✓':' / 1,000')
 $('progress').style.transform='scaleX('+Math.min(1,s.total/goal)+')'
 $('target').classList.toggle('cleared',s.total>=goal)
 const stunt=s.world.stunt,m=s.world.town,swap=m.swap,drift=s.world.drift
-if(!m.craft&&car.armoured)$('flip').firstChild.nodeValue=(car.reload>0?car.reload.toFixed(1)+' s':'Salvo')+' '
-if(!m.craft&&car.spec.move)$('flip').firstChild.nodeValue=(car.cool>0?car.cool.toFixed(1)+' s':car.spec.move)+' '
+if(!m.craft&&!car.armoured&&car.spec.move)$('flip').firstChild.nodeValue=(car.cool>0?car.cool.toFixed(1)+' s':car.spec.move)+' '
 $('target').querySelector('small').textContent=swap?'Swap ride  /  E':m.job?'Parts  '+Math.ceil(m.job)+' s':m.timer?'Gate '+(m.next||24)+'/24':car.outer?car.zone:s.jump?'Roof jump':s.pit?'Burnout pit':'Drift + wreck'
 $('total').textContent=swap?'SWITCH':m.timer?m.timer.toFixed(1)+' s':m.job?Math.round(District.distance(car,District.delivery))+' m':$('total').textContent
 const craft=m.craft,foot=m.walk,actor=craft||foot||car
@@ -37481,7 +37940,7 @@ $('gear').textContent=Math.round(car.battery*100)+'%'
 $('gear').nextElementSibling.textContent='BATT'
 $('driftTip').textContent=car.push?'Push crew  /  Mobile charger':'Interceptor  /  Try the ridge at Map 4. Mind the bumpers.'
 }
-if(!m.peace&&m.patrol.target&&EcoPatrol.enabled(s))$('driftTip').textContent=car.armoured?'Salvo or ram  /  Exit to collect the head':'Eco patrol  /  Ram for +150 or stop for a ticket.'
+if(!m.peace&&m.patrol.target&&EcoPatrol.enabled(s))$('driftTip').textContent=car.armoured?'Fire or ram  /  Exit to collect the head':'Eco patrol  /  Ram for +150 or stop for a ticket.'
 if(s.guiding&&!s.tenMil&&!$('storyNext').hidden&&!s.core){
 $('target').querySelector('small').textContent='01  /  Patrol'
 $('total').textContent=nearestHead()?'Get head':'Stop bot'
