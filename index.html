@@ -2197,6 +2197,72 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
 }
 
 </style>
+<style>
+#atlas #districtOptions #snowMap{grid-column:1/-1;min-height:44px;background:#b1f9fa;color:#102035;font:italic 900 14px system-ui}
+#snowEnter{position:absolute;top:23%;left:50%;transform:translateX(-50%);z-index:24;height:46px;background:#aefffa;color:#102439;font:italic 900 14px system-ui;pointer-events:auto;white-space:nowrap}
+.snowing main>.scene{position:fixed;inset:0;width:100%;height:100%;max-height:none;z-index:40}
+.snowing main>:not(.scene),.snowing .scene>:not(#view,#game,#snowHud),.snowing main>.scene::after{visibility:hidden!important;pointer-events:none!important}
+.snowing #view,.snowing #game{pointer-events:none}
+#snowHud{position:absolute;inset:0;z-index:50;color:white;font:700 15px/1.3 system-ui;touch-action:none;user-select:none;--line:#00dec2}
+#snowHud button{height:auto;min-width:46px;min-height:46px;justify-content:center;padding:0 15px;background:#0d172aed;color:white;border:1px solid #a2b1c377;font:italic 850 15px/1.1 system-ui;touch-action:none;letter-spacing:.01em}
+#snowExit,#snowTools{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:2}
+#snowHud #snowExit{min-width:79px}
+#snowTools{right:max(104px,calc(90px + env(safe-area-inset-right)));display:flex;gap:6px}
+#snowHud button[aria-pressed=true],#snowHud button.held,#snowHud button:active{color:#0b1221;background:var(--line);border-color:#fafafa}
+#snowHud section{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:min(540px,93%);padding:18px;background:linear-gradient(127deg,#101e33fa,#080e19f2);border-top:4px solid var(--line);box-shadow:0 6px 25px #020a1480;text-align:center}
+#snowHud h2{display:block;font:italic 1000 clamp(24px,4vw,38px)/1 system-ui;letter-spacing:-.04em;margin:4px 0 14px;color:white;text-transform:uppercase}
+#snowHud small{font:700 13px system-ui;color:#cbe4f7;display:block;margin:9px 0}
+#snowHud section div{display:flex;gap:6px;margin-top:6px}
+#snowHud section button{flex:1;padding:2px 4px;font-size:14px}
+#snowHud #snowStart,#snowHud #snowAgain{width:100%;background:var(--line);color:#081421;font-weight:1000}
+#snowStats{position:absolute;top:12px;left:14px;background:#0a1428dc;padding:10px 14px;text-align:left;font:italic 900 17px system-ui}
+#snowRead{position:absolute;top:14%;left:50%;transform:translateX(-50%);width:max-content;max-width:97%;padding:7px 16px;background:#0a1529d9;text-align:center;border-bottom:3px solid var(--line)}
+#snowRead b{font:italic 900 clamp(15px,2.4vw,23px) system-ui;text-transform:uppercase;color:var(--line)}
+#snowRead #snowTip{margin:2px 0;color:white;font-size:13px}
+#snowProgress{position:absolute;bottom:0;left:0;width:100%;height:6px;transform-origin:left;background:var(--line)}
+#snowHud .snowStick{position:absolute;display:block;left:max(18px,env(safe-area-inset-left));bottom:6%;width:116px;height:116px}
+#snowButtons{position:absolute;bottom:7%;right:max(16px,env(safe-area-inset-right));display:flex;align-items:end;gap:9px}
+#snowButtons button{width:74px;height:74px;display:flex;flex-direction:column;border-radius:50%;padding:0;gap:2px}
+#snowButtons button:last-child{height:89px;width:89px;border:3px solid var(--line)}
+#snowButtons span{font-size:10px;opacity:.8}
+@media(pointer:coarse){#snowButtons span{display:none}}
+@media(max-width:570px){
+#snowHud button{font-size:13px;padding:0 8px}
+#snowStats{font-size:13px;padding:8px;top:66px}
+#snowRead{top:16%}
+#snowHud section{padding:13px}
+#snowHud #snowLines button{font-size:12px}
+#snowHud .snowStick{width:102px;height:102px}
+}
+@media(max-height:520px) and (min-width:571px){
+#snowHud section{left:14px;transform:none;bottom:5%;width:min(400px,61%);padding:10px}
+#snowHud h2{font-size:23px;margin:3px 0 8px}
+#snowHud small{margin:5px 0}
+#snowRead{top:63px;padding:4px 10px}
+#snowHud .snowStick{height:94px;width:94px}
+#snowButtons button{height:62px;width:62px}
+#snowButtons button:last-child{height:73px;width:73px}
+}
+
+.snowStick{background:#0b213a99;border:2px solid #def6ff99;border-radius:50%;touch-action:none}
+.snowStick b{display:block;width:48%;height:48%;position:absolute;top:26%;left:26%;background:#ecfaffcf;border:2px solid #fff;border-radius:50%;transform:translate(var(--dx,0),var(--dy,0))}
+.snowStick i{position:absolute;top:48%;left:3%;height:4%;width:12%;background:white;transform-origin:390%}
+.snowStick i:nth-child(2){transform:rotate(90deg)}.snowStick i:nth-child(3){transform:rotate(180deg)}.snowStick i:nth-child(4){transform:rotate(270deg)}
+
+@media(min-width:760px) and (min-aspect-ratio: 1.44){
+#snowHud section{left:auto;right:3%;bottom:50%;transform:translateY(50%);width:min(40vw,476px)}
+#snowHud #snowLines button{font-size:clamp(11px,1.12vw,15px)}
+}
+@media(max-height:445px) and (min-aspect-ratio: 1.44){
+#snowHud section{top:auto;bottom:4%;transform:none;width:min(48vw,435px)}
+#snowHud small{font-size:12px}
+}
+
+@media(min-width:651px) and (max-height:510px){
+#atlas #districtOptions #snowMap{position:absolute;bottom:20px;left:8px;max-width:114px;min-height:46px;white-space:normal;font-size:12px}
+}
+
+</style>
 </head>
 <body>
 <main>
@@ -2245,6 +2311,25 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
   <div><button id="fmPrev">‹ Prev</button><button id="fmOff">Radio off</button><button id="fmNext">Next ›</button></div>
 </aside>
 <div class="scene">
+  <button id="snowEnter" hidden>Ski + Snowboard <kbd>Enter</kbd></button>
+  <div id="snowHud" hidden>
+    <button id="snowExit">Exit ×</button>
+    <section id="snowPick">
+      <h2>Redline Ridge</h2>
+      <div><button id="snowBoard">Snowboard</button><button id="snowSkis">Skis</button></div>
+      <div id="snowLines"><button>01 Rollers</button><button>02 Rail yard</button><button>03 Big air</button></div>
+      <small id="snowAbout"></small>
+      <button id="snowStart">Drop in</button>
+      <small>Ramps launch you. Release Jump at the lip for extra lift.<br>In the air, steer to spin, tilt up or down to flip. Release to land.</small>
+    </section>
+    <div id="snowRide" hidden>
+      <div id="snowTools"><button id="snowSelect">Lines</button><button id="snowReset">Restart</button></div>
+      <div id="snowStats"></div><div id="snowRead"><b id="snowCall"></b><small id="snowTip"></small></div><div id="snowProgress"></div>
+      <div class="snowStick" role="group" aria-label="Carve, tuck or brake. Spin or flip in the air."><i></i><i></i><i></i><i></i><b></b></div>
+      <div id="snowButtons"><button data-hold="grab">Grab<span>SHIFT</span></button><button data-hold="pop">Jump<span>SPACE</span></button></div>
+    </div>
+    <section id="snowEnd" hidden><h2 id="snowPoints"></h2><small id="snowRecap"></small><div><button id="snowAgain">Ride again</button><button id="snowChange">Change line</button></div></section>
+  </div>
   <div id="cinema" hidden>
     <strong></strong><small></small><button id="cutSkip">Skip <kbd>Enter</kbd></button>
     <div role="status"><b></b><span></span></div><i></i><section id="roll" hidden></section>
@@ -2362,6 +2447,7 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
     <canvas id="routeMap" width="1100" height="950"></canvas>
     <div id="destinations"><strong>DieselR District</strong>
       <div id="districtOptions">
+        <button id="snowMap">Redline Ridge · Ski + Board</button>
         <button id="lightKey">Dusk</button><button id="roofKey">Roof</button>
         <button id="skydiveKey" title="Skydive (S) · Jump straight into the wingsuit">Skydive</button>
         <button id="robotKey" title="Robot patrol (R) · A chase with the transforming truck and bike">Robots</button>
@@ -7037,6 +7123,186 @@ if(typeof module!=='undefined')module.exports=Skydive
 
 </script>
 <script>
+const SnowPark=(()=>{
+const top=558,end=211,road=108,lanes=[42,60,78],names=['Rollers','Rail yard','Big air']
+const colors=['#00dec2','#ffb51b','#ff394f']
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
+function smooth(v){v=clamp(v);return v*v*(3-2*v)}
+function grade(x,y,h){
+if(x<12||x>150||y<300||y>624)return h
+const d=top-y
+const slope=118-.59*clamp(d,0,180)-.59*clamp(d-180,0,30)*(1-clamp((d-180)/60,0,.5))
+const rise=clamp((y-312)/246)
+const drive=rise<.85?118*rise/.925:118-118*(1-rise)**2/(.3*.925)
+const flat=smooth((x-90)/12)
+const crown=slope+(drive-slope)*flat
+const west=1-smooth((30-x)/18)
+const blend=west*(1-smooth((x-120)/30))*(1-smooth((y-588)/36))*smooth((y-300)/36)
+return h+(crown-h)*blend
+}
+const onRoad=(x,y)=>y>255&&y<588&&Math.abs(x-road)<8
+const near=(x,y)=>x>26&&x<118&&y>=332&&y<588||onRoad(x,y)
+const access=(x,y)=>x>=15&&x<=122&&y>=542&&y<=593
+const jumps=[]
+function jump(i,d,h,len,width,dx=0){
+jumps.push({x:lanes[i]+dx,i,d,h,len,width})
+}
+jump(0,30,1.6,6,6)
+jump(0,67,2,7,6,-2)
+jump(0,106,2.2,7,6,2)
+jump(0,145,1.65,6,6,-2)
+jump(0,178,2.1,7,6)
+jump(1,84,2.25,7,6)
+jump(1,165,3.2,9,6)
+jump(2,34,3.5,10,7)
+jump(2,91,4.2,11,7,1)
+jump(2,151,5.1,12,7,-1)
+const rails=[
+{x:60,start:19,end:37,w:2.5,name:'Flat box'},
+{x:59,start:49,end:67,w:.38,name:'Down rail'},
+{x:61,start:122,end:143,w:1.45,name:'Rainbow'}
+]
+const railHeight=(f,d)=>.65+(f===rails[2]?1.4*Math.sin(Math.PI*(d-f.start)/(f.end-f.start)):0)
+function relief(x,d){
+if(d<0||d>210||x<30||x>90)return 0
+const edge=Math.min(x-30,90-x)
+let h=2.5*Math.max(0,1-Math.abs(edge-2)/6)**2*smooth(d/12)*smooth((208-d)/16)
+for(const f of jumps){
+const a=d-f.d
+if(a< -f.len||a>f.len*1.75)continue
+const dx=Math.abs(x-f.x)
+if(dx>=f.width+1)continue
+const ramp=a<=0?(1+a/f.len)**2:1-smooth(a/(1.75*f.len))
+h+=ramp*f.h*smooth((f.width+1-dx)/2.4)
+}
+return h
+}
+const ground=(x,d)=> (typeof module!=='undefined'?require('./district.js'):District).ground(x,top-d)+.12
+const tau=2*Math.PI
+function create(i=0,board=false){
+return {i,board,x:lanes[i],d:0,z:ground(lanes[i],0),v:5,dx:0,vy:0,bank:0,t:0,
+score:0,landed:0,falls:0,spin:0,flip:0,crouch:0,grab:0,air:0,down:0,
+flash:'',timer:0,previous:false,pop:0,jump:0}
+}
+function notify(p,msg,sec=1.15){p.flash=msg;p.timer=sec}
+function flight(p,vy){
+p.air=.001;p.vy=vy;p.crouch=p.pop=p.grabTime=p.grab=0;p.start=p.d;p.offAxis=false
+p.jump++
+p.wasGas=p.forward;p.wasTurn=p.turn
+}
+function trick(p,landing){
+const n=Math.round(p.spin/Math.PI),k=Math.round(p.flip/tau)
+const title=[]
+if(k)title.push((Math.abs(k)>1?'Double ':'')+(p.offAxis?'Cork':k<0?'Backflip':'Frontflip'))
+if(n)title.push(Math.abs(n)*180+'°')
+if(p.grabTime>.12)title.push(p.board?'Indy':'Cross grab')
+if(!landing)return title.join(' · ')||'Air'
+const bad=Math.abs(p.spin-n*Math.PI)>.99||Math.abs(p.flip-k*tau)>1.21
+if(bad){
+p.falls++;p.down=.86;p.v*=.43;p.dx*=.25
+notify(p,'Bail! Let go sooner to level out.',1.5)
+}else{
+const points=Math.round((p.d-p.start)*3)+Math.abs(n)*70+Math.abs(k)*240+
+(p.grabTime>.12?90:0)+(p.offAxis&&k&&n?180:0)
+p.score+=points;p.landed++
+notify(p,(title.join(' · ')||Math.round(p.d-p.start)+' m air')+'   +'+points)
+}
+p.spin=p.flip=p.air=p.grab=p.vy=0;p.squash=1
+}
+function step(p,u,dt){
+if(p.done)return
+p.timer-=dt;p.t+=dt;p.down=Math.max(0,p.down-dt);p.squash=Math.max(0,(p.squash||0)-dt*3.8)
+const turn=p.down?0:(+u.right||0)-(+u.left||0),fwd=p.down?0:(+u.gas||0)-(+u.brake||0)
+p.turn=turn;p.forward=fwd
+const old=p.d
+if(!p.air){
+p.crouch=u.hand?Math.min(1,p.crouch+dt*2.6):Math.max(0,p.crouch-dt*3)
+p.pop=Math.max(0,p.pop-dt)
+if(p.previous&&!u.hand&&!p.down)p.pop=.21
+const speed=p.down?5:fwd<0?6:fwd>0?19:p.board?14.7:15.3
+p.v+=(speed-p.v)*(1-Math.exp(-dt*(fwd<0?4:1.55)))
+const side=(p.board?9:10)*turn
+p.dx+=(side-p.dx)*(1-Math.exp(-dt*(p.board?4.7:6.5)))
+p.bank+=(turn-p.bank)*(1-Math.exp(-dt*7))
+}else{
+if(fwd!==p.wasGas)p.wasGas=0
+if(turn!==p.wasTurn)p.wasTurn=0
+const spin=p.wasTurn?0:turn,flip=p.wasGas?0:fwd
+const settle=(a,unit)=>a+(Math.round(a/unit)*unit-a)*(1-Math.exp(-dt*8))
+p.spin=spin?p.spin+dt*spin*8.65:settle(p.spin,Math.PI)
+p.flip=flip?p.flip+dt*flip*5.98:settle(p.flip,tau)
+if(flip&&spin)p.offAxis=true
+p.grab+=((u.sprint?1:0)-p.grab)*(1-Math.exp(-dt*12))
+if(u.sprint)p.grabTime+=dt
+p.air+=dt;p.vy-=dt*9.81;p.z+=dt*p.vy
+p.dx*=Math.exp(-dt*2)
+p.bank*=Math.exp(-dt*5)
+}
+p.previous=!!u.hand
+p.d+=p.v*dt/Math.sqrt(1+(p.dx/Math.max(p.v,5))**2)
+p.x+=p.dx*dt
+if(p.x<34||p.x>86){p.x=clamp(p.x,34,86);p.dx*=-.4}
+let z=ground(p.x,p.d)
+if(p.air){
+if(p.z<=z&&p.air>.07){p.z=z;trick(p,true)}
+else p.z=Math.max(p.z,z)
+}else{
+const rail=p.rail
+if(rail&&(p.d>=rail.end||p.pop||Math.abs(turn)>.8&&p.d>rail.start+2)){
+p.rail=null;p.score+=Math.round((p.d-rail.start)*9)
+notify(p,rail.name+'   +'+Math.round((p.d-rail.start)*9))
+flight(p,p.pop?1:-.6*p.v)
+}
+if(!p.air&&!p.down&&!p.rail){
+for(const f of rails)if(old<f.start&&p.d>=f.start&&Math.abs(p.x-f.x)<f.w/2+1.55)p.rail=f
+}
+if(p.rail){
+p.x+=(p.rail.x-p.x)*(1-Math.exp(-dt*18));p.dx=0
+p.z=ground(p.x,p.d)+railHeight(p.rail,p.d);p.bank=0
+}else if(!p.air){
+p.z=z
+const lip=jumps.find(f=>old<f.d&&p.d>=f.d&&Math.abs(p.x-f.x)<f.width-.45)
+const ready=p.pop&&jumps.some(f=>f.d>p.d&&f.d-p.d<p.pop*p.v+.22&&Math.abs(p.x-f.x)<f.width)
+if(!p.down&&(lip||p.pop&&!ready)){
+const lift=lip?(lip.h*1.28+4.15)*Math.sqrt(p.v/15)+(p.pop?2.25:0):4+p.crouch*1.5
+flight(p,lift-.56*p.v)
+}
+}
+}
+if(p.d>=end){
+p.done=true;p.dx=p.v=p.spin=p.flip=p.air=p.bank=0;p.z=ground(p.x,p.d)
+}
+}
+function guests(){
+let seed=1+Math.floor(Math.random()*2147483645)
+const random=()=>((seed=seed*16807%2147483647)/2147483647)
+const riders=Array.from({length:9},(_,id)=>{
+const i=id%3,board=random()>.47
+return {p:create(i,board),wait:(id%3)*1.6+Math.floor(id/3)*5.2,dir:random()>.5?1:-1,style:random()}
+})
+function tick(dt){
+for(const a of riders){
+if(a.wait>0){a.wait-=dt;continue}
+const p=a.p
+if(p.done){a.p=create(p.i,random()>.5);a.wait=2+random()*1.8;continue}
+const curve=(p.i===1?.45:2.1)*Math.sin(.102*p.d+6*a.style)
+const turn=clamp((lanes[p.i]+curve-p.x)*.29,-1,1)
+const move=p.air?p.air>.09&&p.air<(p.i===2?1.23:.57)?a.dir:0:turn
+step(p,{left:Math.max(0,-move),right:Math.max(0,move),sprint:p.air>.28,
+gas:p.i===2&&a.style>.32&&p.air>.1&&p.air<1.1},dt)
+}
+}
+for(let n=0;n<840;n++){
+tick(1/60)
+}
+return {riders,tick}
+}
+return {top,end,road,lanes,names,colors,grade,relief,onRoad,near,access,ground,jumps,rails,railHeight,create,step,guests,trick}
+})()
+if(typeof module!=='undefined')module.exports=SnowPark
+
+</script>
+<script>
 const District=(()=>{
 const ridge=typeof module!=='undefined'?require('./ridge.js'):RidgeRun
 const ride=typeof module!=='undefined'?require('./ride.js'):null
@@ -7044,6 +7310,7 @@ const life=typeof module!=='undefined'?require('./traffic.js'):RoadLife
 const deliveryRun=typeof module!=='undefined'?require('./delivery.js'):Delivery
 const strip=typeof module!=='undefined'?require('./drag.js'):DragRace
 const tau=2*Math.PI,clip=(v,a,b)=>Math.max(a,Math.min(b,v))
+const snow=typeof module!=='undefined'?require('./snow.js'):SnowPark
 const limit=650,spacing=6
 function radius(q){return 256+27*Math.sin(3*q)+17*Math.cos(5*q)-12*Math.cos(2*q)}
 function onRing(q,offset=0){
@@ -7355,7 +7622,7 @@ const path=1-ramp((summitDistance(x,y)-10)/26)
 const plateau=90-16*ramp((588-x)/92)
 return height+path*(plateau-height)
 }
-if(Math.abs(x-dance.x)>=20||Math.abs(y-dance.y)>=20)return height
+if(Math.abs(x-dance.x)>=20||Math.abs(y-dance.y)>=20)return snow.grade(x,y,height)
 const blend=ramp((Math.hypot(x-dance.x,y-dance.y)-11)/9)
 return dance.h+(height-dance.h)*blend
 }
@@ -7375,8 +7642,9 @@ function ground(x,y){
 const i=x/spacing+N,j=y/spacing+N,u=Math.floor(i),v=Math.floor(j),k=u+side*v
 if(u<0||v<0||u>=side-1||v>=side-1)return elevation(x,y)
 const a=i-u,b=j-v,h=heights
-return a+b<=1?h[k]*(1-a-b)+h[k+1]*a+h[k+side]*b:
+const base=a+b<=1?h[k]*(1-a-b)+h[k+1]*a+h[k+side]*b:
 h[k+side+1]*(a+b-1)+h[k+side]*(1-a)+h[k+1]*(1-b)
+return x>=30&&x<=90&&y>=348&&y<=558?base+snow.relief(x,snow.top-y):base
 }
 const cliff=(typeof module!=='undefined'?require('./cliff.js'):createCliff)(ground,water,lake)
 const roads=[[-132,0,18,266],[84,0,20,266],[160,0,18,260],[0,-128,332,19],
@@ -7817,13 +8085,13 @@ a.trail=a.dirt&&(x>265&&Math.abs(y-trailY(x))<8||Math.abs(x-348)<7&&y>39&&y<101)
 a.summit=summit.onTrack(x,y,9)
 a.mud=a.summit&&!a.height?bogDepth(x,y):0
 const ridgeRoad=ridge.onRoad(x,y)
-if(a.summit||ridgeRoad)a.trail=true
+if(a.summit||ridgeRoad||snow.onRoad(x,y))a.trail=true
 a.outer=r>100||x>45||x< -65||y>63||y< -82||2*x+7*y>398
 a.ground=ground(x,y)
 const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
 a.slope=Math.atan((ground(x+c*1.5,y+s*1.5)-ground(x-c*1.5,y-s*1.5))/3)
 a.bank=Math.atan((ground(x-s,y+c)-ground(x+s,y-c))*.5)
-a.zone=a.summit?(y> -18?'Summit Camp':'Mud Run'):ridgeRoad?'Ridge Loop':a.strip?'Drag strip':access?'Pit road':shore(x,y)<20?'Marina':r>318?'High country':a.track?'Ring circuit':a.dirt?'Foothills':a.outer?'Motor Row':'DieselR'
+a.zone=snow.near(x,y)?'Redline Ridge':a.summit?(y> -18?'Summit Camp':'Mud Run'):ridgeRoad?'Ridge Loop':a.strip?'Drag strip':access?'Pit road':shore(x,y)<20?'Marina':r>318?'High country':a.track?'Ring circuit':a.dirt?'Foothills':a.outer?'Motor Row':'DieselR'
 }
 function step(w,a,dt){
 const m=w.town
@@ -8085,7 +8353,29 @@ const hosts=[
 'The Order sent a noise complaint. I sampled it. That’s the hi-hat.'
 ]}
 ]
-function nearby(walk,friend,camp){
+const counter={name:'Avery',role:'Quality control',i:9,x:5.7,y:-3.8,pairs:[
+['Holeshot','Avery, why’s there a seat belt in the parts bin?','I got upgraded.'],
+['Slick','I need you to listen for a rattle in the helicopter.','That’s my spoon. I had soup.'],
+['Holeshot','How’d you get here so fast?','Same-day shipping. Neil’s got an account.'],
+['Slick','You put your name on every sandwich in the fridge.','I was signing for the delivery.']
+]}
+const rentals={name:'Avery',role:'Rentals',i:10,x:52,y:581,pairs:[
+['Rentals','How tall are you without the boots?','Depends how hard I land.'],
+['Rentals','Do you want a half-day pass?','How much for just the downhill bit?'],
+['Rentals','You brought your own poles?','Those are dipsticks. Put ’em back.']
+]}
+function visit(m){
+const a=m.walk||m.craft
+if(!a)return null
+const p=a.y>400?rentals:counter
+if(m.cargo&&Math.hypot(m.cargo.x-p.x,m.cargo.y-p.y)<105)return null
+return p
+}
+function nearby(walk,friend,camp,m){
+if(m&&walk&&!(walk.lift>2.25)){
+const p=visit(m)
+if(p&&Math.hypot(walk.x-p.x,walk.y-p.y)<3.2&&Math.abs(walk.x-p.x)<(p===counter?1.32:3.2))return p
+}
 if(camp&&walk?.summit&&!(walk.lift>2.25))
 return hosts.find(p=>Math.hypot(walk.x-camp.x-p.x,walk.y-camp.y-p.y)<3.45)
 
@@ -8099,7 +8389,7 @@ if(!reply)return person.lines[count%n]
 const i=count%(n+1)
 return i===0?reply:person.lines[(eventNames.indexOf(story)+i-1)%n]
 }
-return {hosts,crew,speaker,door,helper,nearby,line,huddle,avery}
+return {hosts,crew,speaker,door,helper,nearby,line,huddle,avery,counter,rentals,visit}
 })()
 if(typeof module!=='undefined')module.exports=Banter
 
@@ -12931,7 +13221,13 @@ line([{x:p.x-r,y:p.y-r},{x:p.x+r,y:p.y+r}],'#50281d',r*.48)
 line([{x:p.x-r,y:p.y+r},{x:p.x+r,y:p.y-r}],'#50281d',r*.48)
 })
 }
-if(m.craft?.id==='heli'){
+if(full||scale<=2||m.craft?.id==='heli'){
+line([{x:108,y:248},{x:108,y:573},{x:36,y:573}],'#a6f5ff',8)
+for(const [i,x] of SnowPark.lanes.entries()){
+line([{x,y:558},{x,y:342}],SnowPark.colors[i],12)
+}
+}
+if(full||m.craft?.id==='heli'||(m.walk||s.car).y>230){
 const p=AverySki.pad,r=Math.max(p.r,(full?17:13)/scale)
 g.save()
 g.beginPath();g.arc(p.x,p.y,r,0,2*Math.PI)
@@ -13017,7 +13313,7 @@ g.restore()
 }
 function drawAtlas(g,full){
 const {width:w,height:h}=g.canvas,m=s.world.town,a=m.craft||m.walk||s.car
-const wide=a.id==='heli'||Math.abs(a.y)>365||a.x< -420
+const wide=full||Math.abs(a.y)>365||a.x< -420
 const k=full?(wide?.64:.99):a.track||a.dirt?.66:1.14
 const x=full?(wide?0:110):a.x,y=full?0:a.y
 g.save();g.setTransform(k,0,0,k,w/2-x*k,h/2-y*k)
@@ -14489,7 +14785,9 @@ if(v==='lot')lot()
 if(v==='room')room()
 key=v+width+','+height
 }
-g=canvas.getContext('2d');g.drawImage(cache,0,0)
+g=canvas.getContext('2d')
+if(s.snow)return drawSnowSlope(g,width,height,s,t)
+g.drawImage(cache,0,0)
 g.save();g.translate(left,top)
 if(s.garage){
 box('#0b1021',-400,-60,1600,432)
@@ -15436,62 +15734,8 @@ cases.push({lid,side,strut})
 }
 let guest
 function passenger(){
-const actor=group(aircraft),hips=group(actor),chest=group(hips),head=group(chest,0,.73,.031)
+const {actor,hips,chest,head,shade,eyes,arms,legs,turn}=makeAvery({T,group,box,ball,cyl,mesh,mat,basic,ink,batch},aircraft)
 actor.name='Stowaway'
-const shade=mesh(actor,new T.CircleGeometry(1,20),new T.MeshBasicMaterial({
-color:0x070a12,transparent:true,opacity:.4,depthWrite:false}),0,0,2.68,.52,.32)
-shade.rotation.x=-Math.PI/2
-const coat=mat(0x454655),piping=mat(0x53545d),pants=mat(0x263043)
-const skin=mat(0xffb18d),hair=mat(0xcabfb4),grey=mat(0x786961),mouth=mat(0x4e2722)
-const eyes=group(head,0,.021,.145)
-ball(hips,pants,0,.015,0,.254,.14,.163)
-ball(chest,coat,0,.278,0,.318,.328,.205)
-for(let i=0;i<5;i++){
-const a=(i-2)/2
-ball(chest,coat,0,.26+a*.111,0,.335-.039*a*a,.095,.222-.044*a*a)
-}
-box(chest,piping,0,.277,.218,.02,.374,.014)
-cyl(chest,skin,0,.563,0,.112,.152)
-cyl(chest,ink,0,.518,0,.192,.094)
-for(const d of [-1,1]){
-box(chest,amber,-.139+d*.031,.396,.187,.071,.012,.02).rotation.z=-d*.38
-box(chest,amber,-.139+d*.031,.37,.188,.071,.012,.02).rotation.z=d*.38
-}
-ball(head,skin,0,0,0,.175,.207,.17)
-ball(head,hair,0,-.02,-.079,.187,.18,.131)
-ball(head,grey,0,-.118,.028,.161,.107,.148)
-ball(head,skin,0,-.082,.043,.165,.106,.142)
-ball(head,mouth,0,-.11,.18,.061,.031,.015)
-ball(head,mat(0xffeddf),0,-.103,.192,.051,.013,.007)
-for(const d of [-1,1]){
-for(let i=0;i<5;i++)ball(head,i===2?grey:hair,d*(.157+.022*Math.cos(i*1.3)),.077-.055*i,-.066,.039,.068,.091)
-ball(head,skin,d*.171,-.005,.016,.036,.058,.034)
-ball(eyes,ink,d*.068,0,.018,.019,.023,.016)
-ball(head,grey,d*.073,.065,.152,.054,.014,.014).rotation.z=-d*.19
-ball(head,hair,d*.134,-.117,.084,.038,.054,.052)
-ball(head,hair,d*.058,-.155,.112,.054,.038,.028)
-ball(head,grey,d*.054,-.069,.182,.067,.031,.029).rotation.z=-d*.16
-ball(head,grey,d*.102,-.106,.147,.026,.071,.03).rotation.z=d*.23
-}
-ball(head,skin,0,-.026,.175,.043,.044,.041)
-batch(head);batch(eyes);batch(chest)
-const arms=[],legs=[],turn=group(hips)
-for(const d of [-1,1]){
-const arm=group(chest,d*.309,.431,0),elbow=group(arm,0,-.298,0)
-ball(arm,coat,0,-.122,0,.12,.238,.132)
-ball(elbow,coat,0,-.096,0,.105,.201,.108)
-cyl(elbow,ink,0,-.236,0,.088,.063)
-ball(elbow,skin,0,-.32,0,.075,.098,.065)
-ball(elbow,skin,-d*.057,-.286,.033,.036,.052,.039)
-batch(elbow)
-const thigh=group(turn,d*.126,0,0),shin=group(thigh,0,-.422,0),boot=group(shin,0,-.422,0)
-ball(thigh,pants,0,-.197,0,.119,.29,.138)
-cyl(shin,pants,0,-.19,0,.109,.45,.092,10)
-ball(boot,ink,0,-.019,.054,.117,.095,.197)
-box(boot,ink,0,-.085,.061,.217,.052,.35)
-batch(boot)
-arms.push({arm,elbow,d});legs.push({thigh,shin,boot,d})
-}
 const blue=basic(0x09d6ff)
 function fitSkis(){
 for(const leg of legs){
@@ -15611,6 +15855,101 @@ strut.scale.y=Math.hypot(dy,dz)
 }
 if((p||rider)&&!guest)guest=passenger()
 if(guest)guest(p,t,motion,rider)
+}
+}
+
+function makeAvery({T,group,box,ball,cyl,mesh,mat,basic,ink,batch},aircraft){
+const amber=basic(0xff8230)
+const actor=group(aircraft),hips=group(actor),chest=group(hips),head=group(chest,0,.73,.031)
+const shade=mesh(actor,new T.CircleGeometry(1,20),new T.MeshBasicMaterial({
+color:0x070a12,transparent:true,opacity:.4,depthWrite:false}),0,0,2.68,.52,.32)
+shade.rotation.x=-Math.PI/2
+const coat=mat(0x454655),piping=mat(0x53545d),pants=mat(0x263043)
+const skin=mat(0xffb18d),hair=mat(0xcabfb4),grey=mat(0x786961),mouth=mat(0x4e2722)
+const eyes=group(head,0,.021,.145)
+ball(hips,pants,0,.015,0,.254,.14,.163)
+ball(chest,coat,0,.278,0,.318,.328,.205)
+for(let i=0;i<5;i++){
+const a=(i-2)/2
+ball(chest,coat,0,.26+a*.111,0,.335-.039*a*a,.095,.222-.044*a*a)
+}
+box(chest,piping,0,.277,.218,.02,.374,.014)
+cyl(chest,skin,0,.563,0,.112,.152)
+cyl(chest,ink,0,.518,0,.192,.094)
+for(const d of [-1,1]){
+box(chest,amber,-.139+d*.031,.396,.187,.071,.012,.02).rotation.z=-d*.38
+box(chest,amber,-.139+d*.031,.37,.188,.071,.012,.02).rotation.z=d*.38
+}
+ball(head,skin,0,0,0,.175,.207,.17)
+ball(head,hair,0,-.02,-.079,.187,.18,.131)
+ball(head,grey,0,-.118,.028,.161,.107,.148)
+ball(head,skin,0,-.082,.043,.165,.106,.142)
+ball(head,mouth,0,-.11,.18,.061,.031,.015)
+ball(head,mat(0xffeddf),0,-.103,.192,.051,.013,.007)
+for(const d of [-1,1]){
+for(let i=0;i<5;i++)ball(head,i===2?grey:hair,d*(.157+.022*Math.cos(i*1.3)),.077-.055*i,-.066,.039,.068,.091)
+ball(head,skin,d*.171,-.005,.016,.036,.058,.034)
+ball(eyes,ink,d*.068,0,.018,.019,.023,.016)
+ball(head,grey,d*.073,.065,.152,.054,.014,.014).rotation.z=-d*.19
+ball(head,hair,d*.134,-.117,.084,.038,.054,.052)
+ball(head,hair,d*.058,-.155,.112,.054,.038,.028)
+ball(head,grey,d*.054,-.069,.182,.067,.031,.029).rotation.z=-d*.16
+ball(head,grey,d*.102,-.106,.147,.026,.071,.03).rotation.z=d*.23
+}
+ball(head,skin,0,-.026,.175,.043,.044,.041)
+batch(head);batch(eyes);batch(chest)
+const arms=[],legs=[],turn=group(hips)
+for(const d of [-1,1]){
+const arm=group(chest,d*.309,.431,0),elbow=group(arm,0,-.298,0)
+ball(arm,coat,0,-.122,0,.12,.238,.132)
+ball(elbow,coat,0,-.096,0,.105,.201,.108)
+cyl(elbow,ink,0,-.236,0,.088,.063)
+ball(elbow,skin,0,-.32,0,.075,.098,.065)
+ball(elbow,skin,-d*.057,-.286,.033,.036,.052,.039)
+batch(elbow)
+const thigh=group(turn,d*.126,0,0),shin=group(thigh,0,-.422,0),boot=group(shin,0,-.422,0)
+ball(thigh,pants,0,-.197,0,.119,.29,.138)
+cyl(shin,pants,0,-.19,0,.109,.45,.092,10)
+ball(boot,ink,0,-.019,.054,.117,.095,.197)
+box(boot,ink,0,-.085,.061,.217,.052,.35)
+batch(boot)
+arms.push({arm,elbow,d});legs.push({thigh,shin,boot,d})
+}
+return {actor,hips,chest,head,shade,eyes,arms,legs,turn}
+}
+function createAveryVisits(kit){
+const {T,lot,mesh,plane,texture}=kit
+let model,tag
+return (s,t,cam)=>{
+const m=s.world.town,p=Banter.visit(m),a=m.walk||m.craft||s.car
+const visible=p&&!s.snow&&Math.hypot(a.x-p.x,a.y-p.y)<(p===Banter.counter?20:44)
+if(model)model.actor.visible=!!visible
+if(!visible)return
+if(!model){
+model=makeAvery(kit,lot)
+model.actor.name='Avery visiting'
+model.hips.position.y=.96
+model.shade.position.set(0,.054,0)
+const map=texture(256,64,g=>{
+g.fillStyle='#132135';g.fillRect(0,0,256,64);g.fillStyle='#ffd480'
+g.font='italic 900 49px Arial';g.textAlign='center';g.fillText('AVERY',128,51)
+})
+tag=mesh(model.actor,plane,new T.MeshBasicMaterial({map}),0,2.15,0,1.06,.265)
+}
+const {actor,chest,head,arms,eyes}=model
+const close=m.walk&&District.distance(a,p)<4,talking=m.dialog?.person===p
+actor.position.set(p.x,District.ground(p.x,p.y)+.025,p.y)
+actor.rotation.y=close?Math.atan2(a.x-p.x,a.y-p.y):p===Banter.counter?-1.12:Math.PI
+tag.visible=!!close
+if(close)tag.quaternion.copy(actor.quaternion).invert().multiply(cam.quaternion)
+const laugh=talking?Math.sin(14*t):Math.sin(2*t)*.18
+chest.rotation.x=.055*laugh
+head.rotation.set(-.05-.14*laugh,.28*Math.sin(t*1.8),-.07)
+eyes.scale.y=Math.min(1,Math.abs(t%4-2)*12)
+arms[0].arm.rotation.z=-.29
+arms[0].elbow.rotation.x=-.54
+arms[1].arm.rotation.z=close?.85+.29*Math.sin(t*5):.27
+arms[1].elbow.rotation.x=close?-1.94:-.31
 }
 }
 
@@ -21420,7 +21759,7 @@ function drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batc
     if(Math.hypot(x,z)-D.radius(Math.atan2(z,x))<21)return
     const u=x/D.spacing+D.N,v=z/D.spacing+D.N
     const size=3.2+random()*8
-    if(D.recoveryClearing(x,z)||Grizzly.clearing(x,z))return // Preserve the other groves.
+    if(D.recoveryClearing(x,z)||Grizzly.clearing(x,z)||SnowPark.near(x,z)||x>12&&x<120&&z>548&&z<593)return // Preserve the other groves.
     patchAt(u,v).trees.push({x,y,z,size})
     for(let j=Math.floor(v);j<=Math.ceil(v);j++)for(let i=Math.floor(u);i<=Math.ceil(u);i++){
       const shade=1-(1-Math.abs(i-u))*(1-Math.abs(j-v))*.071*size
@@ -32871,6 +33210,411 @@ function createWeatherView({T,renderer,scene,lot,V,texture,warm,cool,ambient,asp
 
 </script>
 <script>
+function createSnowView({T,V,lot,group,mesh,box,cyl,ball,beam,basic,mat,ink,steel,bright,texture,plane,batch}){
+const S=SnowPark,D=District,root=group(lot),fixed=group(root),signs=group(root)
+root.name='Redline terrain park'
+const white=basic(0xf5fcff),coal=basic(0x14213a),orange=basic(0xff5028)
+const dyes=S.colors.map(c=>basic(c)),blue=basic(0x33689c)
+const h=(x,z)=>D.ground(x,z),height=(x,d)=>S.ground(x,d)
+function surface(x0,x1,y0,y1,sx,sy,map,shade){
+const pos=[],uv=[],idx=[],rgb=[],n=(x1-x0)/sx,m=(y1-y0)/sy
+for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+const x=x0+sx*i,y=y1-j*sy,k=pos.length/3
+pos.push(x,h(x,y)+.079,y);uv.push(i/n,1-j/m)
+if(i&&j)idx.push(k-n-2,k-n-1,k,k-n-2,k,k-1)
+const r=shade?shade(x,y):1
+rgb.push(r,r,r)
+}
+const geo=new T.BufferGeometry()
+for(const [key,array,size] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])
+geo.setAttribute(key,new T.Float32BufferAttribute(array,size))
+geo.setIndex(idx)
+mesh(root,geo,new T.MeshBasicMaterial({map,vertexColors:true}),0,0,0)
+}
+const groom=texture(1024,4096,(g,w,l)=>{
+g.scale(w/60,l/228);g.translate(-30,6)
+g.fillStyle='#d1e6f7';g.fillRect(30,-6,60,228)
+for(let x=30;x<91;x+=.23){
+g.fillStyle='#ffffff44';g.fillRect(x,-6,.071,228)
+g.fillStyle='#658bab25';g.fillRect(x+.072,-6,.05,228)
+}
+for(let i=0;i<22;i++){
+g.strokeStyle='#5068aa21';g.lineWidth=.087
+for(const off of [0,.33]){
+g.beginPath()
+for(let d=-6;d<222;d++)g.lineTo(34+2.37*i+Math.sin(i*12+d*.113)*2.25+off,d)
+g.stroke()
+}
+}
+for(const [i,x] of S.lanes.entries()){
+const c=S.colors[i]
+for(const dir of [-1,1]){
+g.fillStyle=c;g.fillRect(x+dir*8.65,-5,.19,214)
+g.fillStyle='#004067'
+for(let d=1;d<208;d+=4)g.fillRect(x+dir*8.4,d,.13,2)
+}
+g.save();g.translate(x,7);g.scale(1,1.3);g.fillStyle='#193950'
+g.textAlign='center';g.font='italic 900 2.3px Arial'
+g.fillText(S.names[i].toUpperCase(),0,0,12)
+g.restore()
+}
+for(const f of S.jumps){
+const w=f.width-1.3
+g.fillStyle='#0b7fb7';g.fillRect(f.x-w,f.d-.27,2*w,.45)
+for(const side of [-1,1]){
+g.fillRect(f.x+side*w-.12,f.d-f.len,.24,f.len)
+g.fillStyle=S.colors[f.i];g.fillRect(f.x+side*w-.58,f.d-2,1.16,2)
+g.fillStyle='#0b7fb7'
+}
+for(const n of [0,1,2]){
+const d=f.d-f.len+n*1.08
+g.beginPath();g.moveTo(f.x-1.55,d);g.lineTo(f.x,d-.77);g.lineTo(f.x+1.55,d)
+g.lineWidth=.34;g.strokeStyle='#226795';g.stroke()
+}
+for(let n=0;n<4;n++)for(const side of [-1,1])
+g.fillRect(f.x+side*(w-.8)-.62,f.d+f.len*1.6+2*n,1.24,.2)
+}
+for(let i=0;i<60;i++)for(let j=0;j<2;j++){
+g.fillStyle=(i+j)%2?'#223251':'#fafbff';g.fillRect(30+i,209+j,1,1)
+}
+})
+surface(30,90,336,564,1,.5,groom,(x,y)=>{
+const d=S.top-y,a=S.relief(x,d)
+const slope=(S.relief(x,d+.25)-S.relief(x,d-.25))*2
+const lateral=S.relief(x+.5,d)-S.relief(x-.5,d)
+const side=Math.min(x-30,90-x)
+return Math.min(1.21,Math.max(.35,.86+.04*Math.cos(.18*d+.26*x)+.047*a+.54*slope+.26*lateral-.37*Math.exp(-side*.43)))
+})
+const road=texture(256,2048,(g,w,l)=>{
+g.fillStyle='#273446';g.fillRect(0,0,w,l)
+for(let i=0;i<15;i++){
+g.fillStyle='#8794a814';g.fillRect(10+i*16,0,7,l)
+}
+g.fillStyle='#e1edec'
+for(const side of [11,w-14])g.fillRect(side,0,3,l)
+for(let i=0;i<l;i+=53){
+g.fillStyle='#fdba38';g.fillRect(126,i,4,29)
+if(i%212===0)for(const side of [65,191]){
+g.strokeStyle='#93d7ec';g.lineWidth=7;g.beginPath()
+g.moveTo(side-19,i);g.lineTo(side,i+12);g.lineTo(side+19,i);g.stroke()
+}
+}
+})
+surface(102,114,264,564,6,6,road)
+const parking=texture(1024,256,(g,w,l)=>{
+g.fillStyle='#495d72';g.fillRect(0,0,w,l)
+g.fillStyle='#e5eff4'
+for(let i=0;i<=13;i++)g.fillRect(i*54,3,3,82)
+g.fillStyle='#ffcb4a';g.font='italic 900 44px Arial';g.fillText('P   /   REDLINE RIDGE',36,182)
+g.font='900 31px Arial';g.fillText('SKI   +   BOARD',760,179)
+})
+surface(36,120,564,588,6,6,parking)
+function flag(x,z,txt,c,w=5,y=3){
+const map=texture(512,112,g=>{
+g.fillStyle='#0d1729';g.fillRect(0,0,512,112);g.fillStyle=c;g.fillRect(0,97,512,15)
+g.font='italic 900 68px Arial';g.textAlign='center';g.fillText(txt,256,74,480)
+})
+const face=new T.MeshBasicMaterial({map})
+for(const a of [0,Math.PI]){
+const board=mesh(signs,plane,face,x,h(x,z)+y,z,w,w*.219)
+board.rotation.y=a
+}
+for(const side of [-1,1])box(fixed,coal,x+side*w*.46,h(x,z)+y*.5,z,.12,y,.12)
+}
+flag(108,267,'▲  SKI PARK','#7ffcee',16,6.8)
+flag(108,554,'P   /   SUMMIT','#ffdb67',16,6.8)
+for(let z=273;z<553;z+=12)for(const x of [101,115]){
+box(fixed,coal,x,h(x,z)+.73,z,.18,1.63,.18)
+box(fixed,x===101?dyes[1]:white,x,h(x,z)+1.4,z,.2,.42,.2)
+}
+for(const [i,x] of S.lanes.entries()){
+flag(x,556,'0'+(i+1)+'   '+S.names[i].toUpperCase(),S.colors[i],14,5.8)
+flag(x,346,'DIESEL R    /    FINISH',S.colors[i],15,6.3)
+for(const d of [2,212])for(const side of [-1,1]){
+const u=x+side*(d===2?6.44:6.9)
+box(fixed,dyes[i],u,height(u,d)+1.04,S.top-d,.65,2.14,.65)
+box(fixed,white,u,height(u,d)+1.65,S.top-d,.67,.28,.67)
+}
+}
+for(const f of S.jumps)for(const side of [-1,1]){
+const x=f.x+side*(f.width-.37),z=S.top-f.d
+const top=h(x,z)+3.65
+box(fixed,ink,x,top-2,z,.08,4,.08)
+box(fixed,dyes[f.i],x+.48*side,top-.84,z,1,1.68,.048).rotation.y=side*.55
+box(fixed,white,x+.48*side,top-.43,z,1.03,.2,.07).rotation.y=side*.55
+}
+function ledge(x,d1,d2,h1,h2,width,depth,color){
+const size=Math.hypot(d2-d1,h2-h1)
+box(fixed,color,x,(h1+h2)/2-depth/2,S.top-(d1+d2)/2,width,depth,size+.015).rotation.x=Math.atan2(h2-h1,d2-d1)
+}
+for(const r of S.rails){
+const y=d=>height(r.x,d)+S.railHeight(r,d)
+for(let d=r.start;d<r.end;d++){
+ledge(r.x,d,d+1,y(d),y(d+1),r.w,.24,coal)
+for(const dir of [-1,1])ledge(r.x+dir*(r.w*.5-.06),d,d+1,y(d)+.018,y(d+1)+.018,.13,.16,dyes[1])
+if((d-r.start)%3===0){
+const b=height(r.x,d)
+box(fixed,orange,r.x,(y(d)+b)*.5-.12,S.top-d,.2,y(d)-b,.25)
+}
+}
+}
+for(const x of [32,88]){
+for(let d=0;d<210;d+=6){
+const y=height(x,d),z=S.top-d
+box(fixed,coal,x,y+.87,z,.09,1.79,.09)
+for(const k of [1.42,.72])ledge(x,d,d+6,y+k,height(x,d+6)+k,.082,k>1?.15:.37,k>1?white:orange)
+if(d%42===12){
+const a=x+(x<60?-3:3)
+box(fixed,coal,a,y+3.2,z,.2,10,.2)
+box(fixed,coal,a,y+8,z,2.98,.98,.52)
+for(const side of [-1,1])box(fixed,white,a+.72*side,y+8,z,1.31,.67,.62)
+}
+}
+}
+const cable=d=>height(96,d)+12
+for(let d=0;d<=216;d+=36){
+const y=cable(d)
+box(fixed,steel,96,y-6.2,S.top-d,.57,13,.57)
+box(fixed,ink,96,y,S.top-d,6,.4,.42)
+for(const x of [93.6,98.4])if(d<216)ledge(x,d,d+36,y,cable(d+36),.11,.12,coal)
+}
+const chairs=Array.from({length:16},(_,i)=>{
+const c=group(root)
+box(c,coal,0,-1.3,0,.094,2.6,.094)
+box(c,orange,0,-2.81,0,2.55,.22,.94)
+box(c,coal,0,-2.28,.4,2.51,.72,.14)
+for(const x of [-1.2,1.2])box(c,steel,x,-2.06,0,.075,1.5,.083)
+batch(c);return c
+})
+const hut=h(61,586)
+box(fixed,coal,61,hut+2.1,587,15,4.4,5)
+box(fixed,white,61,hut+4.4,587,16,.32,6)
+const timber=mat(0x965132)
+for(let i=-5;i<=5;i++){
+box(fixed,timber,61+i*1.3,hut+2,584.39,.14,4.2,.17)
+box(fixed,dyes[(i+6)%3],61+i*.7,hut+1,582.5,.32,1.95,.12).rotation.z=.15
+}
+box(fixed,dyes[1],61,hut+2.25,584.28,12,1.4,.09)
+flag(61,583.9,'RENTALS','#fff9cd',7,3.58)
+const edgeSnow=texture(64,256,(g,w,l)=>{
+const grad=g.createLinearGradient(0,0,w,0)
+grad.addColorStop(0,'#536176');grad.addColorStop(1,'#b3cde2')
+g.fillStyle=grad;g.fillRect(0,0,w,l)
+})
+surface(24,30,336,546,1,1,edgeSnow)
+surface(90,102,336,564,1,1,edgeSnow,(x,y)=>1.5-(x-90)*.095)
+const pine=basic(0x1a3f50),frost=basic(0x94bfd5)
+for(let i=0;i<51;i++){
+const x=i%2?116.7+5*Math.sin(i*7)**2:19+7*Math.cos(i*3.7)
+const z=336+i*3.91
+if(x<30&&z>482)continue
+const y=h(x,z),size=3.5+3*Math.sin(5*i)**2
+cyl(fixed,coal,x,y+size*.24,z,.13,size*.58,.21,6)
+for(let j=0;j<3;j++){
+const r=size*(.277-.045*j),base=y+size*(.46+.21*j)
+cyl(fixed,pine,x,base,z,.01,size*.49,r,7)
+cyl(fixed,frost,x,base+size*.06,z,.01,size*.43,r*.88,7)
+}
+}
+batch(fixed)
+const jackets=[0xff562b,0x10d5bd,0xfbae1a,0xfc3a71,0x9283ff,0x298bff,0x99f942]
+const shadow=new T.MeshBasicMaterial({color:0x112646,opacity:.4,transparent:true,depthWrite:false})
+const bib=texture(128,128,g=>{
+g.fillStyle='#102039';g.fillRect(0,0,128,128);g.fillStyle='#fff'
+g.textAlign='center';g.font='italic 1000 24px Arial';g.fillText('DIESEL R',64,28,119)
+g.font='italic 1000 96px Arial';g.fillText('01',63,111)
+})
+function skier(id){
+const suit=basic(jackets[id%jackets.length]),r=group(root),feet=group(r)
+const body=group(feet),head=group(body,0,.73,0)
+const shade=mesh(root,new T.CircleGeometry(1,14),shadow,0,0,0,.49,1.02)
+const hands=[],legs=[],skis=group(feet),deck=group(feet)
+box(body,suit,0,.25,0,.55,.62,.36)
+box(body,coal,0,.035,0,.565,.15,.37)
+box(body,white,0,.41,0,.574,.08,.38)
+ball(head,coal,0,0,0,.25,.256,.24)
+box(head,dyes[id%3],0,-.002,-.127,.47,.145,.26)
+if(!id){
+mesh(body,plane,new T.MeshBasicMaterial({map:bib}),0,.295,.2,.395,.395)
+box(head,white,0,.065,.197,.078,.195,.07)
+ball(body,coal,0,.54,.062,.31,.133,.226)
+}
+for(const side of [-1,1]){
+const arm=group(body,side*.326,.437,0),hand=group(arm,0,-.33,0)
+box(arm,suit,0,-.164,0,.174,.35,.204)
+box(hand,suit,0,-.133,0,.155,.29,.18)
+box(hand,coal,0,-.32,0,.17,.16,.19)
+const thigh=group(feet),shin=group(thigh,0,-.405,0),boot=group(shin,0,-.405,0)
+box(thigh,coal,0,-.199,0,.2,.44,.244)
+box(shin,ink,0,-.187,0,.176,.45,.206)
+box(boot,coal,0,-.02,-.052,.18,.185,.34)
+box(boot,suit,0,.034,0,.184,.044,.25)
+hands.push({arm,hand,side});legs.push({thigh,shin,boot,side})
+const ski=group(skis,side*.175,0,0)
+box(ski,coal,0,.03,0,.155,.06,1.73)
+box(ski,suit,0,.065,0,.151,.025,1.72)
+for(const d of [-1,1]){
+box(ski,white,0,.08,d*.74,.158,.025,.13)
+box(ski,suit,0,.09,d*.924,.154,.06,.186).rotation.x=-d*.55
+}
+batch(ski)
+box(deck,suit,0,.055,side*.796,.39,.069,.184).rotation.x=-side*.46
+box(deck,white,0,.064,side*.6,.391,.024,.073)
+box(deck,dyes[1],0,-.012,side*.536,.37,.01,.146)
+}
+box(deck,ink,0,.025,0,.39,.066,1.48)
+box(deck,suit,0,.06,0,.39,.01,.8)
+batch(deck);batch(head);batch(body)
+return (p,visible)=>{
+r.visible=shade.visible=visible
+if(!visible)return
+const y=S.top-p.d,a=p.air,g=p.grab,b=p.board
+const bend=.39+p.crouch*.48+g*.58+(p.squash||0)*.59+Math.abs(p.bank)*.15
+const centre=.18+.81*Math.cos(bend)
+const slope=Math.atan((height(p.x,p.d+.44)-height(p.x,p.d-.44))/.88)
+const pitch=a?Math.atan2(p.vy,p.v):slope
+const bail=Math.min(1,p.down*5)
+const facing=-Math.atan2(p.dx,p.v||1)
+r.position.set(p.x,p.z+centre-bail*.46,y)
+r.rotation.set(pitch*.84-p.flip,facing+p.spin,-p.bank*.24+(p.offAxis&&a?.45*Math.sin(p.flip/2):0)+bail*1.47,'YXZ')
+feet.position.y=-centre
+feet.position.z=centre*Math.sin(-pitch*.84)
+feet.position.y=-centre*Math.cos(pitch*.84)
+shade.position.set(p.x,height(p.x,p.d)-.01,y)
+shade.rotation.x=-Math.PI/2+slope
+skis.visible=!b;deck.visible=b
+feet.rotation.y=p.rail?1.37:0
+body.position.y=centre
+body.rotation.set(-bend*.65,b?-.89:.09*p.bank,-.14*p.bank,'YXZ')
+head.rotation.y=b?.77:0
+for(const {arm,hand,side} of hands){
+arm.rotation.set(.26+g*.48,.25*side,side*(.25+(b?.52:0)+.62*!!a-.32*p.crouch-1.01*g))
+hand.rotation.x=.46+g*.81
+}
+for(const {thigh,shin,boot,side} of legs){
+thigh.position.set(b?0:.175*side,centre,b?side*.294:0)
+thigh.rotation.x=bend;shin.rotation.x=-2*bend
+boot.rotation.set(bend,b?-1.23:0,0)
+skis.children[side>0?1:0].rotation.y=g*.51*side
+}
+}
+}
+const hero=skier(0)
+let guests,previous=0
+const snow=Array.from({length:22},()=>box(root,white,0,0,0,.075,.067,.097))
+return (s,cam,aspect,t)=>{
+const p=s.snow?.rider
+function signCull(){for(const sign of signs.children){
+const pos=sign.position
+sign.visible=Math.abs(cam.position.z-pos.z)>10||Math.abs(cam.position.x-pos.x)>9||Math.abs(cam.position.y-pos.y)>8
+}}
+const near=!!p||Math.hypot(cam.position.x-60,cam.position.z-462)<345
+if(near&&!guests){
+guests=S.guests()
+guests.riders.forEach((a,i)=>a.pose=skier(i+1))
+}
+if(guests){
+const dt=Math.min(.15,Math.max(0,t-previous))
+if(near)for(let n=0;n<Math.ceil(dt*60);n++)guests.tick(dt/Math.ceil(dt*60))
+for(const a of guests.riders){
+const dist=p?Math.hypot(a.p.x-p.x,a.p.d-p.d):Math.hypot(cam.position.x-a.p.x,cam.position.z-S.top+a.p.d)
+a.pose(a.p,near&&a.wait<=0&&dist<165&&(!p||dist>2.3))
+}
+}
+previous=t
+for(const [i,c] of chairs.entries()){
+const v=(i*27+t*4)%432,d=Math.min(v,432-v),u=Math.floor(d/36)*36
+const y=cable(u)+(cable(u+36)-cable(u))*(d-u)/36
+c.position.set(v>216?93.6:98.4,y,S.top-d);c.rotation.y=v>216?Math.PI:0
+}
+hero(p,!!p)
+for(const [i,o] of snow.entries()){
+o.visible=!!p&&!p.air&&!p.done&&(Math.abs(p.bank)>.2||p.squash>.05||p.down>0)
+if(!o.visible)continue
+const f=(t*2.5+i*.327)%1,side=i%2?1:-1
+o.position.set(p.x+side*(.18+f*1.44),p.z+.14+Math.sin(f*Math.PI)*.46+f*1.38,S.top-p.d+f*2.47)
+o.rotation.x=t*8+i
+}
+if(!p){signCull();return}
+const overview=s.snow.pick
+if(overview){
+const portrait=aspect<1
+cam.fov=portrait?67:50
+if(portrait){
+cam.position.set(68,199,574)
+cam.lookAt(60,64,509)
+cam.setViewOffset(1000*aspect,1000,0,216,1000*aspect,1000)
+}else{
+cam.position.set(115,198,576)
+cam.lookAt(60,74,482)
+if(aspect>=1.44)cam.setViewOffset(1000*aspect,1000,212*aspect,0,1000*aspect,1000)
+}
+}else{
+const y=S.top-p.d,back=aspect<1?7.5:6.2
+const z=height(p.x,p.d),rise=Math.max(0,p.z-z)
+cam.fov=aspect<1?69:55
+const offset=Math.max(0,1-Math.abs(p.x-60)/11)*2.35
+cam.position.set(p.x-p.dx*.17+offset,Math.max(h(p.x,y+back)+1.56,z+5.68+rise*.83),y+back)
+cam.lookAt(p.x+p.dx*.15,z+rise*.69-.79,y-5.12)
+}
+signCull()
+}
+}
+
+function drawSnowSlope(g,w,h,s,t){
+const P=SnowPark,p=s.snow.rider
+if(!s.snow.guests)s.snow.guests=P.guests()
+const dt=Math.max(0,Math.min(.15,t-(s.snow.last||t)))
+s.snow.last=t
+for(let i=0;i<Math.ceil(dt*60);i++)s.snow.guests.tick(dt/Math.ceil(dt*60))
+const x0=s.snow.pick?60:p.x,scale=Math.min(w/22,h/15)
+const mag=d=>scale/(1+Math.max(-.5,(d-p.d)/19))
+const X=(x,d)=>w/2+(x-x0)*mag(d)
+const Y=(d,z=0)=>h*.17+(.53*h-z*scale)*mag(d)/scale
+g.fillStyle='#30435e';g.fillRect(0,0,w,h)
+function panel(x,d,width,l,c,z=0,rise=0){
+g.fillStyle=c;g.beginPath()
+g.moveTo(X(x-width/2,d),Y(d,z))
+g.lineTo(X(x+width/2,d),Y(d,z))
+g.lineTo(X(x+width/2,d+l),Y(d+l,z+rise))
+g.lineTo(X(x-width/2,d+l),Y(d+l,z+rise))
+g.fill()
+}
+for(const [i,x] of P.lanes.entries()){
+panel(x,p.d-9,18,260,'#e0f2ff')
+for(const k of [-1,1])panel(x+8.8*k,p.d-9,.32,260,P.colors[i])
+}
+for(const f of P.jumps)if(f.d>=p.d-4){
+panel(f.x,f.d-f.len,f.width*2,f.len,'#93c4e7',0,f.h)
+panel(f.x,f.d,f.width*2,.4,P.colors[f.i],f.h)
+}
+for(const r of P.rails)if(r.end>p.d-4){
+panel(r.x,r.start,r.w+.28,r.end-r.start,'#18203e',.65)
+panel(r.x,r.start,.23,r.end-r.start,'#ffab00',.65)
+}
+if(p.d>100)panel(60,210,60,.87,'#152e53')
+function draw(a,hero){
+if(!hero&&(a.d<p.d-4||a.d>p.d+110))return
+const x=X(a.x,a.d),y=Y(a.d,a.z-P.ground(a.x,a.d)+P.relief(a.x,a.d))
+g.save();g.translate(x,y);g.scale(mag(a.d),mag(a.d))
+g.rotate(a.flip+a.bank*.34+a.down)
+g.fillStyle='#162039'
+g.save();g.rotate(a.spin);g.fillRect(-.38,-.21,.76,.2)
+if(a.board)g.fillRect(-.22,-.4,.44,.96)
+else for(const k of [-1,1])g.fillRect(.22*k-.067,-.55,.134,1.2)
+g.restore()
+g.fillRect(-.24,-1,.48,1)
+g.fillStyle=hero?'#ff421e':P.colors[(a.i+1)%3]
+g.fillRect(-.37,-1.59,.74,.85);g.fillRect(-.8,-1.47,1.6,.17)
+g.fillStyle='#1d2746';g.beginPath();g.arc(0,-1.76,.31,0,7);g.fill()
+g.restore()
+}
+for(const a of s.snow.guests.riders)if(a.wait<=0)draw(a.p,false)
+if(!s.snow.pick)draw(p,true)
+}
+
+</script>
+<script>
 function createShowroom(canvas) {
 const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),up=V(0,1,0)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
@@ -33453,6 +34197,8 @@ let swimView
 const showSkydive=createSkydiveView({T,lot,V,group,box,mesh,beam,mat,basic,ink,steel,texture,walker})
 const showPatrol=createPatrolView({walker,T,lot,V,group,mesh,box,ball,cyl,mat,basic,batch,texture,ink,steel,chrome,glass,glow,pool,plane,crew,env})
 const showDelivery=createDeliveryView({T,lot,group,box,mesh,plane,cyl,mat,batch,texture,ink,glass,chrome,steel,bright,red,yellow,rubber,pool,glow})
+const visitAvery=createAveryVisits({T,lot,group,box,ball,cyl,mesh,mat,basic,ink,batch,plane,texture})
+const snowView=createSnowView({T,V,lot,group,mesh,box,cyl,ball,beam,basic,mat,ink,steel,bright,texture,plane,batch})
 const townView=drawDistrict({crew,T,lot,V,group,mesh,plane,box,cyl,beam,mat,basic,batch,texture,ink,steel,bright,yellow,red,glass,glow,pool})
 const stripView=createDragStrip({T,lot,V,group,mesh,box,ball,beam,mat,basic,batch,texture,plane,ink,steel,bright,yellow,red,ice,glow,pool,sign})
 const district=group(lot),asphalt=pavement.clone()
@@ -34167,6 +34913,7 @@ truck.wheels.forEach(w=>w.rotation.z=f.drop?0:k*28)
 }
 tailFire(activeBody||truck.body,driving?chosen:null,t)
 nightView(s,t,cam,lot.visible,streetFog)
+if(lot.visible){snowView(s,cam,aspect,t);visitAvery(s,t,cam)}
 weather(s,t,dt,cam,lot.visible&&!s.hunt)
 const high=lot.visible?T.MathUtils.smoothstep(cam.position.y,160,1000):0
 streetFog.density=.00163-.00123*high
@@ -36489,6 +37236,109 @@ jobPanel.classList.toggle('won',!!q.won)
 
 </script>
 <script>
+function createSnowControls(s){
+const P=SnowPark,launch=$('snowEnter'),panel=$('snowHud'),menu=$('snowPick')
+const keys={a:'left',arrowleft:'left',d:'right',arrowright:'right',w:'gas',arrowup:'gas',s:'brake',arrowdown:'brake',' ':'hand',shift:'sprint'}
+function eligible(){
+const m=s.world?.town
+return s.mode==='lot'&&m&&!s.hunt&&!s.garage&&!s.campaign?.active&&!m.arrival&&!m.tow&&!m.race&&
+!m.patrol.ticket&&!m.patrol.fight&&!m.dance&&!s.car.airborne&&s.air.shot<0&&!m.walk?.sky
+}
+function nearby(){
+if(!eligible()||menuOpen())return false
+const m=s.world.town,a=m.craft||m.walk||s.car
+if(m.craft&&(!m.craft.grounded||m.craft.cargoShot&&m.cargo&&m.time-m.cargo.at<4.7))return false
+if(m.skiRun?.watch&&AverySki.available(m))return false
+return P.access(a.x,a.y)
+}
+let line=0,board=true,personal=0
+function choose(i,b){
+line=(i+3)%3;board=b
+panel.style.setProperty('--line',P.colors[line])
+for(const [j,button] of all('#snowLines button').entries())button.setAttribute('aria-pressed',String(j===line))
+$('snowBoard').setAttribute('aria-pressed',String(b))
+$('snowSkis').setAttribute('aria-pressed',String(!b))
+$('snowStart').textContent='Drop in  /  '+P.names[line]
+$('snowAbout').textContent=['Five small jumps. Start here to practise spinning.','Ride straight onto boxes and rails. Jump to pop off.','Three big kickers. Combine spin and flip for a cork.'][line]
+}
+function open(){
+if(!s.snow&&!eligible())return
+if(s.atlas)closeMap()
+if(document.pointerLockElement)document.exitPointerLock()
+clearHeld();wake();say('')
+s.snow={pick:true,rider:P.create(line,board)}
+panel.hidden=menu.hidden=false;launch.hidden=true
+$('snowRide').hidden=$('snowEnd').hidden=true
+document.body.classList.add('snowing')
+choose(line,board)
+}
+function ride(){
+clearHeld()
+s.snow={pick:false,rider:P.create(line,board)}
+$('snowRide').hidden=false;menu.hidden=$('snowEnd').hidden=true
+engine.beep(320,770,.14)
+show()
+}
+function leave(){
+clearHeld();s.snow=null;panel.hidden=true
+document.body.classList.remove('snowing')
+lotControls()
+}
+$('snowMap').onclick=launch.onclick=open
+$('snowExit').onclick=leave
+$('snowSelect').onclick=$('snowChange').onclick=open
+$('snowStart').onclick=$('snowAgain').onclick=$('snowReset').onclick=ride
+$('snowSkis').onclick=()=>choose(line,false)
+$('snowBoard').onclick=()=>choose(line,true)
+all('#snowLines button').forEach((b,i)=>b.onclick=()=>choose(i,board))
+function key(e){
+const k=e.key.toLowerCase()
+if(!s.snow){
+if(k!=='enter'||e.repeat||!nearby()||e.target.closest?.('button:focus-visible'))return false
+e.preventDefault();open();return true
+}
+if(k==='tab'||k==='enter'&&e.target.closest?.('button:focus-visible'))return true
+e.preventDefault()
+if(e.repeat)return true
+if(k==='escape'||k==='e')leave()
+else if(s.snow.pick){
+if(k==='a'||k==='arrowleft')choose(line-1,board)
+if(k==='d'||k==='arrowright')choose(line+1,board)
+if(k==='s'||k==='b')choose(line,k==='b')
+if(['1','2','3'].includes(k))choose(+k-1,board)
+if(k==='enter'||k===' ')ride()
+}else if(k==='r'||s.snow.rider.done&&k==='enter')ride()
+else if(k==='n')open()
+else if(keys[k])press('snow-'+e.code,keys[k])
+return true
+}
+function show(){
+if(!s.snow){
+launch.hidden=!nearby()
+if(s.atlas)$('snowMap').hidden=!eligible()
+return
+}
+const p=s.snow.rider
+if(s.snow.pick)return
+if(p.done){
+personal=Math.max(personal,p.score)
+$('snowRide').hidden=true;$('snowEnd').hidden=false
+$('snowPoints').textContent=p.score.toLocaleString()+' pts'
+$('snowRecap').textContent=p.landed+' landings   ·   '+p.falls+' bails   ·   Best '+personal
+return
+}
+const touch=matchMedia('(pointer:coarse)').matches
+$('snowStats').textContent=Math.round(p.v*3.6)+' km/h   /   '+p.score+' pts'
+$('snowProgress').style.transform='scaleX('+p.d/P.end+')'
+$('snowCall').textContent=p.rail?p.rail.name:p.air?P.trick(p,false):p.timer>0?p.flash:p.crouch?'Release to pop':P.names[line]
+$('snowTip').textContent=p.air?(touch?'Stick to rotate. Centre to land.':'A/D spin · W/S flip · Release to land'):
+touch?'Carve with stick · Hold Jump and release':'A/D carve · W tuck · S brake · Hold Space and release'
+}
+return {show,key}
+}
+
+</script>
+<script>
 'use strict'
 const $=id=>document.getElementById(id)
 const all=sel=>[...document.querySelectorAll(sel)]
@@ -36556,6 +37406,7 @@ stick.el.classList.remove('tracking')
 for(const b of stick.pedals)b.classList.remove('pushed')
 stick=null
 }
+const snowUI=createSnowControls(s)
 const roomGame=createArenaControls()
 function startFight(){if(s.mode==='room')roomGame.start()}
 function moveStick(e){
@@ -36563,7 +37414,7 @@ if(!stick||stick.id!==e.pointerId)return
 const {left,top,width}=stick.el.getBoundingClientRect()
 const x=(e.clientX-left)*2/width-1,y=(e.clientY-top)*2/width-1
 const length=Math.max(1,Math.hypot(x,y))
-if(navigation.active())walkAxis(stick,x,y,.5)
+if(!s.snow&&navigation.active())walkAxis(stick,x,y,.5)
 else if(s.mode==='lot'&&(s.world?.town.craft?.flying||s.world?.town.walk?.sky)){
 const reach=(v,dead,full)=>Math.sign(v)*clamp((Math.abs(v)-dead)/(full-dead),0,1)
 const turn=reach(x,.1,.88),drive=reach(-y,.14,.8)
@@ -36580,7 +37431,7 @@ stick.el.style.setProperty('--dy',y/length*66+'%')
 for(const b of stick.pedals)b.classList.toggle('pushed',!!stick[b.dataset.hold])
 if(stick.turn||stick.gas||stick.brake)startFight()
 }
-all('.stick').forEach(el=>{
+all('.stick,.snowStick').forEach(el=>{
 el.onpointerdown=e=>{
 if(stick||navigation.stick||e.button!==0)return
 e.preventDefault()
@@ -37573,7 +38424,7 @@ if(s.world?.town.walk?.sky)return
 if(swimUI.act())return
 if(s.air.shot>=0||s.car.push)return
 if(s.world.drift?.show){s.world.drift.show=null;return}
-const w=s.world,person=Banter.nearby(w.town.walk,s.tenMil,District.summit.camp)
+const w=s.world,person=Banter.nearby(w.town.walk,s.tenMil,District.summit.camp,w.town)
 if(w.town.craft){exitCraft();return}
 const cabinet=nearCabinet()
 if(cabinet){
@@ -37591,8 +38442,13 @@ return
 }
 if(person){
 const story=s.story||(w.site.count||s.car.damage?'wreck':s.saved?'saved':s.tenMil?'recruit':null)
-if(!s.chat||story!==s.chat.story)s.chat={story,counts:Array(7+Banter.hosts.length).fill(0)}
+if(!s.chat||story!==s.chat.story)s.chat={story,counts:Array(9+Banter.hosts.length).fill(0)}
 const count=s.chat.counts[person.i]++
+if(person.pairs){
+const pair=person.pairs[count%person.pairs.length]
+w.town.dialog={person,pair,reply:clock+2.85,until:clock+6.6}
+say('');return
+}
 const line=person===Banter.hosts[0]&&w.town.mudBest&&count%3===0?
 'Best lap in '+w.town.mudBest.toFixed(1)+' seconds. Burger’s still pink. Go again.':Banter.line(person,story,count)
 w.town.dialog={person,line,until:clock+(engine.ambient(line)||7)}
@@ -37888,6 +38744,7 @@ e.preventDefault()
 if(!e.repeat)Bindings.toggle()
 return
 }
+if(snowUI.key(e))return
 const key=navigation.keydown(e)
 if(!key)return
 if(s.mode==='lot'&&s.world?.town.walk&&!s.garage&&!s.atlas&&swimUI.key(key,e))return
@@ -38079,7 +38936,7 @@ if(steer||map[key] && document.querySelector('#'+s.mode+' [data-hold="'+map[key]
 e.preventDefault();press(key,map[key])
 }
 })
-window.addEventListener('keyup',e=>navigation.keyup(e))
+window.addEventListener('keyup',e=>{if(s.snow)release('snow-'+e.code);else navigation.keyup(e)})
 document.addEventListener('bindingschange',()=>{
 clearHeld()
 delete $('streetDock').dataset.state
@@ -38175,6 +39032,15 @@ s.cores=(s.cores||0)+1
 }
 $('skipFine').onclick=()=>{if(s.world?.town.patrol.ticket)ticketStep(EcoPatrol.end)}
 function update(dt,input){
+if(s.snow){
+if(!s.snow.pick){
+const p=s.snow.rider,prev=p.air
+SnowPark.step(p,input,dt)
+if(!prev&&p.air)engine.beep(238,410,.09)
+if(prev&&!p.air)engine.hit(p.down?.58:.23,p.down?64:98,.14)
+}
+return
+}
 if(Campaign.update(dt,input))return
 if(s.campaign?.active&&(s.campaign.impact||s.campaign.connected||s.campaign.holdBrake))input={}
 if(s.saved&&s.world&&!s.world.town.peace)EcoPatrol.peacetime(s.world.town)
@@ -38542,6 +39408,8 @@ engine.speak('wrecked',elapsed)
 return elapsed<engine.actual('wrecked',2.9)?'I travelled back through time to save humanity.':'And you’ve already wrecked the bloody truck.'
 }
 function hud(){
+snowUI.show()
+if(s.snow)return
 diveControls(s.world?.town.walk)
 if(typeof pursuitHud==="function")pursuitHud()
 streetHud()
@@ -38727,6 +39595,8 @@ s.jump&&stunt?.phase==='landed'&&!stunt.trick&&!car.chain?'Back lot  /  '+Math.r
 m.job&&!s.campaign?.active?'Deliver to the green marker at Arcade before time runs out.':
 m.timer?'Clockwise  /  '+(m.best?'Best '+m.best.toFixed(2)+' s':'Follow the cyan gates'):
 car.zone==='Marina'?'Marina  /  Stop by the pier to board a boat.':
+SnowPark.access(actor.x,actor.y)?'Redline Ridge  /  Tap Ski + Snowboard or press Enter':
+SnowPark.onRoad(actor.x,actor.y)?'Redline Ridge  /  Follow the arrows to summit parking':
 car.dirt&&!s.campaign?.active?'Follow gold posts up Pine Ridge  /  '+Math.round(car.ground)+' m':
 s.campaign?.active||m.quest||m.heat?.stars?'':
 car.outer?'Blue pads swap cars. Green starts a job. Tap the map to travel.':
@@ -38751,7 +39621,7 @@ if(drift?.show){
 $('target').querySelector('small').textContent='Burnout pit'
 $('total').textContent='SKIP  /  E'
 }
-const person=Banter.nearby(foot,s.tenMil,District.summit.camp)
+const person=Banter.nearby(foot,s.tenMil,District.summit.camp,m)
 if(!person||person!==m.dialog?.person||clock>m.dialog.until)m.dialog=null
 if(m.canWatch&&!Recovery.offered(s.world)){
 $('target').querySelector('small').textContent='Slow dance'
@@ -38776,6 +39646,10 @@ $('banter').lastElementChild.textContent=call[2]
 }else if(crashLine){
 $('banter').firstElementChild.textContent='Rook  /  Radio'
 $('banter').lastElementChild.textContent=crashLine
+}else if(m.dialog?.pair){
+const reply=clock>=m.dialog.reply,pair=m.dialog.pair
+$('banter').firstElementChild.textContent=reply?'Avery':pair[0]
+$('banter').lastElementChild.textContent=pair[reply?2:1]
 }else if(m.dialog){
 $('banter').firstElementChild.textContent=person.name?person.name+'   /   '+person.role:'Ten Mil  /  Shop crew'
 $('banter').lastElementChild.textContent=m.dialog.line
@@ -38799,7 +39673,7 @@ else if(person||Recovery.offered(s.world)){
 $('target').classList.add('swap','usable')
 $('target').querySelector('small').textContent=person?(person.name||person.role)+' / E':'Badlands / K'
 $('total').textContent=person?m.dialog?'MORE':'TALK':'TOW'
-$('driftTip').textContent=Banter.hosts.includes(person)?'Tap Talk or press E for '+person.name+'  •  '+person.role:person?'Talk with '+(person.name||person.role)+'  •  Walk through the centre doors for service.':'Tap Tow or press K for roadside repair. E exits the vehicle.'
+$('driftTip').textContent=Banter.hosts.includes(person)||person?.pairs?'Tap Talk or press E for '+person.name+'  •  '+person.role:person?'Talk with '+(person.name||person.role)+'  •  Walk through the centre doors for service.':'Tap Tow or press K for roadside repair. E exits the vehicle.'
 }
 else if(atGrid()){
 $('target').classList.add('swap','usable')
@@ -38915,9 +39789,13 @@ if(lab.open||Bindings.open||restartDialog.open||$('invoice').open||$('tuneCard')
 if($('workshop').open){jobs.tick(elapsed);return}
 pending+=elapsed<=.1&&s.mode==='lot'&&!s.hunt?elapsed*Chaos.rate(s.world)*Missions.jumpRate(s.campaign):elapsed
 if(pending<1/120)return
-navigation.step(elapsed)
+if(!s.snow)navigation.step(elapsed)
 const active=new Set(held.values())
 const input=Object.fromEntries(controls.map(k=>[k,active.has(k)||taps.has(k)]))
+if(s.snow){
+input.hand ||= active.has('pop')||taps.has('pop')
+input.sprint ||= active.has('grab')||taps.has('grab')
+}
 if(input.swim&&s.world?.town.walk?.swim)input.gas=true
 const axis=stick||navigation.stick
 if(axis){
@@ -38926,7 +39804,7 @@ input.left ||= Math.max(0,-axis.turn)
 input.gas ||= axis.gas
 input.brake ||= axis.brake
 }
-if(Bindings.invertSteer&&s.mode==='lot'&&!s.hunt&&!s.world.town.walk){
+if(!s.snow&&Bindings.invertSteer&&s.mode==='lot'&&!s.hunt&&!s.world.town.walk){
 const left=input.left
 input.left=input.right;input.right=left
 }
@@ -38946,7 +39824,7 @@ if(!document.hidden){
 advance(elapsed)
 const show=s.mode==='lot'&&!s.garage&&s.world.drift?.show
 const rev=show?Math.min(1,.34+show.time*.48)*Math.max(0,1-show.bot.age):0
-const paused=menuOpen()||!!s.campaign?.shot||!!(s.campaign?.active&&s.campaign.phase==='retry')
+const paused=!!s.snow||menuOpen()||!!s.campaign?.shot||!!(s.campaign?.active&&s.campaign.phase==='retry')
 engine.mix(show?800+rev*2360:s.rpm,show?rev:s.load,s.boost,s.tune,s.mode==='lot'&&!s.hunt?Math.max(.62*rev,s.car.slip,s.car.burn):0,
 s.mode==='lot',s.mode==='room'&&s.fight.mode!=='truck',s.air,s.car,s.car.yaw+s.orbit,s.mode==='lot'&&!s.hunt?s.world.town:null,paused)
 thunder.frame(s,paused)
