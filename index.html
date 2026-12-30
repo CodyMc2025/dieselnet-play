@@ -1527,6 +1527,7 @@ grid-template-columns:minmax(0,1fr);overflow-y:auto;overscroll-behavior:contain;
 padding:3px;margin:5px -3px
 }
 #stations button{touch-action:manipulation}
+#fmCount{font:700 12px/1.15 system-ui;color:#c9d9e9;white-space:nowrap;margin-left:auto;padding-inline:4px}
 main[data-scene=room]:has(#matchPick:not([hidden])) #stations{max-height:max(172px,100svh - 340px)}
 #stations>div:last-child{display:grid;grid-template-columns:1fr auto 1fr}
 #stations>div:last-child button{padding-inline:5px}
@@ -2420,7 +2421,7 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
   </div>
 </header>
 <aside id="stations" aria-label="Motor Row FM" aria-describedby="fmHelp" hidden>
-  <div><strong>Motor Row FM</strong><button id="closeFm" aria-label="Close radio">×</button></div>
+  <div><strong>Motor Row FM</strong><span id="fmCount"></span><button id="closeFm" aria-label="Close radio">×</button></div>
   <small id="fmHelp"></small>
   <div id="presets"></div>
   <div><button id="fmPrev">‹ Prev</button><button id="fmOff">Radio off</button><button id="fmNext">Next ›</button></div>
@@ -12064,6 +12065,8 @@ try{localStorage.setItem(storage,music?'on':'off')}catch{}
 <script>const PATROL_TRACK='./give-us-a-push.mp3'</script>
 <script>const ROOK_TRACK='./janitor.mp3'</script>
 <script>const MENU_TRACK='./ignition.mp3'</script>
+<script>const COW_TRACK='./cow-collect.mp3'</script>
+<script>const LAWN_TRACK='./mowed-my-lawn.mp3'</script>
 <script>
 function createRadio(engine,button,state,say,menuOpen){
 const tracks={
@@ -12074,7 +12077,9 @@ lease:{name:'Clean Side of My Shirt · Lease Road Session',src:LEASE_TRACK},
 rig:{name:'Clean Side of My Shirt · Night Shift',src:RIG_TRACK},
 stock:{name:'Green Means Gone',src:RADIO_TRACK},
 rs:{name:COUPE_TRACK?'Don’t Tell Neil':'Night run',src:COUPE_TRACK},
-shop:{name:'After Hours at Diesel R',src:SHOP_TRACK}
+shop:{name:'After Hours at Diesel R',src:SHOP_TRACK},
+cow:{name:'The Cow That Called Collect',src:COW_TRACK},
+lawn:{name:'I Mowed My Lawn in Lethbridge',src:LAWN_TRACK}
 }
 const camp={name:tracks.rig.name,track:tracks.rig}
 let party=true,theme=true
@@ -12089,6 +12094,7 @@ let armour=true,squad=true,driving,ambient=true,roadside=true,second=false,curre
 const truck=()=>['pickup','classic','lifted','tanker','topsy','camper','monster'].includes(state.car.spec.id)
 const fm=document.getElementById('fm'),panel=document.getElementById('stations')
 const list=Object.values(tracks).filter(song=>song.src)
+const fmCount=document.getElementById('fmCount')
 const presets={dash:{},room:{},bay:{},foot:{}}
 let zone=null,rolling=false
 function tuner(){
@@ -12138,7 +12144,9 @@ if(panel.hidden)say(station.off?'Radio off':station.preset.name,1.6)
 }
 function markStation(){
 const on=current&&enabled(current)
-for(let i=0;i<keys.length;i++)keys[i].setAttribute('aria-pressed',String(!!on&&(current.track||current)===list[i]))
+const selected=on?list.indexOf(current.track||current):-1
+fmCount.textContent=selected<0?list.length+' songs':(selected+1)+' / '+list.length
+for(let i=0;i<keys.length;i++)keys[i].setAttribute('aria-pressed',String(i===selected))
 fmOff.setAttribute('aria-pressed',String(!on))
 }
 function seek(step){
@@ -12148,7 +12156,7 @@ if(!panel.hidden)revealStation(document.activeElement.parentElement?.id==='prese
 }
 const keys=list.map((song,i)=>{
 const b=document.createElement('button')
-b.textContent='0'+(i+1)+'   /   '+song.name
+b.textContent=String(i+1).padStart(2,'0')+'   /   '+song.name
 b.onclick=()=>tuneStation(song)
 document.getElementById('presets').append(b)
 return b
@@ -41210,7 +41218,7 @@ Recordings stream on demand. Give Us a Push is an original DieselR track.
 SHA-256 b0e484147632b6f5f4a1702d5651ad1d17f69e46ba3e7ab67822bf1ada99e273
 SHA-256 19a8f37ddea6cf33a6541920bfc74545e18d9f4181aca8716e0584102f9585cf
 The runtime applies EQ and level changes without modifying the file.
-This notice covers these seven recordings only. No external account access is needed to play.
+This notice covers the Suno recordings listed here. No external account access is needed to play.
 
 Don't Tell Neil · 3:40
 https://suno.com/song/329363f4-016e-4da4-b93d-ce8300677620
@@ -41235,6 +41243,14 @@ SHA-256 aafd678d26861ae9e77cad90e237d96235ca6993ab5b29a3340ccea9ba9374f2
 DieselR · Ignition at 06:16 · A2 · 1:33.6 · instrumental
 https://suno.com/song/552c5222-d345-4048-9591-044ef2f3c440
 SHA-256 4b5005b949263af5b41fe0fbbfdf6e700c07d7d00972fdbea2e9edc3fbb379fc
+
+The Cow That Called Collect · 1:50 · Pivot FM
+https://suno.com/song/120543e4-9468-4547-8535-491e7fcb35a2
+SHA-256 b43b64d115337ab67dbefa3e9bea205a48f6ec8641cf1afc5f9777a0f73dc5ea
+
+I Mowed My Lawn in Lethbridge · 2:02 · The Gust
+https://suno.com/song/122c65e6-2c35-4187-8d27-d45a2c48a0d0
+SHA-256 9b4508dc85bc8e79f2400b140702c878643841e299c3289d03fb39dde53f0b89
 
 
 Game asset,Creator,License,Source SHA-256,Source URL
@@ -41264,4 +41280,6 @@ assets/patrol-parts.js,Kenney,CC0-1.0,c62ab01c07be9be5dfc0f940dbc933fa836019ea1b
 assets/patrol-parts.js,Kenney,CC0-1.0,dac8b9a01766f187c4f116eb7070e13485b642120f4d53ec611bf987100a1792,https://kenney.nl/assets/car-kit
 assets/patrol-parts.js,Kenney,CC0-1.0,7c3f5968244e2c617c698820e943493b8480c7bef8535fbab04d4a501b3489e9,https://kenney.nl/assets/car-kit
 assets/tow-pull.js,DAVESTALKER,CC0-1.0,a796ed03dec23f55f3eaf91cc58dc970b87a1d7ccf14acf6b1685317c197b7bd,https://freesound.org/people/DAVESTALKER/sounds/443321/
+assets/cow-collect.js,Cody McAllister via Suno,Suno Pro paid subscription,b43b64d115337ab67dbefa3e9bea205a48f6ec8641cf1afc5f9777a0f73dc5ea,https://suno.com/song/120543e4-9468-4547-8535-491e7fcb35a2
+assets/mowed-my-lawn.js,Cody McAllister via Suno,Suno Pro paid subscription,9b4508dc85bc8e79f2400b140702c878643841e299c3289d03fb39dde53f0b89,https://suno.com/song/122c65e6-2c35-4187-8d27-d45a2c48a0d0
 -->
