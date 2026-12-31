@@ -1428,6 +1428,21 @@ left:3%;right:auto;width:calc(92% - 72px);transform:none
 #peteDash{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #cabKey,#modelPicker #collections button:last-child{min-width:44px;min-height:44px;font-size:12px;color:#ffdaa7;background:#401e24;border:1px solid #ff9566;padding:0 8px}
 #modelPicker #collections{align-items:center}
+#lot #garageKey[data-model]:not([data-model=""]){display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;gap:1px 5px}
+#garageKey[data-model]:not([data-model=""])::after{content:attr(data-model);grid-column:1/-1;font:700 11px/1.1 Arial,sans-serif;text-transform:none;letter-spacing:0}
+@media(any-pointer:coarse),(max-width:650px){
+#lot #garageKey[data-model]:not([data-model=""]){grid-template-columns:auto}
+#lot #garageKey[data-model]:not([data-model=""]) kbd{display:none}
+}
+@media(max-width:480px){
+#modelPicker #collections{gap:3px}
+#modelPicker #collections button{padding-inline:4px}
+#modelPicker #collections button:last-child{font-size:10px;padding-inline:5px}
+#garageKey[data-model]:not([data-model=""])::after{font-size:clamp(8px,2.62vw,11px)}
+}
+@media(max-width:355px){
+#modelPicker #collections button{font-size:8px;padding-inline:2px}
+}
 #modelPicker #vehicleSlots button:last-child{width:44px;min-height:44px}
 #streetDock:has(#cabKey:not([hidden])){grid-template-columns:repeat(3,auto)}
 #streetDock #cabKey{color:#ffdfad;min-height:44px;min-width:46px;border-color:#dc8c68}
@@ -2604,7 +2619,7 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
     <div id="modelPicker">
       <span id="missionText"></span>
       <span id="vehicleDesc"></span>
-      <div id="collections"><button>Originals</button><button>Supercars</button><button>Diesel lab</button><button>Bikes</button><button>Pete</button></div>
+      <div id="collections"><button>Originals</button><button>Supercars</button><button>Diesel lab</button><button>Bikes</button><button>Pete’s GMC</button></div>
       <div id="vehicleSlots"></div>
       <div><button id="cancelGarage">Back <kbd>Esc</kbd></button><button id="inspectLoader" aria-pressed="false" hidden>Inspect</button><button id="drive" class="primary">Drive <kbd>Enter</kbd></button></div>
     </div>
@@ -24463,8 +24478,22 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     }
     box(p,ink,0,base+.083,0,stations.at(-1)[0]-stations[0][0]-.15,.182,1.47)
   }
+  function sidewall(){
+    const map=texture(256,256,c=>{
+      c.translate(128,128)
+      c.textAlign='center';c.fillStyle='#d9d6ca';c.font='900 16px Arial'
+      for(const [turn,text] of [[0,'ALL TERRAIN'],[Math.PI,'RADIAL  A/T']]){
+        for(const [i,ch] of [...text].entries()){
+          c.save();c.rotate(turn+(i-(text.length-1)/2)*.129)
+          c.fillText(ch,0,-95);c.restore()
+        }
+      }
+    })
+    return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false})
+  }
   function wheels(p,axles,r,track,finish,tread,dual=false,stock=false){
     const joints=[],width=stock?.269:tread?.426:.28
+    const letters=stock&&sidewall()
     for(const x of axles)for(const s of [-1,1]){
       const wheel=group(p,x,r,s*track),face=s*width*.5
       const rim=r*(stock?.538:tread?.592:.79)
@@ -24481,13 +24510,24 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
         box(wheel,silver,rim*.963*Math.cos(angle),rim*.963*Math.sin(angle),face+s*.052,
           .019,.034,.016).rotation.z=angle
       if(stock){
-        mesh(wheel,new T.TorusGeometry(r*.935,.054,8,36),rubber,0,0,s*.085)
-        mesh(wheel,new T.TorusGeometry(r*.75,.004,4,36),silver,0,0,face+s*.005)
-        disc(wheel,silver,0,0,face+s*.027,rim*.83,.012,32)
+        mesh(wheel,new T.TorusGeometry(r-.049,.047,8,40),rubber,0,0,s*.089)
+        mesh(wheel,plane,letters,0,0,face+s*.005,r*2,r*2).rotation.y=s<0?Math.PI:0
+        for(let i=0;i<40;i++){
+          const a=i*Math.PI/20
+          box(wheel,rubber,(r-.006)*Math.cos(a),(r-.006)*Math.sin(a),0,.018,.042,.207)
+            .rotation.set(0,(i%2?.08:-.08),a,'ZXY')
+        }
+        mesh(wheel,new T.TorusGeometry(rim*1.13,.008,5,32),coal,0,0,face+s*.003)
+        disc(wheel,silver,0,0,face+s*.027,rim*.87,.012,32)
+        mesh(wheel,new T.TorusGeometry(rim*.83,.011,6,32),chrome,0,0,face+s*.036)
+        disc(wheel,chrome,0,0,face+s*.05,.068,.057,24)
+        disc(wheel,ink,0,0,face+s*.081,.046,.008,24)
+        disc(wheel,steel,0,0,face+s*.087,.034,.008,24)
         for(let i=0;i<6;i++){
-          const a=i*Math.PI/3
-          disc(wheel,ink,.144*Math.cos(a),.144*Math.sin(a),face+s*.036,.029,.005,10)
-          disc(wheel,chrome,.075*Math.cos(a),.075*Math.sin(a),face+s*.045,.012,.021,6)
+          const a=i*Math.PI/3,b=a+Math.PI/6
+          disc(wheel,ink,.14*Math.cos(a),.14*Math.sin(a),face+s*.036,.028,.007,14)
+          disc(wheel,steel,.091*Math.cos(b),.091*Math.sin(b),face+s*.046,.018,.023,6)
+          disc(wheel,chrome,.091*Math.cos(b),.091*Math.sin(b),face+s*.06,.012,.012,6)
         }
       }else for(let i=0;i<10;i++){
         const a=i*Math.PI*.2
@@ -24538,6 +24578,42 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     }
     box(p,ink,x-.479,y+.222,0,.249,.177,1.441)
   }
+  function servicePaint(p,axles,r){
+    const paint=group(p)
+    paint.name='service stripes'
+    paint.visible=false
+    for(const d of [-1,1]){
+      const strip=(m,y,h)=>{
+        const xyz=[]
+        for(const [l,u] of [[-2.432,-1.1],[-1.08,.199],[.228,.34],[.37,2.44]]){
+          const n=Math.ceil((u-l)/.022)
+          let last,pointAtLast
+          for(let i=0;i<=n;i++){
+            const x=l+(u-l)*i/n
+            const dx=Math.min(...axles.map(c=>Math.abs(x-c)))
+            const bottom=Math.min(y+h,Math.max(y,r+Math.sqrt(Math.max(0,(r+.054)**2-dx*dx))+.007))
+            const point=b=>[x,b,d*(1.011+.004*(b-.5)/.4)]
+            if(last&&(bottom<y+h||last[1]<y+h)){
+              const a=point(bottom),b=point(y+h),c=pointAtLast
+              if(d>0)xyz.push(...last,...a,...b,...last,...b,...c)
+              else xyz.push(...last,...b,...a,...last,...c,...b)
+            }
+            last=point(bottom)
+            pointAtLast=point(y+h)
+          }
+        }
+        const geo=new T.BufferGeometry()
+        geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+        geo.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(xyz.length/3*2),2))
+        geo.computeVertexNormals()
+        mesh(paint,geo,m,0,0,0)
+      }
+      strip(crimson,.739,.13)
+      strip(snow,.551,.181)
+    }
+    batch(paint)
+    return paint
+  }
   function truck(p,id,display=false){
     const high=id==='lifted',classic=id==='classic',tank=id==='tanker',camper=id==='camper'
     const axles=tank?[-2.32,1.32,2.56]:classic?[-1.54,1.52]:[-1.79,1.79]
@@ -24558,6 +24634,39 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
       [end-.11,w,y,y],[end,.967,y-.03,y-.06]],axles,r,color,base)
     box(p,dark,0,base+.057,0,length*1.97,.177,1.27)
     const header=cowl+(classic?.31:.441)
+    if(classic){
+      servicePaint(p,axles,r)
+      panel(p,color,[[-2.488,.898],[-2.384,.963],[-1.25,.98],[-1.16,.927]],0,1.64,.018)
+      box(p,ink,-1.18,.959,0,.134,.017,1.73)
+      box(p,chrome,-2.612,.806,0,.068,.039,1.868)
+      box(p,ink,-2.598,.508,0,.061,.498,1.94)
+      box(p,midnight,2.619,.651,0,.04,.432,1.504)
+      box(p,chrome,2.646,.835,0,.012,.032,1.48)
+      box(p,chrome,2.646,.478,0,.012,.032,1.48)
+      box(p,silver,2.656,.744,0,.035,.044,.228)
+      badge(p,'CLASSIC',2.657,.596,0,.64,.119,Math.PI/2)
+      for(const s of [-1,1]){
+        const z=s*.935
+        beam(p,ink,V(-1.054,.943,z),V(-.773,1.515,z),.042)
+        box(p,steel,-.829,1.138,z,.024,.392,.025)
+        box(p,ink,-.425,1.518,z,.747,.037,.039)
+        box(p,chrome,-.398,1.582,z,1.031,.022,.037)
+        box(p,chrome,-.374,.917,s*1.006,1.188,.022,.03)
+        box(p,ink,.024,.824,s*1.02,.225,.086,.021)
+        box(p,chrome,.024,.845,s*1.04,.18,.025,.018)
+        box(p,chrome,-.834,1.169,s*1.167,.015,.128,.153)
+        box(p,chrome,1.413,1.018,z,2.295,.029,.139)
+        box(p,chrome,-2.314,.315,s*1.003,.47,.041,.027)
+        box(p,chrome,-.018,.272,s*1.015,2.134,.035,.032)
+        box(p,chrome,-2.555,.254,s*1.016,.27,.145,.049)
+        box(p,yellow,-2.464,.496,s*.989,.139,.058,.045)
+        box(p,yellow,-2.648,.361,s*.535,.034,.069,.156)
+        for(const x of axles){
+          const at=a=>V(x+.436*Math.cos(a),r+.436*Math.sin(a),s*1.016)
+          for(let i=0;i<24;i++)beam(p,steel,at(i*Math.PI/24),at((i+1)*Math.PI/24),.019)
+        }
+      }
+    }
     cabin(p,cowl+.853,y-.074,classic?.663:.858,display)
     panel(p,tint,[[cowl,y],[header,roof-.085],[back-.154,roof-.073],[back,y]],0,1.79,.04)
     panel(p,color,[[header-.08,roof-.04],[header+.05,roof+.032],[back-.04,roof+.04],[back+.037,roof-.036]],0,1.868)
@@ -24567,7 +24676,7 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
       beam(p,edge,V(cowl,y,z),V(header,roof,z),.078)
       beam(p,color,V(back,y,z),V(back-.103,roof,z),.128)
       if(high||camper)box(p,ink,.126,y+.36,z,.112,.762,.064)
-      box(p,chrome,0,y-.086,s*1.018,.208,.041,.032)
+      if(!classic)box(p,chrome,0,y-.086,s*1.018,.208,.041,.032)
       box(p,dark,cowl+.18,y+.15,s*1.033,.113,.094,.298)
       box(p,high?chrome:coal,cowl+.169,y+.238,s*1.169,.195,.173,.187)
       box(p,edge,(end+front)*.5,y-.044,s*1.012,end-front-.174,.026,.022)
@@ -24623,13 +24732,17 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     box(p,ink,front-.039,centre,0,.069,(y-base)*.71,tank?.91:1.27)
     for(let j=0;j<10;j++){
       if(tank)box(p,chrome,front-.081,centre,(j-4.5)*.085,.038,.59,.021)
-      else box(p,j%2?steel:chrome,front-.087,centre+(j-4.5)*.06,0,.043,.027,1.23)
+      else box(p,j%2?steel:chrome,front-.087,centre+(j-4.5)*(classic?.048:.06),0,.043,classic?.018:.027,1.23)
     }
     box(p,chrome,front-.079,base+.062,0,.192,.169,2.103)
     box(p,chrome,length+.019,base+.051,0,.196,.134,2.024)
     for(const s of [-1,1]){
       const z=s*.774
-      if(classic||tank){
+      if(classic){
+        for(const [m,d,r] of [[steel,.074,.19],[chrome,.096,.153],[ink,.105,.124],[bright,.115,.102]])
+          cyl(p,m,front-d,centre,z,r,.048,r,28).rotation.z=Math.PI/2
+        box(p,chrome,front-.097,centre,s*.604,.041,.46,.026)
+      }else if(tank){
         for(const [m,d,r] of [[chrome,.065,.144],[bright,.097,.11]])
           cyl(p,m,front-d,centre,z,r,.073).rotation.z=Math.PI/2
       }else{
@@ -24637,7 +24750,7 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
         for(const i of [-1,1])box(p,bright,front-.106,centre+i*.119,z,.023,.097,.282)
         box(p,yellow,front-.11,centre,z+s*.177,.036,.443,.035)
       }
-      glow(p,front-.16,centre,z,0xffdfac,.585,.25)
+      glow(p,front-.16,centre,z,0xffdfac,classic?.394:.585,.25)
     }
     if(tank){
       const pipe=(m,x,y,z,r,h)=>{cyl(p,m,x,y,z,r,h,r,32).rotation.z=Math.PI/2}
@@ -24917,38 +25030,55 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     }
   }
   function gmc(p){
-    const wine=enamel(0xa91e2a,.16),skirt=mat(0x33343a,.14),vinyl=mat(0x5a2028)
+    const wine=enamel(0xc42a39,.125),skirt=mat(0x33343a,.14),vinyl=mat(0x5a2028)
+    const flare=mat(0x252833,.08),gasket=mat(0x0f1016),amber=basic(0xff8a15)
     const roll=wheels(p,[-1.73,1.59],.399,.862,chrome,false,false,true)
     const part=(m,...args)=>box(p,m,...args)
     function stamp(text,x,y,z,w,h,dir,color){
       const map=texture(512,128,c=>{
-        c.textAlign='center';c.font='900 119px Arial'
-        c.strokeStyle='#1e131b';c.lineWidth=14;c.strokeText(text,256,104,488)
-        c.strokeStyle='#eee8de';c.lineWidth=6;c.strokeText(text,256,104,488)
-        c.fillStyle=color;c.fillText(text,256,104,488)
+        c.textAlign='center';c.font='900 116px Arial'
+        c.translate(256,103)
+        c.scale(464/c.measureText(text).width,1)
+        c.strokeStyle='#1e131b';c.lineWidth=13;c.strokeText(text,0,0)
+        c.strokeStyle='#eee8de';c.lineWidth=6;c.strokeText(text,0,0)
+        c.fillStyle=color;c.fillText(text,0,0)
       })
       mesh(p,plane,new T.MeshBasicMaterial({map,transparent:true}),x,y,z,w,h).rotation.y=dir*Math.PI/2
     }
     part(ink,0,.48,0,5.22,.19,1.32)
-    for(const x of [-1.73,1.59])disc(p,steel,x,.4,0,.09,1.63)
+    for(const x of [-1.73,1.59]){
+      disc(p,steel,x,.4,0,.09,1.63)
+      for(const d of [-1,1]){
+        beam(p,ink,V(x-.5,.528,d*.629),V(x,.375,d*.63),.064)
+        beam(p,ink,V(x+.5,.528,d*.629),V(x,.375,d*.63),.064)
+        disc(p,gasket,x,.49,d*.711,.445,.022,32)
+      }
+    }
     for(const d of [-1,1]){
       for(const [x,start,end] of [[-1.73,-2.63,.19],[1.59,.23,2.7]]){
-        const edge=[]
-        for(let i=0;i<=16;i++){
-          const a=i*Math.PI/16
-          edge.push([x+.515*Math.cos(a),.47+.453*Math.sin(a)])
-          if(i)beam(p,skirt,V(...edge[i-1],d*.988),V(...edge[i],d*.988),.045)
+        const edge=[],lip=[]
+        for(let i=0;i<=24;i++){
+          const a=i*Math.PI/24,c=Math.cos(a),s=Math.sin(a)
+          edge.push([x+.506*c,.47+.446*s])
+          lip.push([x+.555*c,.47+.513*s])
         }
         panel(p,wine,[[start,1.12],[end,1.12],[end,.47],...edge,[start,.47]],d*.888,.18)
-        for(const [a,b] of [[start,x-.53],[x+.53,end]]){
-          part(skirt,(a+b)/2,.56,d*.978,b-a,.19,.046)
+        panel(p,flare,edge.concat(lip.reverse()),d*.981,.089,.01)
+        const top=[[start,1.082],[start+.062,1.115],[end-.036,1.115],[end,1.082],[end-.03,1.052],[start+.032,1.052]]
+        panel(p,wine,top,d*.983,.043,.009)
+        for(const [a,b] of [[start,x-.535],[x+.535,end]]){
+          part(skirt,(a+b)/2,.56,d*.978,b-a,.19,.054)
           part(chrome,(a+b)/2,.65,d*1.006,b-a,.022,.016)
+          part(ink,(a+b)/2,.596,d*1.008,b-a,.055,.011)
         }
+        part(rubber,x+.539,.373,d*.864,.038,.295,.244).rotation.z=.098
       }
       part(ink,-.53,.79,d*.989,1.355,.61,.012)
-      part(wine,-.53,.79,d*.997,1.33,.586,.012)
+      part(wine,-.53,.79,d*.997,1.33,.586,.019)
       part(skirt,-.53,.565,d*1.01,1.35,.155,.016)
       part(chrome,-.53,.655,d*1.016,1.35,.016,.012)
+      part(ink,-.53,.595,d*1.017,1.35,.055,.011)
+      part(steel,-.461,.463,d*.954,1.256,.033,.108)
       part(ink,-.015,.994,d*1.013,.19,.058,.021)
       part(steel,-.016,1.007,d*1.025,.154,.014,.008)
       disc(p,chrome,-.014,.911,d*1.011,.017,.02)
@@ -24958,52 +25088,91 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
       panel(p,tint,[[-1.216,1.14],[.101,1.14],[.071,1.755],[-.81,1.755]],d*.923,.009,.003)
       beam(p,wine,V(-1.265,1.119,d*.924),V(-.838,1.784,d*.924),.076)
       beam(p,ink,V(-1.199,1.14,d*.947),V(-.807,1.734,d*.947),.031)
-      part(wine,.132,1.441,d*.928,.144,.677,.093)
+      panel(p,wine,[[.057,1.111],[.042,1.759],[.163,1.777],[.198,1.12]],d*.929,.115)
       part(ink,.053,1.452,d*.945,.025,.63,.025)
       part(ink,-.965,1.281,d*.933,.027,.3,.032)
       part(wine,-.331,1.777,d*.928,1.114,.057,.093)
       part(chrome,-.336,1.801,d*.981,1.127,.023,.013)
       part(ink,-1.051,1.18,d*1.01,.106,.096,.239)
-      part(skirt,-1.05,1.27,d*1.156,.125,.181,.26)
+      panel(p,skirt,[[-1.127,1.21],[-1.113,1.353],[-1,1.347],[-1,1.198]],d*1.156,.24,.016)
       part(silver,-.983,1.271,d*1.156,.012,.146,.222)
+      part(steel,-.976,1.261,d*1.156,.009,.103,.19)
       part(chrome,1.465,1.131,d*.89,2.492,.037,.192)
+      for(const x of [.434,1.531,2.485])part(ink,x,1.152,d*.899,.105,.008,.067)
       part(dark,1.465,.9,d*.787,2.443,.395,.048)
-      part(skirt,1.59,.799,d*.667,.992,.245,.265)
+      panel(p,skirt,[[1.05,.72],[1.13,.888],[1.244,.943],[1.934,.943],[2.05,.888],[2.13,.72]],d*.667,.247,.025)
       part(ink,2.698,.852,d*.904,.05,.462,.149)
       part(red,2.731,.867,d*.905,.03,.407,.119)
+      part(red,2.657,.878,d*.995,.086,.361,.021)
+      for(const y of [.683,.811,.94])part(vinyl,2.75,y,d*.905,.012,.015,.123)
+      glow(p,2.774,.92,d*.905,0xff2c0b,.586,.53)
       part(bright,2.75,.748,d*.905,.014,.076,.12)
-      badge(p,'4×4',2.396,1.006,d*.997,.364,.094,d<0?Math.PI:0)
-      if(d===1)disc(p,vinyl,.73,.761,1.003,.083,.015)
+      badge(p,'4×4',2.39,.973,d*1.004,.407,.116,d<0?Math.PI:0)
+      if(d===1){
+        disc(p,vinyl,.73,.802,1.003,.093,.014,32)
+        disc(p,wine,.73,.802,1.011,.084,.009,32)
+      }
     }
-    part(wine,-.338,1.808,0,1.08,.075,1.879)
-    part(wine,-.35,1.837,0,.998,.034,1.779)
+    panel(p,wine,[[-.865,1.785],[-.783,1.836],[-.15,1.852],[.125,1.839],[.171,1.784]],0,1.846,.02)
     part(tint,.142,1.448,0,.027,.622,1.802)
+    for(const y of [1.141,1.753])part(ink,.17,y,0,.041,.045,1.742)
+    for(const z of [-.849,-.29,.29,.849])part(ink,.168,1.444,z,.032,.624,.031)
     part(tint,-1.044,1.448,0,.031,.771,1.813).rotation.z=-.562
     part(ink,-1.21,1.14,0,.152,.042,1.822)
+    for(const d of [-1,1]){
+      const z=d*.46
+      beam(p,ink,V(-1.267,1.19,z+.211),V(-1.275,1.235,z-.084),.023)
+      beam(p,ink,V(-1.277,1.226,z+.37),V(-1.279,1.222,z-.335),.017)
+      beam(p,ink,V(-1.238,1.154,d*.878),V(-.843,1.748,d*.878),.034)
+    }
+    part(ink,-.883,1.693,0,.049,.089,.318)
     part(vinyl,-.89,1.08,0,.412,.218,1.842)
     part(vinyl,-.041,1.178,0,.129,.519,1.734).rotation.z=-.136
     for(let i=-7;i<=7;i++)part(wine,-.107,1.235,i*.114,.023,.32,.032).rotation.z=-.136
     const driver=group(p);driver.userData.occupant=true
     operator(driver,-.338,1.083,.411,.779)
-    part(wine,-1.966,1.092,0,1.38,.084,1.922)
-    part(wine,-1.954,1.135,0,1.362,.041,1.42)
+    panel(p,wine,[[-2.658,1.072],[-2.636,1.104],[-2.507,1.137],[-1.323,1.152],[-1.295,1.065]],0,1.674,.013)
+    panel(p,wine,[[-2.601,1.103],[-2.416,1.151],[-1.338,1.184],[-1.338,1.135]],0,1.103,.008)
+    for(const d of [-1,1]){
+      part(ink,-1.972,1.136,d*.851,1.29,.009,.013).rotation.z=.011
+      beam(p,wine,V(-2.586,1.124,d*.917),V(-1.294,1.143,d*.917),.059)
+    }
     part(dark,1.412,.679,0,2.52,.1,1.675)
     for(let i=-7;i<=7;i++)part(skirt,1.462,.747,i*.099,2.295,.036,.054)
     part(wine,2.628,.873,0,.124,.501,1.732)
-    part(silver,2.698,.867,0,.022,.231,1.643)
-    part(ink,2.7,1.044,0,.017,.059,.246)
-    stamp('GMC',2.716,.872,0,.626,.177,1,'#b61618')
+    part(ink,2.694,.853,0,.014,.274,1.668)
+    part(silver,2.705,.853,0,.022,.245,1.649)
+    for(const h of [.746,.962])part(chrome,2.722,h,0,.019,.017,1.637)
+    part(ink,2.7,1.044,0,.028,.069,.256)
+    part(steel,2.718,1.061,0,.023,.022,.224)
+    stamp('GMC',2.736,.856,0,.578,.184,1,'#c7111b')
     part(chrome,-2.637,.89,0,.095,.458,1.966)
     part(ink,-2.69,.891,0,.04,.369,1.856)
-    for(let j=-2;j<=2;j++)part(silver,-2.715,.89+j*.064,0,.026,.019,1.154)
-    stamp('GMC',-2.75,.888,0,.479,.161,-1,'#da121c')
+    for(let i=-2;i<=2;i++)part(steel,-2.708,.89,i*.211,.022,.367,.012)
+    for(let j=-2;j<=2;j++)part(silver,-2.715,.89+j*.068,0,.026,j===0?.025:.014,1.112)
+    part(gasket,-2.742,.888,0,.012,.18,.552)
+    stamp('GMC',-2.754,.888,0,.559,.172,-1,'#f21424')
     for(const d of [-1,1]){
-      part(bright,-2.72,.965,d*.769,.026,.146,.333)
-      part(yellow,-2.72,.802,d*.768,.026,.068,.335)
-      part(yellow,-2.613,.962,d*.986,.105,.119,.037)
+      part(chrome,-2.726,.901,d*.576,.073,.396,.037)
+      part(chrome,-2.729,.861,d*.772,.066,.044,.367)
+      part(steel,-2.716,.97,d*.76,.054,.17,.342)
+      part(bright,-2.746,.97,d*.76,.023,.137,.31)
+      for(let i=-2;i<=2;i++)part(silver,-2.759,.97,d*(.76+i*.056),.005,.134,.006)
+      part(amber,-2.739,.778,d*.76,.023,.081,.319)
+      part(yellow,-2.749,.788,d*.76,.009,.033,.312)
+      part(amber,-2.631,.975,d*.986,.123,.133,.037)
+      part(yellow,-2.631,.788,d*.986,.123,.071,.037)
+      glow(p,-2.79,.97,d*.76,0xffe5bd,.623,.4)
+      part(gasket,-2.631,.393,d*.719,.147,.115,.238)
+      part(silver,-2.694,.379,d*.719,.058,.036,.133)
       part(chrome,d*2.681,.559,0,.165,.175,2.01)
       part(ink,d*2.778,.564,0,.043,.038,1.985)
       part(ink,d*2.678,.663,0,.183,.038,1.991)
+      for(const side of [-1,1]){
+        part(chrome,d*2.587,.556,side*.99,.207,.156,.051)
+        part(ink,d*2.595,.563,side*1.018,.218,.042,.017)
+        part(silver,d*2.77,.617,side*.866,.026,.025,.027)
+      }
       part(snow,d*2.805,.564,0,.021,.159,.344)
       stamp('PETE',d*2.82,.566,0,.32,.098,d,'#99222b')
     }
@@ -25026,17 +25195,7 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     pool(shadow,0,0,size*.8,2.83,0,.98,.046)
     if(spec.electric)pool(shadow,0,0,4.82,3.4,0x06aaff,.61,.056)
     if(spec.bike)shadow.scale.z=.43
-    let stripes
-    if(id==='classic'){
-      stripes=group(body)
-      stripes.name='service stripes'
-      stripes.visible=false
-      for(const d of [-1,1]){
-        box(stripes,crimson,0,1.027,d*.999,5.12,.223,.061)
-        box(stripes,snow,0,.807,d*.999,5.12,.204,.061)
-      }
-      batch(stripes)
-    }
+    const stripes=id==='classic'?body.getObjectByName('service stripes'):null
     const hubs=body.children.filter(part=>part.userData.radius)
     const ride=hubs.length>=4?createRide(hubs):null
     return {base,body,update,shadow,stripes,ride}
@@ -25120,7 +25279,7 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
   }
   const dance=createDance({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,pool,glow,crew,ink,steel,bright,red,yellow,truck,badge})
   let rival,recovery
-  function render(a,t,preview,town){
+  function render(a,t,preview,town,previewYaw=0){
     if(town&&!recovery)recovery=createRecoveryTruck({T,scene,V,group,mesh,box,beam,cyl,mat,basic,ink,glass,chrome,
       steel,silver,red,yellow,bright,batch,glow,pool,texture,plane,panel,shell,wheels,disc})
     if(recovery)recovery(town,town?.craft||town?.walk||a)
@@ -25143,7 +25302,7 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     const roll=a.barrel||0,flip=a.flip||0
     root.position.set(a.x,altitude+a.ground-(preview?0:.16*(a.mud||0)),a.y)
     const flying=a.summitJump?.flying
-    root.rotation.set(pose?.grounded?a.bank:0,preview?0:Math.PI-a.yaw,
+    root.rotation.set(pose?.grounded?a.bank:0,preview?previewYaw:Math.PI-a.yaw,
       (pose?.grounded?0:-a.pitch)-(flying?0:a.slope),'YXZ')
     if(pose?.grounded)body.rotation.set(pose.lean,0,-pose.pitch)
     else body.rotation.set((flying?0:a.bank)+a.lean+roll,0,-flip)
@@ -32794,12 +32953,14 @@ fill.position.set(a.x-1.35*c,h+(a.lift||0)+3.35,a.y-1.35*v)
 fill.intensity=m.walk?34:19
 }
 if(lamps.visible){
+const low=a.spec.id==='classic',gmc=a.spec.id==='pete'
 const bike=a.spec.bike,front=a.spec.front+(bike?.39:1.13),rear=a.spec.rear+(bike?.15:1.15)
-const high=bike?.91:front>2.46?1.05:.63,grade=a.pitch+a.slope
+const high=low?.576:gmc?.965:bike?.91:front>2.46?1.05:.63,grade=a.pitch+a.slope
 beamLight.position.set(a.x+c*front,h+high+.46,a.y+v*front)
 beamLight.target.position.set(a.x+c*25,h+25*Math.sin(grade)-1.63,a.y+v*25)
 beamLight.intensity=a.dirt?530:320
 for(const {d,head,tail,patch} of sides){
+head.visible=tail.visible=!(low||gmc)
 const z=d*(bike?.08:.793)
 head.position.set(c*front-v*z,high+front*Math.sin(grade),v*front+c*z)
 tail.position.set(-c*rear-v*z,high-rear*Math.sin(grade),-v*rear+c*z)
@@ -35866,7 +36027,8 @@ parent.add(pad,...steam)
 pad.visible=!garage
 straps.visible=!lot.visible||!s.world.claimed.has(Wreck.stand)
 const chosen=garage?s.garage.car:lot.visible?s.car:null
-const activeBody=fleet(chosen,t,garage,lot.visible?s.world.town:null)
+const spin=s.garage?.spin
+const activeBody=fleet(chosen,t,garage,lot.visible?s.world.town:null,spin?-.81-s.garage.angle:0)
 convoy(lot.visible?s:null,activeBody,t)
 const driving=lot.visible&&!s.atStand&&!s.hunt&&!s.world.town.walk&&!s.world.town.craft
 truck.body.boostPorts=pickupPorts[chosen?.tune||0]
@@ -35905,16 +36067,17 @@ const distance=Math.max(7.62,13.2/aspect)
 if(garage){
 const id=chosen.spec.id,large=chosen.spec.hybrid||id==='monster'||id==='tanker'||id==='lifted'||id==='svl'
 const radius=Math.max(9.55,13.18/aspect)*(chosen.spec.bike?(aspect>1.21?.48:.418):chosen.spec.hybrid?1.41:id==='tanker'?1.39:large?1.16:id==='fan'?.682:chosen.spec.front<1.5?.856:1)
-const a=s.garage.angle+.067*Math.sin(t*.63)
+const a=spin?-.81:s.garage.angle+.067*Math.sin(t*.63)
 cam.position.set(Math.sin(a)*radius,chosen.spec.bike?1.41:large?3.49:2.31,Math.cos(a)*radius)
 cam.lookAt(0,(chosen.spec.bike?.76:chosen.spec.hybrid?1.73:large?1.37:chosen.spec.electric?1.074:.866)-Math.min(.43,radius*.031),0)
-if(aspect>1.21)cam.setViewOffset(w,h,0,h*(chosen.spec.bike?.104:chosen.spec.hybrid?.093:chosen.spec.move?.085:.038),w,h)
+if(spin)cam.setViewOffset(w,h,0,aspect>1.21?h*.038+Math.max(17,40-h*.06):h*.038,w,h)
+else if(aspect>1.21)cam.setViewOffset(w,h,0,h*(chosen.spec.bike?.104:chosen.spec.hybrid?.093:chosen.spec.move?.085:.038),w,h)
 if(s.garage.inspect){
 const near=Math.max(4.1,3.56/aspect)
 cam.position.set(1.092+Math.sin(a)*near,2.32,Math.cos(a)*near)
 cam.lookAt(1.092,1.769,1)
 }
-matchFog.density=chosen.spec.hybrid?.013:.034
+matchFog.density=spin?.009:chosen.spec.hybrid?.013:.034
 }else if(s.crew){
 const distance=Math.max(5.14,9.36/aspect)
 cam.position.set(0,1.8,-3.2+distance)
@@ -36011,6 +36174,11 @@ const back=Math.min(radius,(big?8.7:7.1)+Math.max(0,1-aspect)*2.1)
 cam.position.lerp(V(a.x-dx*back,Math.min(chaseHeight,big?3.42:3.12)+shake,a.y-dz*back),bend)
 targetHeight+=((big?1.82:1.44)-targetHeight)*bend
 }
+}
+if((a.spec.id==='pete'||a.spec.id==='classic')&&!wreck.town.walk&&!a.height&&!a.outer&&!s.campaign?.active){
+const orbit=Math.min(1,Math.abs(s.orbit)*1.5)*Math.max(0,1-speed/3)
+targetHeight-=orbit*(aspect<1?1.46+Math.max(0,605-h)*.006:.99)
+cam.fov-=orbit*Math.min(11,aspect*16)
 }
 cam.lookAt(a.x+dx*1.3,targetHeight,a.y+dz*1.3)
 if(a.outer||a.hop){
@@ -39399,13 +39567,16 @@ return b
 function previewVehicle(i){
 const index=(i+slots.length)%slots.length
 const car=Motor.park(index),spec=car.spec
-s.garage={index,car,angle:spec.tracked?-.51:spec.hybrid?-.58:-.81}
+const spin=!!stage&&(spec.id==='pete'||spec.id==='classic')
+s.garage={index,car,angle:spec.tracked?-.51:spec.hybrid?-.58:-.81,spin}
+if(spec.id==='classic')car.striped=!!s.car?.striped&&s.car.spec.id==='classic'
 $('inspectLoader').hidden=!stage||!spec.tracked
 $('inspectLoader').textContent='Inspect'
 $('inspectLoader').setAttribute('aria-pressed','false')
-$('vehicleCount').textContent='Garage  /  '+slots[index].textContent+' of '+slots.length
+$('vehicleCount').textContent='Garage  /  '+slots[index].textContent+' of '+slots.length+(spin?'  ·  Drag to rotate':'')
 $('vehicleName').textContent=spec.name
-$('vehicleDesc').textContent=spec.id==='pete'&&!stage?'Regular cab 4×4 • Catching Up to Pete on FM 11':spec.desc
+$('vehicleDesc').textContent=spec.id==='pete'&&!stage?'Regular cab 4×4 • Catching Up to Pete on FM 11':
+car.striped?'Service Bay 2  •  Red and white shop stripes':spec.desc
 const page=pages.findLastIndex(first=>index>=first)
 all('#collections button').forEach((b,j)=>b.setAttribute('aria-pressed',String(page===j)))
 const owned=Upgrades.hasVehicle(spec),price=Upgrades.vehiclePrice(spec)
@@ -39459,10 +39630,12 @@ if(!Upgrades.buyVehicle(spec))$('missionText').textContent='Need $'+(Upgrades.ve
 else previewVehicle(s.garage.index)
 return
 }
+const striped=s.garage.car.striped
 s.armoured=false;s.vehicle=s.garage.index
 closeGarage()
 s.pit=s.jump=false
 reset()
+if(striped)s.car.striped=true
 plugInHead()
 }
 function openMap(){
@@ -41009,6 +41182,10 @@ $('total').textContent=swap?'SWITCH':m.timer?m.timer.toFixed(1)+' s':m.job?Math.
 const craft=m.craft,foot=m.walk,actor=craft||foot||car
 if(car.spec.jets)$('jump').firstChild.nodeValue=Wreck.canLandJet(stunt)?'Rooftop ':'Air jets '
 const stopped=car.speed<=1&&!car.height&&!car.burn&&!car.rollout
+const garageKey=$('garageKey')
+const model=!craft&&!foot&&!s.campaign?.active?
+(car.spec.id==='classic'?'Midnight Classic':car.spec.id==='pete'?'Pete’s GMC':''):''
+if(garageKey.dataset.model!==model)garageKey.dataset.model=model
 const near=(stopped||foot)&&m.near
 $('target').classList.toggle('swap',!!(swap||near||foot||craft))
 $('target').classList.toggle('usable',!!(swap||stopped||foot||craft))
@@ -41068,7 +41245,8 @@ s.world.site.exitRequested&&car.y> -48?'Follow the arrows out the rear bay.':
 m.quest?'':
 car.spec.jets&&car.roof==='top'?'On the roof  •  Drive off the edge or launch again with Air jets':
 car.spec.jets&&car.airborne&&stunt?.trick?'Air jets  •  '+Math.round(car.height)+' m high  •  '+Math.round(stunt.distance)+' m across':
-m.armourRow&&!car.armoured&&!car.spec.jets&&stopped&&!s.campaign?.active&&Math.hypot(car.x,car.y-34)<10?'Armoured loaners  •  Left of the showroom entrance':
+m.armourRow&&!car.armoured&&!car.spec.jets&&stopped&&!s.campaign?.active&&Math.hypot(car.x,car.y-34)<10?
+(model&&Math.abs(s.orbit)>.2?'':'Armoured loaners  •  Left of the showroom entrance'):
 !m.peace&&!s.campaign?.active&&m.stops.some(c=>c.phase!=='pursuit'&&c.phase!=='escape'&&District.distance(car,c.lead)<70)?'Gold ring • Hit the patrol truck or the robot to free the driver.':
 car.hover?'Hover  /  '+car.height.toFixed(1)+' m   •   Release to land':
 car.airborne&&stunt.trick==='climb'?'Fan grip  /  Wall ride':
@@ -41104,7 +41282,7 @@ s.world.site.count===1&&car.y<-12&&car.y>-46&&Math.abs(car.x)<4?'Floor it throug
 car.damage>30?(stage?'Drag to inspect damage. ':'')+'Hold Brake to reverse or reset to rebuild the lot.':
 s.world.points?'Keep smashing or slide west for drift points. The gold arrow is your truck.':
 s.pit?'Hold Gas + Brake for smoke. Release Brake and steer into a slide.':
-car.speed>1?'':'Drive straight to smash through the shop or steer and slide to drift.'
+car.speed>1||model?'':'Drive straight to smash through the shop or steer and slide to drift.'
 if(drift?.show){
 $('target').querySelector('small').textContent='Burnout pit'
 $('total').textContent='SKIP  /  E'
@@ -41270,7 +41448,7 @@ s.orbit=clamp(drag.yaw+turn,-1.05,1.05)
 return
 }
 const angle=drag.yaw+(s.mode==='lot'&&!s.garage?turn:-turn)
-if(s.garage)s.garage.angle=clamp(angle,-1.47,1.47)
+if(s.garage)s.garage.angle=s.garage.spin?angle:clamp(angle,-1.47,1.47)
 else if(s.mode==='lot')s.orbit=Math.atan2(Math.sin(angle),Math.cos(angle))
 else s.camera=angle
 }
