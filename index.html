@@ -2698,7 +2698,7 @@ main[data-scene=lot] .scene:has(#chaos:not([hidden])) #toast:not(.hubGuide){top:
     <button id="footAction">Exit <kbd>E</kbd></button>
     <button id="quickDrive">Drive <kbd>E</kbd></button>
     <button id="quickMap">Map <kbd>T</kbd></button>
-    <button id="cabKey" title="Switch Pete’s camera (1)" hidden><span>Cab</span> <kbd>1</kbd></button>
+    <button id="cabKey" title="Switch between the dash and the outside view (1)" hidden><span>Outside</span> <kbd>1</kbd></button>
     <button id="runKey" hidden>Run</button><button id="aimKey" hidden>Aim</button>
     <button id="quickJump">Jump <kbd>Space</kbd></button>
   </div>
@@ -12134,7 +12134,13 @@ const fm=document.getElementById('fm'),panel=document.getElementById('stations')
 const list=Object.values(tracks).filter(song=>song.src)
 const fmCount=document.getElementById('fmCount')
 const presets={dash:{},room:{},bay:{},foot:{},pete:{preset:tracks.pete.src?tracks.pete:null}}
-let zone=null,rolling=false
+let zone=null,rolling=false,aboard=false,blocked=null,warned=false
+function boardPete(){
+const m=state.mode==='lot'&&state.world?.town
+const seated=!!m&&!m.walk&&!m.craft&&!m.arrival&&state.car?.spec.id==='pete'
+if(seated&&!aboard&&tracks.pete.src)Object.assign(presets.pete,{preset:tracks.pete,off:false})
+aboard=seated
+}
 function tuner(){
 const m=state.world?.town
 if(!list.length||menuOpen()||state.campaign?.shot)return null
@@ -12174,6 +12180,7 @@ revealStation(true)
 function tuneStation(song){
 const station=presets[tuner()]
 if(!station)return
+blocked=null
 station.preset=song||station.preset||current?.track||current||list[0]
 station.off=!song
 if(song&&!engine.enabled){muted=false;enable()}
@@ -12276,8 +12283,8 @@ song.volume.gain.setTargetAtTime(0,engine.ctx.currentTime,.065)
 if(instant)song.audio.pause()
 else song.timer=setTimeout(()=>song.audio.pause(),360)
 }
-function start(song){
-if(!song.audio){
+function load(song){
+if(song.audio)return
 const ctx=engine.ctx,hp=ctx.createBiquadFilter()
 hp.type='highpass';hp.frequency.value=75
 song.audio=new Audio(song.src)
@@ -12286,9 +12293,24 @@ song.volume=ctx.createGain()
 song.volume.gain.value=0
 ctx.createMediaElementSource(song.audio).connect(hp).connect(song.volume).connect(engine.master)
 }
+function preparePete(){
+const song=tracks.pete
+if(!song.src||song.audio||!engine.enabled)return
+load(song)
+song.audio.preload='auto';song.audio.load()
+}
+function start(song){
+load(song)
+if(song.audio.error)song.audio.load()
 clearTimeout(song.timer)
-song.audio.play().catch(()=>{
+song.audio.play().then(()=>{warned=false},()=>{
 if(song!==playing||!song.audio.paused)return
+if(zone==='pete'){
+playing=null;blocked=song
+if(!warned)say('Tap the screen to start the music')
+warned=true
+return
+}
 if(presets[zone]?.preset)presets[zone].off=true
 else if(song===tracks.menu)theme=false
 else if(current===camp)party=false
@@ -12302,6 +12324,7 @@ say('Music paused. Tap the note to retry.')
 })
 }
 function update(){
+boardPete()
 const target=tuner(),roll=target==='foot'&&!!state.world.town.patrol?.fight
 const changed=zone!==target||rolling!==roll
 if(changed){
@@ -12314,7 +12337,8 @@ select(song)
 if(!panel.hidden)markStation()
 }
 const silent=!engine.enabled||document.hidden
-const next=song&&!silent&&enabled(song)?song.track||song:null
+const wanted=song&&!silent&&enabled(song)?song.track||song:null
+const next=wanted&&wanted===blocked?null:wanted
 if(state.world?.town.arrival&&tracks.menu.src){
 const on=next===tracks.menu
 if(themeKey.getAttribute('aria-pressed')!==String(on)){
@@ -12346,6 +12370,7 @@ playing.volume.gain.setTargetAtTime(gain,engine.ctx.currentTime,cue ? .022 : son
 function toggle(){
 const song=currentSong()
 if(!song||!engine.enabled)return
+if(blocked===song){blocked=null;update();return}
 const station=presets[zone]
 if(station?.preset){tuneStation(station.off?station.preset:null);return}
 if(song===tracks.rig&&tracks.stock.src&&enabled(song)){
@@ -12365,8 +12390,13 @@ if((state.mode!=='lot'||!state.world?.town.race)&&!state.garage)say(on?song.name
 update()
 }
 document.addEventListener('click',update)
+function again(e){
+if(!blocked||e.repeat||e.key?.toLowerCase()==='q'||e.target.closest?.('#radio,#stations'))return
+blocked=null;update()
+}
+for(const type of ['touchend','click','keydown'])document.addEventListener(type,again,true)
 document.addEventListener('visibilitychange',update)
-return {toggle,update,danceTime:()=>playing===tracks.lease?playing.audio.currentTime:null}
+return {toggle,update,preparePete,danceTime:()=>playing===tracks.lease?playing.audio.currentTime:null}
 }
 
 </script>
@@ -16291,25 +16321,39 @@ arms[1].elbow.rotation.x=close?-1.94:-.31
 function createCrew({group,box,ball,cyl,beam,V,mat,basic,batch,ink,steel,dark,bright,red,silver,yellow}){
 const skin=mat(0xe8a275),shadow=mat(0xa75638),hair=mat(0x422c28),sand=mat(0xeac492)
 const shirts=[ink,dark,ink,ink,mat(0x505360),ink]
+const PETE=6,hoodie=mat(0x17181d),lining=mat(0x25272e),tee=mat(0x8b9097),stripe=mat(0x4d525b)
+const cap=mat(0x62748a),patch=mat(0xc6a578),stubble=mat(0xb57f5f),cord=mat(0xc9ccd1)
+shirts[PETE]=hoodie
 const denim=mat(0x34445e),boots=mat(0x543830),blue=basic(0x67dbef)
 function worker(parent,index,driving=false,radio=false,racer=false,articulated=false,expressive=false){
-const root=group(parent),shirt=racer?mat(0xc2571f):shirts[index]||ink,hat=index===3||index===4?sand:index===1?steel:ink
+const pete=index===PETE&&!racer,root=group(parent),shirt=racer?mat(0xc2571f):shirts[index]||ink,hat=pete?cap:index===3||index===4?sand:index===1?steel:ink
 const chest=group(root),head=group(chest,0,.698,0)
-const bearded=!racer&&(driving||[1,2,3,5].includes(index))
+const bearded=!racer&&!pete&&(driving||[1,2,3,5].includes(index))
 const beard=driving?hair:index===3?boots:mat(0x392b28)
 const trunk=cyl(chest,shirt,0,.238,0,.274,.485,.205,10)
 trunk.scale.z=.63
 ball(chest,shirt,0,.445,0,.284,.102,.174)
 cyl(chest,skin,0,.54,0,.08,.135)
 cyl(chest,dark,0,.515,0,.124,.045)
-box(chest,steel,0,.25,.155,.014,.43,.012)
+if(pete){
+box(chest,tee,0,.265,.143,.168,.42,.034)
+for(let i=0;i<6;i++)box(chest,stripe,0,.09+i*.066,.162,.166,.024,.006)
+for(const side of [-1,1]){
+box(chest,lining,side*.093,.262,.154,.026,.44,.034).rotation.z=-side*.045
+beam(chest,cord,V(side*.082,.47,.176),V(side*.088,.31,.182),.011)
+}
+ball(chest,hoodie,0,.505,-.118,.176,.098,.112)
+ball(chest,lining,0,.545,-.098,.121,.05,.078)
+}else box(chest,steel,0,.25,.155,.014,.43,.012)
 for(const side of [-1,1]){
 box(chest,shirt,side*.085,.47,.153,.09,.087,.02).rotation.z=side*.54
 if(index===1||radio)box(chest,silver,side*.184,.45,.116,.139,.038,.034).rotation.z=-side*.36
 if(radio)box(chest,dark,side*.144,.247,.158,.067,.5,.038).rotation.z=-side*.22
 }
+if(!pete){
 box(chest,bright,-.121,.37,.168,.068,.028,.01)
 box(chest,red,-.069,.37,.169,.041,.028,.011)
+}
 if(index===5)for(let i=-2;i<=2;i++)box(chest,bright,i*.035,.201,.16,.016,.162-.018*Math.abs(i),.011)
 ball(head,skin,0,0,0,.135,.164,.145)
 const eyes=expressive?group(head,0,.01,0):head
@@ -16322,6 +16366,15 @@ box(brows,hair,side*.052,.038,.134,.054,.012,.014).rotation.z=side*.14
 if(bearded)ball(head,beard,side*.096,-.071,.044,.039,.082,.066)
 }
 ball(head,skin,0,-.021,.146,.032,.032,.034)
+if(pete){
+ball(head,stubble,0,-.079,.03,.119,.088,.114)
+box(head,ink,0,.02,.166,.032,.011,.012)
+for(const side of [-1,1]){
+for(const y of [-.022,.04])box(head,ink,side*.059,.0+y,.163,.092,.011,.014)
+for(const x of [.016,.102])box(head,ink,side*x,.009,.161,.011,.07,.014)
+beam(head,ink,V(side*.105,.03,.156),V(side*.137,.024,-.02),.013)
+}
+}
 if(bearded){
 ball(head,beard,0,-.094,.056,.125,driving?.123:.085,.111)
 for(const side of [-1,1])ball(head,beard,side*.036,-.058,.148,.048,.021,.027)
@@ -16352,7 +16405,8 @@ box(head,mane,0,-.05,.152,.12,.03,.022)
 }else{
 ball(head,hat,0,.111,-.006,.154,.101,.158)
 box(head,hat,0,.092,index===5?-.137:.144,.25,.021,.154).rotation.x=.085
-if(index!==5)box(head,red,0,.139,.15,.078,.032,.008).rotation.z=.09
+if(pete)box(head,patch,0,.137,.148,.112,.064,.014).rotation.x=-.24
+else if(index!==5)box(head,red,0,.139,.15,.078,.032,.008).rotation.z=.09
 }
 if(radio){
 for(const side of [-1,1]){
@@ -16375,11 +16429,11 @@ beam(arm,shirt,V(0,0,0),elbow,.141)
 ball(arm,shirt,elbow.x,elbow.y,elbow.z,.078,.078,.078)
 const forearm=articulated?group(arm,elbow.x,elbow.y,elbow.z):arm
 if(articulated){hand.sub(elbow);elbows.push(forearm)}
-beam(forearm,index>=4?skin:shirt,articulated?V():elbow,hand,.108)
+beam(forearm,index>=4&&!pete?skin:shirt,articulated?V():elbow,hand,.108)
 ball(forearm,index===2?ink:skin,hand.x,hand.y,hand.z,.065,.074,.069)
 hands.push(arm);batch(arm)
 if(!driving){
-const pants=index===4?denim:index===1?steel:dark
+const pants=index===4||pete?denim:index===1?steel:dark
 const thigh=group(root,side*.106,0,0),shin=group(thigh,side*.025,-.424,0)
 beam(thigh,pants,V(0,0,0),V(side*.025,-.45,0),.178)
 beam(shin,pants,V(0,0,0),V(side*.029,-.416,0),.172)
@@ -16458,7 +16512,7 @@ cyl(desk,red,x-.49,1.15,.015,.089,.25,.129)
 for(let j=0;j<4;j++)cyl(desk,ink,x-.49,1.04+j*.077,.015,.136-j*.012,.016)
 })
 batch(desk)
-const team=shirts.map((_,i)=>{
+const team=shirts.slice(0,PETE).map((_,i)=>{
 const figure=worker(bay,i)
 figure.root.position.set((i-2.5)*.91,.96,-3.28-(i%2)*.06)
 figure.root.rotation.y=(2.5-i)*.108
@@ -16483,7 +16537,7 @@ chest.rotation.x=.072+.049*Math.sin(phase)
 for(const arm of hands)arm.rotation.x=-.42+.05*Math.sin(phase)
 })
 }
-return {worker,workbench,stride,move}
+return {worker,workbench,stride,move,PETE}
 }
 
 </script>
@@ -18881,7 +18935,7 @@ function createMarina({T,lot,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,glow
   const pilots=[]
   for(const p of [boat,ski]){
     const small=p===ski
-    const driver=crew.worker(p,0,true)
+    const driver=crew.worker(p,crew.PETE,true)
     driver.root.position.set(small?-.382:-.756,small?.721:.993,small?0:-.51)
     driver.root.rotation.y=Math.PI/2
     driver.chest.rotation.x=small?.353:.131
@@ -24246,7 +24300,7 @@ function createFleet({T,scene,V,group,mesh,box,ball,cyl,beam,mat,basic,batch,poo
     o.rotation.set(0,angle,tilt,'YXZ')
   }
   function operator(p,x,y,z,scale,tracked=false){
-    const person=crew.worker(p,0,true)
+    const person=crew.worker(p,crew.PETE,true)
     person.root.userData.occupant=true
     person.root.position.set(x,y,z)
     person.root.rotation.y=-Math.PI/2
@@ -35509,7 +35563,7 @@ const stackPorts=twinJets(1.27,2.375,.63,Math.PI/2,1.1)
 const pickupPorts=[twinJets(2.91,.553,.672,.055,1.08),[stackPorts[0]],stackPorts]
 const tailFire=createBoostView(T,glow,lot)
 const convoy=createConvoy({T,texture,lot,truck,fleet,V,group,mesh,box,cyl,mat,basic,batch,glow,ink,steel,red,ice,yellow,beam})
-const driver=crew.worker(truck.body,0,true)
+const driver=crew.worker(truck.body,crew.PETE,true)
 driver.root.position.set(-.24,1.34,.635)
 driver.root.rotation.y=-Math.PI/2
 driver.root.scale.setScalar(.84)
@@ -35632,7 +35686,7 @@ return f
 const timer=texture(1024,192,()=>{})
 let stamp
 const clockPanel=mesh(shopTeam,plane,new T.MeshBasicMaterial({map:timer}),-5.5,3.96,-14.93,4.65,.87)
-const walker=crew.worker(lot,2,false,false,false,true),footShadow=pool(lot,0,0,1.5,1.5,0,.7)
+const walker=crew.worker(lot,crew.PETE,false,false,false,true),footShadow=pool(lot,0,0,1.5,1.5,0,.7)
 const showOrdnance=createOrdnanceView({T,lot,V,group,mesh,ball,basic,glow})
 let swimView
 const showSkydive=createSkydiveView({T,lot,V,group,box,mesh,beam,mat,basic,ink,steel,texture,walker})
@@ -39568,6 +39622,7 @@ function previewVehicle(i){
 const index=(i+slots.length)%slots.length
 const car=Motor.park(index),spec=car.spec
 const spin=!!stage&&(spec.id==='pete'||spec.id==='classic')
+if(spec.id==='pete')radio.preparePete()
 s.garage={index,car,angle:spec.tracked?-.51:spec.hybrid?-.58:-.81,spin}
 if(spec.id==='classic')car.striped=!!s.car?.striped&&s.car.spec.id==='classic'
 $('inspectLoader').hidden=!stage||!spec.tracked
@@ -41066,7 +41121,7 @@ function hud(){
 const canSeeCab=stage&&Pete.canDrive(s)
 $('cabKey').hidden=!canSeeCab
 if(canSeeCab){
-const label=$('cabKey').querySelector('span'),next=s.car.exterior?'Cab':'Chase'
+const label=$('cabKey').querySelector('span'),next=s.car.exterior?'Dash':'Outside'
 if(label.textContent!==next)label.textContent=next
 }
 snowUI.show()
@@ -41191,7 +41246,7 @@ $('target').classList.toggle('swap',!!(swap||near||foot||craft))
 $('target').classList.toggle('usable',!!(swap||stopped||foot||craft))
 if(foot&&!f)$('quickJump').firstChild.nodeValue=foot.dive?'Double ':District.cliff.ready(foot)?'Flip ':'Jump '
 if(craft||foot||near&&!swap){
-$('target').querySelector('small').textContent=craft?craft.name:near==='chief'?'Neil  /  E':near?'Board  /  E':swap?'Swap  /  E':'On foot'
+$('target').querySelector('small').textContent=craft?craft.name:near==='chief'?'Neil  /  E':near?'Board  /  E':swap?'Swap  /  E':'Pete  /  On foot'
 $('total').textContent=craft?'Exit  / E':near==='chief'?'RESTORE':near?near==='quad'?'Fly X4':Boarding.labels[near]:swap?'SWITCH':m.atCar?'Enter / E':'Walk'
 $('speed').textContent=Math.round(actor.speed*3.6)
 $('gear').textContent=craft?.grounded?'PAD':craft?craft.flying?'AIR':'SEA':foot?'W':car.gear
